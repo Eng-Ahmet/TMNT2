@@ -5,6 +5,15 @@
 #include "Game/Component/Player/ConcretePlayerStatus/PlayerStatusAttack.hpp"
 
 
+//
+//  Elite Guard (Foot Elite A rig "enemy076" + shadow rig "enemy092", Common/Stage/ST52FB.lpac)
+//
+//  Ability <-> original behaviour (BaseEliteFootChr.cpp, 076EliteFootA.cpp):
+//      D  level 1/2/3   Bunshin: 1 / 2 / 3 shadow clones ("enemy092"). Original keeps the boss in Idle while the
+//                       clones appear. Clones are FRIENDLY (attack nearest enemy for 12s), exactly ONE spawn event.
+//      AABBC            motion "AAC" spin attack, moving forward at run speed * 1.2 (CSpinAttackStatusObserver)
+//      R                shadow warp (CEliteWarpStatusObserver: warp_start effect) behind the nearest enemy, then "A"
+//
 namespace EliteGuard
 {
     const RwV3d JUMPATTACK_VELOCITY = { 0.0f, -6.5f, 13.5f };
@@ -25,9 +34,6 @@ namespace EliteGuard
         virtual void OnDetach(void) override;
         virtual void OnRun(void) override;
         virtual void OnDischargeWave(void) override;
-
-    private:
-        bool m_bDischarged;
     };
 
     class CAttackB : public PlayerStatus::CAttackB
@@ -39,15 +45,9 @@ namespace EliteGuard
         virtual void OnDischargeWave(MAGIC_GENERIC::STEP step) override;
 
     private:
-        bool m_bDischarged;
-    };
-
-    class CAttackDashWarp : public PlayerStatus::CAttackKnife
-    {
-    public:
-        virtual void OnAttach(void) override;
-        virtual void OnDetach(void) override;
-        virtual void OnRun(void) override;
+        int32   m_nClones;
+        float   m_fTimer;
+        bool    m_bSummoned;
     };
 }; /* namespace EliteGuard */
 

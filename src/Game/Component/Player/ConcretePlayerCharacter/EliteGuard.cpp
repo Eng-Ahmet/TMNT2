@@ -6,12 +6,10 @@
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/CircleShadowModule.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
-#include "Game/Component/Enemy/Enemy.hpp"
-#include "Game/Component/Enemy/EnemyCharacter.hpp"
-#include "Game/Component/Enemy/CharacterCompositor.hpp"
 #include "Game/Component/Enemy/EnemyUtils.hpp"
-#include "Game/System/Model/Model.hpp"
 #include "Game/System/Sound/GameSound.hpp"
+
+using namespace BossAbilityUtil;
 
 
 namespace EliteGuard
@@ -68,33 +66,26 @@ namespace EliteGuard
 
     void CAttackAABBC::OnAttach(void)
     {
-        m_bDischarged = false;
-        PlayerStatus::CAttackAABBC::OnAttach();
+        PlayerStatus::CAttackAABBC::OnAttach();     // plays "AAC" (see Character.cpp remap)
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.15f);
+        Character().SetMotionSpeed(1.10f);
     };
 
 
     void CAttackAABBC::OnDetach(void)
     {
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+        Character().ResetVelocity();
         PlayerStatus::CAttackAABBC::OnDetach();
     };
 
 
     void CAttackAABBC::OnRun(void)
     {
-        if (!m_bDischarged)
-        {
-            float fTime = Character().GetMotionTime();
-            float fEnd  = Character().GetMotionEndTime();
-            if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
-                (fEnd > 0.0f && fTime >= (fEnd * 0.30f)))
-            {
-                m_bDischarged = true;
-                OnDischargeWave();
-            };
-        };
+        // original spin: forward movement at run speed * 1.2 for the length of the spin motion
+        RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 1.2f };
+        Character().RotateVectorByDirection(&vVel, &vVel);
+        Character().SetVelocity(&vVel);
 
         if (Character().IsMotionEnd())
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
@@ -103,15 +94,7 @@ namespace EliteGuard
 
     void CAttackAABBC::OnDischargeWave(void)
     {
-        // Authentic Foot Elite A spin/dash burst (from BaseEliteFootChr.cpp)
-        RwV3d vBody = Math::VECTOR3_ZERO;
-        Character().GetBodyPosition(&vBody);
-        CEffectManager::Play(EFFECTID::ID_ALL_DASH2, &vBody, Character().GetDirection());
-
-        RwV3d vLocal = { 0.0f, 0.0f, 11.0f };
-        RwV3d vVel = Math::VECTOR3_ZERO;
-        Character().RotateVectorByDirection(&vVel, &vLocal);
-        Character().SetVelocity(&vVel);
+        // The spin attack has no magic: damage comes from the motion hit spheres.
     };
 
 
@@ -120,70 +103,15 @@ namespace EliteGuard
     //
 
 
-    void CAttackB::OnAttach(void)
-    {
-        m_bDischarged = false;
-        PlayerStatus::CAttackB::OnAttach();
-
-        // Authentic Elite Foot motions per charge level
-        switch (Character().GetChargePhase())
-        {
-        case PLAYERTYPES::CHARGEPHASE_2ND: Character().ChangeMotion("AAB", true); break;
-        case PLAYERTYPES::CHARGEPHASE_3RD: Character().ChangeMotion("AAC", true); break;
-        default:                           Character().ChangeMotion("B", true);   break;
-        };
-
-        Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.15f);
-    };
-
-
-    void CAttackB::OnDetach(void)
-    {
-        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        PlayerStatus::CAttackB::OnDetach();
-    };
-
-
-    void CAttackB::OnRun(void)
-    {
-        if (!m_bDischarged)
-        {
-            float fTime = Character().GetMotionTime();
-            float fEnd  = Character().GetMotionEndTime();
-            if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
-                (fEnd > 0.0f && fTime >= (fEnd * 0.30f)))
-            {
-                m_bDischarged = true;
-
-                MAGIC_GENERIC::STEP step = MAGIC_GENERIC::STEP_ONE;
-                switch (Character().GetChargePhase())
-                {
-                case PLAYERTYPES::CHARGEPHASE_2ND: step = MAGIC_GENERIC::STEP_TWO;   break;
-                case PLAYERTYPES::CHARGEPHASE_3RD: step = MAGIC_GENERIC::STEP_THREE; break;
-                default:                           step = MAGIC_GENERIC::STEP_ONE;   break;
-                };
-
-                OnDischargeWave(step);
-            };
-        };
-
-        if (Character().IsMotionEnd())
-            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
-    };
-
-
     static void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount)
     {
         RwV3d vBasePos = Math::VECTOR3_ZERO;
         pOwner->GetFootPosition(&vBasePos);
-        float fDir = pOwner->GetDirection();
-
-        CEffectManager::Play(EFFECTID::ID_WARP_START, &vBasePos);
+        const float fDir = pOwner->GetDirection();
 
         for (int32 i = 0; i < nCount; ++i)
         {
-            float fAngleOffset = (nCount == 1) ? 0.0f : ((i - (nCount - 1) * 0.5f) * 0.9f);
+            const float fAngleOffset = (nCount == 1) ? 0.0f : ((i - (nCount - 1) * 0.5f) * 0.9f);
             RwV3d vLocal = { Math::Sin(fAngleOffset) * 1.4f, 0.0f, 1.2f + Math::Cos(fAngleOffset) * 0.4f };
             RwV3d vWorld = Math::VECTOR3_ZERO;
             pOwner->RotateVectorByDirection(&vWorld, &vLocal);
@@ -200,90 +128,130 @@ namespace EliteGuard
 
             CEnemy* pEnemy = CEnemy::New(&createInfo);
             if (!pEnemy)
+            {
+                BOSSLOG("EliteGuard clone #%d could not be created (enemy pool full?)", i + 1);
                 continue;
+            };
 
             pEnemy->Start();
 
-            CEnemyCharacter& dummyChr = pEnemy->Character();
-            if (dummyChr.Compositor().GetModel())
+            CEnemyCharacter& rDummy = pEnemy->Character();
+            if (rDummy.Compositor().GetModel())
             {
-                RwRGBA col = dummyChr.Compositor().GetModel()->GetColor();
+                RwRGBA col = rDummy.Compositor().GetModel()->GetColor();
                 col.red   = static_cast<RwUInt8>(static_cast<float>(col.red)   * 0.35f);
                 col.green = static_cast<RwUInt8>(static_cast<float>(col.green) * 0.35f);
                 col.blue  = static_cast<RwUInt8>(static_cast<float>(col.blue)  * 0.35f);
-                dummyChr.Compositor().GetModel()->SetColor(col);
+                rDummy.Compositor().GetModel()->SetColor(col);
             };
 
-            CEnemyUtils::SetAmbientLightEnable(&dummyChr.Compositor(), false);
-            dummyChr.Compositor().SetDirection(fDir);
-            dummyChr.Compositor().SetPosition(&vWorld);
-            dummyChr.Compositor().ChangeMotion("Idle", true);
-            dummyChr.SetFriendlyAlly(12.0f);
+            CEnemyUtils::SetAmbientLightEnable(&rDummy.Compositor(), false);
+            rDummy.Compositor().SetDirection(fDir);
+            rDummy.Compositor().SetPosition(&vWorld);
+            rDummy.Compositor().ChangeMotion("Idle", true);
+            rDummy.SetFriendlyAlly(12.0f);
 
             CEffectManager::Play(EFFECTID::ID_WARP_START, &vWorld);
         };
+
+        BOSSLOG("EliteGuard summoned %d shadow clone(s)", nCount);
+    };
+
+
+    void CAttackB::OnAttach(void)
+    {
+        PlayerStatus::CAttackB::OnAttach();
+
+        switch (Character().GetChargePhase())
+        {
+        case PLAYERTYPES::CHARGEPHASE_2ND:  m_nClones = 2; break;
+        case PLAYERTYPES::CHARGEPHASE_3RD:  m_nClones = 3; break;
+        default:                            m_nClones = 1; break;
+        };
+
+        m_fTimer = 0.0f;
+        m_bSummoned = false;
+
+        // original CBunshinStatusObserver: the boss stays in Idle while the clones appear
+        Character().ChangeMotion("Idle", true);
+        Character().ResetVelocity();
+
+        BOSSLOG("EliteGuard D (bunshin) clones=%d", m_nClones);
+    };
+
+
+    void CAttackB::OnDetach(void)
+    {
+        PlayerStatus::CAttackB::OnDetach();
+    };
+
+
+    void CAttackB::OnRun(void)
+    {
+        m_fTimer += CGameProperty::GetElapsedTime();
+
+        if (!m_bSummoned && (m_fTimer >= 0.25f))
+        {
+            m_bSummoned = true;
+            SummonShadowClones(m_pPlayerChr, m_nClones);      // ONE summon event for the whole attack
+        };
+
+        if (m_fTimer >= 0.60f)
+            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
 
     void CAttackB::OnDischargeWave(MAGIC_GENERIC::STEP step)
     {
-        // Authentic Foot Elite A Bunshin (Shadow Clone) ability:
-        // Level 1 = 1 clone, Level 2 = 2 clones, Level 3 = 3 clones (all friendly to players!)
-        int32 nClones = (step == MAGIC_GENERIC::STEP_THREE) ? 3 : ((step == MAGIC_GENERIC::STEP_TWO) ? 2 : 1);
-        SummonShadowClones(m_pPlayerChr, nClones);
+        // Intentionally empty: the summon is performed once from OnRun().
     };
 
 
-    void CAttackDashWarp::OnAttach(void)
+    //
+    //  R : shadow warp. Original CEliteWarpStatusObserver plays EFFECT warp_start at the start and the end
+    //      of the warp. Here the warp ends right behind the nearest enemy, then the original "A" strike plays.
+    //
+    class CAttackWarp : public CBossChainAttack
     {
-        Character().ChangeMotion("AAB");
-        Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.35f);
-
-        RwV3d vBody = Math::VECTOR3_ZERO;
-        Character().GetBodyPosition(&vBody);
-        CEffectManager::Play(EFFECTID::ID_WARP_START, &vBody);
-        CEffectManager::Play(EFFECTID::ID_ALL_DASH2, &vBody, Character().GetDirection());
-
-        // R = shadow teleport: warp right behind the nearest enemy, then strike
-        RwV3d vMe = Math::VECTOR3_ZERO;
-        Character().GetPosition(&vMe);
-        RwV3d vEnemy = Math::VECTOR3_ZERO;
-        if (BossAbilityUtil::FindNearestEnemy(&vMe, &vEnemy, 12.0f))
+    public:
+        CAttackWarp(const BOSSCHAINSTEP* pSteps, int32 nSteps)
+        : CBossChainAttack(pSteps, nSteps, "EliteGuard-R", 1.10f)
         {
-            float dx = vEnemy.x - vMe.x;
-            float dz = vEnemy.z - vMe.z;
-            float fDir = Math::ATan2(dx, dz);
-            RwV3d vBehind = vEnemy;
-            vBehind.x += Math::Sin(fDir) * 1.5f;
-            vBehind.z += Math::Cos(fDir) * 1.5f;
-            vBehind.y = vMe.y;
-            Character().SetPosition(&vBehind);
-            Character().SetDirection(fDir + MATH_PI);
-            CEffectManager::Play(EFFECTID::ID_WARP_START, &vBehind);
-        }
-        else
-        {
-            RwV3d vLocal = { 0.0f, 0.0f, 15.0f };
-            RwV3d vVel = Math::VECTOR3_ZERO;
-            Character().RotateVectorByDirection(&vVel, &vLocal);
-            Character().SetVelocity(&vVel);
+            ;
         };
 
-        CGameSound::PlayAttackSE(m_pPlayerChr);
-    };
+        virtual void OnAttach(void) override
+        {
+            RwV3d vMe = Math::VECTOR3_ZERO;
+            Character().GetPosition(&vMe);
 
+            CEffectManager::Play(EFFECTID::ID_WARP_START, &vMe);
 
-    void CAttackDashWarp::OnDetach(void)
-    {
-        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-    };
+            RwV3d vEnemy = Math::VECTOR3_ZERO;
+            if (FindNearestEnemy(&vMe, &vEnemy, 12.0f))
+            {
+                const float dx = vEnemy.x - vMe.x;
+                const float dz = vEnemy.z - vMe.z;
+                const float fDir = Math::ATan2(dx, dz);
 
+                RwV3d vBehind = vEnemy;
+                vBehind.x += Math::Sin(fDir) * 1.5f;
+                vBehind.z += Math::Cos(fDir) * 1.5f;
+                vBehind.y = vMe.y;
 
-    void CAttackDashWarp::OnRun(void)
-    {
-        if (Character().IsMotionEnd() || StateMachine().GetStatusDuration() >= 0.45f)
-            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+                Character().SetPosition(&vBehind);
+                Character().SetDirection(fDir + MATH_PI);
+
+                CEffectManager::Play(EFFECTID::ID_WARP_START, &vBehind);
+                BOSSLOG("EliteGuard warp (%.1f,%.1f) -> (%.1f,%.1f)", vMe.x, vMe.z, vBehind.x, vBehind.z);
+            }
+            else
+            {
+                BOSSLOG("EliteGuard warp: no enemy in range, strike in place");
+            };
+
+            CBossChainAttack::OnAttach();
+        };
     };
 }; /* namespace EliteGuard */
 
@@ -292,7 +260,7 @@ CEliteGuard::CEliteGuard(GAMETYPES::COSTUME costume)
 : CPlayerCharacter("eliteguard", PLAYERID::ID_ELITE_GUARD, costume)
 {
     // Original Foot Elite A ("enemy076") from Common/Stage/ST52FB.lpac
-    // Original boss speeds: walk=2.16, run=5.7, dash=10.4 -> moderate +15% improvement
+    // Boss speeds: walk 2.16, run 5.7, dash 10.4 -> moderate improvement only.
     CPlayerCharacter::PARAMETER parameter = {};
     parameter.m_chrparameter.m_bToon            = true;
     parameter.m_chrparameter.m_pszModelName     = "enemy076";
@@ -311,10 +279,16 @@ CEliteGuard::CEliteGuard(GAMETYPES::COSTUME costume)
 
     CStatus::RegistDefaultForStateMachine(*parameter.m_pStateMachine);
 
+    static const BOSSCHAINSTEP s_aWarpChain[] =
+    {
+        { "A", 0.0f, 0.0f, -1.0f },
+    };
+
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new EliteGuard::CAttackJump);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new EliteGuard::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new EliteGuard::CAttackB);
-    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE, new EliteGuard::CAttackDashWarp);
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE,
+                                            new EliteGuard::CAttackWarp(s_aWarpChain, COUNT_OF(s_aWarpChain)));
 
     Initialize(&parameter);
 

@@ -5,10 +5,10 @@
 #include "Game/Component/Player/PlayerStatus.hpp"
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/CircleShadowModule.hpp"
-#include "Game/Component/Effect/MagicManager.hpp"
-#include "Game/Component/Effect/MagicID.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/System/Sound/GameSound.hpp"
+
+using namespace BossAbilityUtil;
 
 
 namespace MiyamotoUsagi
@@ -65,10 +65,9 @@ namespace MiyamotoUsagi
 
     void CAttackAABBC::OnAttach(void)
     {
-        m_bDischarged = false;
         PlayerStatus::CAttackAABBC::OnAttach();
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.18f);
+        Character().SetMotionSpeed(1.15f);
     };
 
 
@@ -81,18 +80,6 @@ namespace MiyamotoUsagi
 
     void CAttackAABBC::OnRun(void)
     {
-        if (!m_bDischarged)
-        {
-            float fTime = Character().GetMotionTime();
-            float fEnd  = Character().GetMotionEndTime();
-            if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
-                (fEnd > 0.0f && fTime >= (fEnd * 0.35f)))
-            {
-                m_bDischarged = true;
-                OnDischargeWave();
-            };
-        };
-
         if (Character().IsMotionEnd())
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
@@ -100,22 +87,7 @@ namespace MiyamotoUsagi
 
     void CAttackAABBC::OnDischargeWave(void)
     {
-        // Authentic Miyamoto Usagi iaido katana flash + wind burst (from 085MiyamotoUsagi.cpp)
-        RwV3d vBody = Math::VECTOR3_ZERO;
-        Character().GetBodyPosition(&vBody);
-        CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
-
-        RwV3d vFoot = Math::VECTOR3_ZERO;
-        Character().GetFootPosition(&vFoot);
-
-        CMagicManager::CParameter param;
-        param.SetPositon(&vFoot);
-        param.SetDirection(Character().GetDirection());
-        param.SetObject(m_pPlayerChr);
-
-        uint32 hMagic = CMagicManager::Play(MAGICID::ID_WINDPRESS, &param);
-        if (hMagic)
-            CMagicManager::SetDamage(hMagic, 24);
+        // The original finishing slash (DAttack3) has no magic: damage comes from the motion hit spheres.
     };
 
 
@@ -126,19 +98,25 @@ namespace MiyamotoUsagi
 
     void CAttackB::OnAttach(void)
     {
-        m_bDischarged = false;
         PlayerStatus::CAttackB::OnAttach();
 
-        // Authentic Usagi attack motions per charge level
+        m_bFlash = false;
+        m_bWindPress = false;
+
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_2ND: Character().ChangeMotion("DAttack1", true); break;
-        case PLAYERTYPES::CHARGEPHASE_3RD: Character().ChangeMotion("DAttack3", true); break;
-        default:                           Character().ChangeMotion("BB", true);        break;
+        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 1; break;
+        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 2; break;
+        default:                            m_level = 0; break;
         };
 
+        static const char* s_apszMotion[3] = { "AAA", "AAAAA", "BB" };
+        Character().ChangeMotion(s_apszMotion[m_level], true);
+
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.18f);
+        Character().SetMotionSpeed(1.15f);
+
+        BOSSLOG("Usagi D level=%d motion=%s", m_level + 1, s_apszMotion[m_level]);
     };
 
 
@@ -151,24 +129,39 @@ namespace MiyamotoUsagi
 
     void CAttackB::OnRun(void)
     {
-        if (!m_bDischarged)
+        if (m_level == 2)
         {
-            float fTime = Character().GetMotionTime();
-            float fEnd  = Character().GetMotionEndTime();
-            if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
-                (fEnd > 0.0f && fTime >= (fEnd * 0.32f)))
+            // original C085MiyamotoUsagi::CAttackBStatusObserver::Observing()
+            const float fMotionNowT = Character().GetMotionTime();
+
+            if (!m_bFlash && (fMotionNowT >= 0.6f))
             {
-                m_bDischarged = true;
+                m_bFlash = true;
 
-                MAGIC_GENERIC::STEP step = MAGIC_GENERIC::STEP_ONE;
-                switch (Character().GetChargePhase())
-                {
-                case PLAYERTYPES::CHARGEPHASE_2ND: step = MAGIC_GENERIC::STEP_TWO;   break;
-                case PLAYERTYPES::CHARGEPHASE_3RD: step = MAGIC_GENERIC::STEP_THREE; break;
-                default:                           step = MAGIC_GENERIC::STEP_ONE;   break;
-                };
+                RwV3d vOffset = { 0.0f, 0.7f, 0.0f };
+                Character().RotateVectorByDirection(&vOffset, &vOffset);
 
-                OnDischargeWave(step);
+                RwV3d vBody = Math::VECTOR3_ZERO;
+                Character().GetBodyPosition(&vBody);
+                Math::Vec3_Add(&vBody, &vBody, &vOffset);
+
+                CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
+                BOSSLOG("Usagi blade flash (visual only) t=%.2f", fMotionNowT);
+            };
+
+            if (!m_bWindPress && (fMotionNowT >= 1.0f))
+            {
+                m_bWindPress = true;
+
+                RwV3d vOffset = { 0.0f, 0.0f, 1.5f };
+                Character().RotateVectorByDirection(&vOffset, &vOffset);
+
+                RwV3d vFoot = Math::VECTOR3_ZERO;
+                Character().GetFootPosition(&vFoot);
+                Math::Vec3_Add(&vFoot, &vFoot, &vOffset);
+
+                // exactly ONE damage event
+                FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, 0.0f, 0);
             };
         };
 
@@ -179,71 +172,7 @@ namespace MiyamotoUsagi
 
     void CAttackB::OnDischargeWave(MAGIC_GENERIC::STEP step)
     {
-        // Authentic Miyamoto Usagi samurai blade flash + forward dash/wind burst
-        RwV3d vBody = Math::VECTOR3_ZERO;
-        Character().GetBodyPosition(&vBody);
-        CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
-
-        RwV3d vDashLocal = { 0.0f, 0.0f, (step == MAGIC_GENERIC::STEP_THREE) ? 14.0f : 10.0f };
-        RwV3d vDashVel = Math::VECTOR3_ZERO;
-        Character().RotateVectorByDirection(&vDashVel, &vDashLocal);
-        Character().SetVelocity(&vDashVel);
-
-        RwV3d vFoot = Math::VECTOR3_ZERO;
-        Character().GetFootPosition(&vFoot);
-
-        CMagicManager::CParameter param;
-        param.SetPositon(&vFoot);
-        param.SetDirection(Character().GetDirection());
-        param.SetObject(m_pPlayerChr);
-
-        int32 nDmg = (step == MAGIC_GENERIC::STEP_THREE) ? 28 : ((step == MAGIC_GENERIC::STEP_TWO) ? 22 : 16);
-        uint32 hMagic = CMagicManager::Play(MAGICID::ID_WINDPRESS, &param);
-        if (hMagic)
-            CMagicManager::SetDamage(hMagic, nDmg);
-    };
-
-
-    void CAttackSpeedDash::OnAttach(void)
-    {
-        // R = Usagi's authentic Kick + crescent wind blade
-        Character().ChangeMotion("Kick", true);
-        Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.35f);
-
-        RwV3d vBody = Math::VECTOR3_ZERO;
-        Character().GetBodyPosition(&vBody);
-        CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
-
-        RwV3d vLocal = { 0.0f, 0.0f, 7.0f };
-        RwV3d vVel = Math::VECTOR3_ZERO;
-        Character().RotateVectorByDirection(&vVel, &vLocal);
-        Character().SetVelocity(&vVel);
-
-        RwV3d vFoot = Math::VECTOR3_ZERO;
-        Character().GetFootPosition(&vFoot);
-        CMagicManager::CParameter param;
-        param.SetPositon(&vFoot);
-        param.SetDirection(Character().GetDirection());
-        param.SetObject(m_pPlayerChr);
-        uint32 hMagic = CMagicManager::Play(MAGICID::ID_WINDPRESS, &param);
-        if (hMagic)
-            CMagicManager::SetDamage(hMagic, 20);
-
-        CGameSound::PlayAttackSE(m_pPlayerChr);
-    };
-
-
-    void CAttackSpeedDash::OnDetach(void)
-    {
-        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-    };
-
-
-    void CAttackSpeedDash::OnRun(void)
-    {
-        if (Character().IsMotionEnd() || StateMachine().GetStatusDuration() >= 0.45f)
-            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+        // Intentionally empty: effects are spawned from OnRun() at the ORIGINAL motion times.
     };
 }; /* namespace MiyamotoUsagi */
 
@@ -270,10 +199,19 @@ CMiyamotoUsagi::CMiyamotoUsagi(GAMETYPES::COSTUME costume)
 
     CStatus::RegistDefaultForStateMachine(*parameter.m_pStateMachine);
 
+    // R: original CRunAttackStatusObserver: DAttack1 (ready), DAttack2 (dash = distance / speed), DAttack3 (slash)
+    static const BOSSCHAINSTEP s_aRunChain[] =
+    {
+        { "DAttack1",  0.0f, 0.0f, -1.0f },
+        { "DAttack2", 16.0f, 0.0f,  0.0f },     // m_fMoveTime == 0 : dash exactly to the nearest enemy
+        { "DAttack3",  0.0f, 0.0f, -1.0f },
+    };
+
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new MiyamotoUsagi::CAttackJump);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new MiyamotoUsagi::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new MiyamotoUsagi::CAttackB);
-    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE, new MiyamotoUsagi::CAttackSpeedDash);
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE,
+                                            new CBossChainAttack(s_aRunChain, COUNT_OF(s_aRunChain), "Usagi-R", 1.10f));
 
     Initialize(&parameter);
 

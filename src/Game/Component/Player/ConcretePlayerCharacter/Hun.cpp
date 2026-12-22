@@ -1,13 +1,15 @@
 #include "Hun.hpp"
+#include "BossAbilityUtil.hpp"
 
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/PlayerStatus.hpp"
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/CircleShadowModule.hpp"
-#include "Game/Component/Effect/MagicManager.hpp"
-#include "Game/Component/Effect/MagicID.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
+#include "Game/System/Hit/HitAttackData.hpp"
 #include "Game/System/Sound/GameSound.hpp"
+
+using namespace BossAbilityUtil;
 
 
 namespace Hun
@@ -64,10 +66,9 @@ namespace Hun
 
     void CAttackAABBC::OnAttach(void)
     {
-        m_bDischarged = false;
         PlayerStatus::CAttackAABBC::OnAttach();
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.10f);
+        Character().SetMotionSpeed(1.08f);
     };
 
 
@@ -80,18 +81,6 @@ namespace Hun
 
     void CAttackAABBC::OnRun(void)
     {
-        if (!m_bDischarged)
-        {
-            float fTime = Character().GetMotionTime();
-            float fEnd  = Character().GetMotionEndTime();
-            if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
-                (fEnd > 0.0f && fTime >= (fEnd * 0.35f)))
-            {
-                m_bDischarged = true;
-                OnDischargeWave();
-            };
-        };
-
         if (Character().IsMotionEnd())
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
@@ -99,20 +88,7 @@ namespace Hun
 
     void CAttackAABBC::OnDischargeWave(void)
     {
-        // Authentic Hun ground shockwave + burst smoke (from BaseHunChr.cpp)
-        RwV3d vFoot = Math::VECTOR3_ZERO;
-        Character().GetFootPosition(&vFoot);
-
-        CEffectManager::Play(EFFECTID::ID_WHITESMOKE, &vFoot);
-
-        CMagicManager::CParameter param;
-        param.SetPositon(&vFoot);
-        param.SetDirection(Character().GetDirection());
-        param.SetObject(m_pPlayerChr);
-
-        uint32 hMagic = CMagicManager::Play(MAGICID::ID_WINDPRESS, &param);
-        if (hMagic)
-            CMagicManager::SetDamage(hMagic, 28);
+        // Hun's "D" strike has no magic: damage comes from the motion hit spheres.
     };
 
 
@@ -123,19 +99,24 @@ namespace Hun
 
     void CAttackB::OnAttach(void)
     {
-        m_bDischarged = false;
         PlayerStatus::CAttackB::OnAttach();
 
-        // Authentic Hun attack motions per charge level
+        m_bFired = false;
+
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_2ND: Character().ChangeMotion("C", true); break;
-        case PLAYERTYPES::CHARGEPHASE_3RD: Character().ChangeMotion("D", true); break;
-        default:                           Character().ChangeMotion("B", true); break;
+        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 1; break;
+        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 2; break;
+        default:                            m_level = 0; break;
         };
 
+        static const char* s_apszMotion[3] = { "B", "C", "D" };
+        Character().ChangeMotion(s_apszMotion[m_level], true);
+
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.10f);
+        Character().SetMotionSpeed(1.08f);
+
+        BOSSLOG("Hun D level=%d motion=%s", m_level + 1, s_apszMotion[m_level]);
     };
 
 
@@ -148,82 +129,40 @@ namespace Hun
 
     void CAttackB::OnRun(void)
     {
-        if (!m_bDischarged)
+        // original CBaseHunChr::CAttackBStatusObserver::Observing(): at FLAG_OCCURED_TIMING, ONE Wind Press
+        if ((m_level == 0) && !m_bFired && Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING))
         {
-            float fTime = Character().GetMotionTime();
-            float fEnd  = Character().GetMotionEndTime();
-            if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
-                (fEnd > 0.0f && fTime >= (fEnd * 0.32f)))
-            {
-                m_bDischarged = true;
+            m_bFired = true;
 
-                MAGIC_GENERIC::STEP step = MAGIC_GENERIC::STEP_ONE;
-                switch (Character().GetChargePhase())
-                {
-                case PLAYERTYPES::CHARGEPHASE_2ND: step = MAGIC_GENERIC::STEP_TWO;   break;
-                case PLAYERTYPES::CHARGEPHASE_3RD: step = MAGIC_GENERIC::STEP_THREE; break;
-                default:                           step = MAGIC_GENERIC::STEP_ONE;   break;
-                };
+            RwV3d vFoot = Math::VECTOR3_ZERO;
+            Character().GetFootPosition(&vFoot);
 
-                OnDischargeWave(step);
-            };
+            RwV3d vOffset = { 0.0f, 0.0f, 0.9f };         // Hun B offset (Hun A: 0.5, scale 0.85)
+            Character().RotateVectorByDirection(&vOffset, &vOffset);
+
+            RwV3d vPos = Math::VECTOR3_ZERO;
+            Math::Vec3_Add(&vPos, &vFoot, &vOffset);
+
+            uint32 hMagic = FireMagic(MAGICID::ID_WINDPRESS, &vPos, nullptr, m_pPlayerChr, 0.0f, 1.0f, 0);
+            if (hMagic)
+                CMagicManager::SetChangeStatus(hMagic, CHitAttackData::STATUS_FLYAWAY);
+
+            CGameProperty::SetCameraVibration(0.75f, 1.0f, 8);
         };
 
         if (Character().IsMotionEnd())
+        {
+            if ((m_level == 0) && !m_bFired)
+                BOSSLOG("Hun B finished without reaching its timing marker");
+
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+        };
     };
 
 
     void CAttackB::OnDischargeWave(MAGIC_GENERIC::STEP step)
     {
-        // Authentic Hun ground shockwave (from BaseHunChr.cpp)
-        RwV3d vFoot = Math::VECTOR3_ZERO;
-        Character().GetFootPosition(&vFoot);
-
-        CEffectManager::Play(EFFECTID::ID_WHITESMOKE, &vFoot);
-
-        CMagicManager::CParameter param;
-        param.SetPositon(&vFoot);
-        param.SetDirection(Character().GetDirection());
-        param.SetObject(m_pPlayerChr);
-
-        int32 nDmg = (step == MAGIC_GENERIC::STEP_THREE) ? 34 : ((step == MAGIC_GENERIC::STEP_TWO) ? 26 : 18);
-        uint32 hMagic = CMagicManager::Play(MAGICID::ID_WINDPRESS, &param);
-        if (hMagic)
-            CMagicManager::SetDamage(hMagic, nDmg);
-    };
-
-
-    void CAttackBurstDash::OnAttach(void)
-    {
-        // R = Hun's heavy Jump-Attack slam (JAttack1) + ground shockwave
-        Character().ChangeMotion("JAttack1", true);
-        Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(1.25f);
-
-        RwV3d vFoot = Math::VECTOR3_ZERO;
-        Character().GetFootPosition(&vFoot);
-        CEffectManager::Play(EFFECTID::ID_WHITESMOKE, &vFoot);
-
-        RwV3d vLocal = { 0.0f, 0.0f, 14.0f };
-        RwV3d vVel = Math::VECTOR3_ZERO;
-        Character().RotateVectorByDirection(&vVel, &vLocal);
-        Character().SetVelocity(&vVel);
-
-        CGameSound::PlayAttackSE(m_pPlayerChr);
-    };
-
-
-    void CAttackBurstDash::OnDetach(void)
-    {
-        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-    };
-
-
-    void CAttackBurstDash::OnRun(void)
-    {
-        if (Character().IsMotionEnd() || StateMachine().GetStatusDuration() >= 0.45f)
-            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+        // Intentionally empty: effects are spawned from OnRun() at the ORIGINAL motion timing marker.
     };
 }; /* namespace Hun */
 
@@ -231,8 +170,8 @@ namespace Hun
 CHun::CHun(GAMETYPES::COSTUME costume)
 : CPlayerCharacter("hun", PLAYERID::ID_HUN, costume)
 {
-    // Original Hun ("enemy083") from Common/Stage/ST56NB.lpac
-    // Original boss speeds: walk=2.0, run=5.8, dash=10.4 -> moderate +12% improvement
+    // Original Hun B ("enemy083") from Common/Stage/ST56NB.lpac
+    // Boss speeds: walk 2.0, run 5.8, dash 10.4 -> moderate improvement only.
     CPlayerCharacter::PARAMETER parameter = {};
     parameter.m_chrparameter.m_bToon            = true;
     parameter.m_chrparameter.m_pszModelName     = "enemy083";
@@ -251,10 +190,18 @@ CHun::CHun(GAMETYPES::COSTUME costume)
 
     CStatus::RegistDefaultForStateMachine(*parameter.m_pStateMachine);
 
+    // R: Hun's original "A" punch, with a gap-closing step at the rig's run speed (engine-level movement,
+    //    the original boss aims instead of stepping; documented in .agent/combat-audit.md)
+    static const BOSSCHAINSTEP s_aPunchChain[] =
+    {
+        { "A", 6.5f, 0.10f, 0.0f },
+    };
+
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new Hun::CAttackJump);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new Hun::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new Hun::CAttackB);
-    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE, new Hun::CAttackBurstDash);
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE,
+                                            new CBossChainAttack(s_aPunchChain, COUNT_OF(s_aPunchChain), "Hun-R", 1.05f));
 
     Initialize(&parameter);
 

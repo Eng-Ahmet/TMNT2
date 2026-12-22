@@ -8,6 +8,7 @@
 #include "Game/Component/Player/PlayerCharacter.hpp"
 #include "Game/Component/Player/PlayerTracer.hpp"
 #include "Game/Component/Player/PlayerUtil.hpp"
+#include "Game/Component/Player/CarryConfig.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/System/Hit/HitCatchData.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
@@ -734,12 +735,19 @@ namespace PlayerStatus
             ASSERT(pModel);
 
             CCharacter::MSG_LIFT_INFO liftinfo = {};
-            if (rPlayerChr.GetID() >= PLAYERID::ID_HOMELANDER)
+            const CarryConfig::ENTRY* pCarry = CarryConfig::Find(rPlayerChr.GetID());
+            if (pCarry)
             {
-                RwV3d vLiftPos = Math::VECTOR3_ZERO;
-                rPlayerChr.GetFootPosition(&vLiftPos);
-                vLiftPos.y += (rPlayerChr.GetID() == PLAYERID::ID_HUN) ? 2.35f : 1.95f;
+                //  expansion character: anchor on own head bone (see CarryConfig.hpp)
+                RwV3d vLiftPos = *pModel->GetBonePositionFromID(pCarry->m_idHeadBone);
+                vLiftPos.y += pCarry->m_fAboveHeadBone;
                 liftinfo.m_vPosition = vLiftPos;
+
+                static int32 s_nCarryLog = 0;
+                if ((s_nCarryLog++ % 60) == 0)
+                    OUTPUT("[DBG][Carry] %s head=(%.2f,%.2f,%.2f) anchorY=%.2f hand3Y=%.2f obj=%s\n",
+                           rPlayerChr.GetName(), vLiftPos.x, vLiftPos.y - pCarry->m_fAboveHeadBone, vLiftPos.z,
+                           vLiftPos.y, pModel->GetBonePositionFromID(3)->y, rPlayerChr.LiftInfo().m_szLiftObjectName);
             }
             else
             {

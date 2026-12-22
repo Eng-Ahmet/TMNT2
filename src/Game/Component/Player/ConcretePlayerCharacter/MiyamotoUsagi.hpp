@@ -5,6 +5,17 @@
 #include "Game/Component/Player/ConcretePlayerStatus/PlayerStatusAttack.hpp"
 
 
+//
+//  Miyamoto Usagi (rig "enemy085", Common/Stage/ST60X_D09.lpac)
+//
+//  Ability <-> original motion / timing (085MiyamotoUsagi.cpp):
+//      D  level 1  motion "AAA"      light chain (hit spheres from the motion data only)
+//      D  level 2  motion "AAAAA"    long chain  (hit spheres from the motion data only)
+//      D  level 3  motion "BB"       Blade Flash effect at motion time >= 0.6s (visual only, NO damage),
+//                                    Wind Press 1.5 ahead of the feet at motion time >= 1.0s (ONE damage event)
+//      AABBC       motion "DAttack3" finishing slash (hit spheres from the motion data only)
+//      R           chain DAttack1 -> DAttack2 (dash to the nearest enemy) -> DAttack3   (CRunAttackStatusObserver)
+//
 namespace MiyamotoUsagi
 {
     const RwV3d JUMPATTACK_VELOCITY = { 0.0f, -6.5f, 15.0f };
@@ -25,9 +36,6 @@ namespace MiyamotoUsagi
         virtual void OnDetach(void) override;
         virtual void OnRun(void) override;
         virtual void OnDischargeWave(void) override;
-
-    private:
-        bool m_bDischarged;
     };
 
     class CAttackB : public PlayerStatus::CAttackB
@@ -39,15 +47,9 @@ namespace MiyamotoUsagi
         virtual void OnDischargeWave(MAGIC_GENERIC::STEP step) override;
 
     private:
-        bool m_bDischarged;
-    };
-
-    class CAttackSpeedDash : public PlayerStatus::CAttackKnife
-    {
-    public:
-        virtual void OnAttach(void) override;
-        virtual void OnDetach(void) override;
-        virtual void OnRun(void) override;
+        int32   m_level;
+        bool    m_bFlash;
+        bool    m_bWindPress;
     };
 }; /* namespace MiyamotoUsagi */
 
