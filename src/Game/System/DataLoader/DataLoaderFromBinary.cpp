@@ -93,9 +93,11 @@ public:
     CDataLoaderFromBinary(void);
     virtual ~CDataLoaderFromBinary(void);
     virtual void Eval(void* pBufferOrg, uint32 sizeBuffer, const void* fid) override;
+    virtual void SetEntityFilter(const char* pszEntityName) override { m_pszEntityFilter = pszEntityName; };
 
 private:
     IItemReader* m_apItemReader[READERTYPE::TYPE_MAX];
+    const char* m_pszEntityFilter;
 };
 
 
@@ -448,6 +450,7 @@ void CItemMovieTextReader::Eval(CDataLoaderFromBinary::CChunkHeader* pChunkHeade
 
 
 CDataLoaderFromBinary::CDataLoaderFromBinary(void)
+: m_pszEntityFilter(nullptr)
 {
     std::memset(&m_apItemReader[0], 0x00, sizeof(m_apItemReader));
 
@@ -497,6 +500,7 @@ void CDataLoaderFromBinary::Eval(void* pBufferOrg, uint32 sizeBuffer, const void
                     + (CHUNK_ALIGNMENT_SIZE - (sizeof(CFileHeader) % CHUNK_ALIGNMENT_SIZE));
 
     uint32 uChunkNum = reinterpret_cast<CFileHeader*>(pBufferOrg)->m_uChunkNum;
+    bool bInTargetMotionSet = false;
     for (uint32 i = 0; i < uChunkNum; ++i)
     {
         CChunkHeader chunkHeader;
@@ -505,15 +509,81 @@ void CDataLoaderFromBinary::Eval(void* pBufferOrg, uint32 sizeBuffer, const void
 
         pBuffer += (sizeof(CChunkHeader::HEADER) * 2);
 
-        for (uint32 j = 0; j < COUNT_OF(m_apItemReader); ++j)
+        READERTYPE::VALUE eType = static_cast<READERTYPE::VALUE>(chunkHeader.m_pHeader->m_uType);
+        bool bShouldEval = true;
+
+        if (m_pszEntityFilter)
         {
-            if (!m_apItemReader[j])
-                continue;
+            const char* pszName = chunkHeader.m_pHeader->m_szName;
+            bool bNameMatch = (std::strncmp(pszName, m_pszEntityFilter, 16) == 0);
+            if (!bNameMatch && (std::strncmp(m_pszEntityFilter, "enemy076", 16) == 0))
+                bNameMatch = (std::strncmp(pszName, "enemy092", 16) == 0);
 
-            if (m_apItemReader[j]->GetType() != static_cast<READERTYPE::VALUE>(chunkHeader.m_pHeader->m_uType))
-                continue;
+            if (eType == READERTYPE::MOTION_SET)
+            {
+                bInTargetMotionSet = bNameMatch;
+                bShouldEval = bNameMatch;
+            }
+            else if (eType == READERTYPE::MOTION)
+            {
+                bShouldEval = bInTargetMotionSet;
+            }
+            else if (eType == READERTYPE::MOTION_PARAMETER)
+            {
+                bShouldEval = bNameMatch;
+                if (bNameMatch)
+                    bInTargetMotionSet = false;
+            }
+            else if ((eType == READERTYPE::TEXTURE_DICTIONARY) ||
+                     (eType == READERTYPE::MODEL_TOON) ||
+                     (eType == READERTYPE::MODEL))
+            {
+                bShouldEval = bNameMatch;
+            }
+            else if (std::strncmp(m_pszEntityFilter, "enemy0", 6) == 0)
+            {
+                if (eType == READERTYPE::ADD_TEXTURE_DICTIONARY)
+                {
+                    bShouldEval = (std::strncmp(pszName, "common_ef", 16) == 0);
+                }
+                else if (eType == READERTYPE::EFFECT)
+                {
+                    bShouldEval = (std::strncmp(pszName, "tengsword", 16) == 0)
+                               || (std::strncmp(pszName, "shrd_elec", 16) == 0)
+                               || (std::strncmp(pszName, "thunder", 16) == 0)
+                               || (std::strncmp(pszName, "shrd_elball", 16) == 0)
+                               || (std::strncmp(pszName, "shrd_elend", 16) == 0)
+                               || (std::strncmp(pszName, "wind_press", 16) == 0)
+                               || (std::strncmp(pszName, "warp_start", 16) == 0)
+                               || (std::strncmp(pszName, "blade_flash", 16) == 0)
+                               || (std::strncmp(pszName, "dragonsmoke", 16) == 0)
+                               || (std::strncmp(pszName, "windwarp_start", 16) == 0)
+                               || (std::strncmp(pszName, "windwarp_out", 16) == 0)
+                               || (std::strncmp(pszName, "ulnin_enmaku", 16) == 0);
+                }
+                else
+                {
+                    bShouldEval = false;
+                };
+            }
+            else
+            {
+                bShouldEval = false;
+            };
+        };
 
-            m_apItemReader[j]->Eval(&chunkHeader, pBuffer);
+        if (bShouldEval)
+        {
+            for (uint32 j = 0; j < COUNT_OF(m_apItemReader); ++j)
+            {
+                if (!m_apItemReader[j])
+                    continue;
+
+                if (m_apItemReader[j]->GetType() != eType)
+                    continue;
+
+                m_apItemReader[j]->Eval(&chunkHeader, pBuffer);
+            };
         };
 
         uint32 uChunkSize = chunkHeader.m_pHeader->m_uSize;

@@ -58,6 +58,9 @@ FNAME CRidePlayerLoadInfo::GetFileID(void) const
             break;
 
         case PLAYERID::ID_HOMELANDER:
+        case PLAYERID::ID_USAGI:
+        case PLAYERID::ID_ELITE_GUARD:
+        case PLAYERID::ID_HUN:
             fileID = FPATH("Common/Ride/Leonardo/Leonardo_Ship.lpac");
             break;
             
@@ -179,6 +182,9 @@ FNAME CRidePlayerLoadInfo::GetFileID(void) const
             break;
 
         case PLAYERID::ID_HOMELANDER:
+        case PLAYERID::ID_USAGI:
+        case PLAYERID::ID_ELITE_GUARD:
+        case PLAYERID::ID_HUN:
             fileID = FPATH("Common/Ride/Leonardo/Leonardo.lpac");
             break;
 

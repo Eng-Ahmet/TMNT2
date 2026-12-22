@@ -1023,6 +1023,11 @@ void CResultSequence::BeginFadeIn(void)
                 case PLAYERID::ID_CAS: pszTextureName = "res_per_face_cay"; break;
                 case PLAYERID::ID_KAR: pszTextureName = "res_per_face_kar"; break;
                 case PLAYERID::ID_SPL: pszTextureName = "res_per_face_spl"; break;
+                case PLAYERID::ID_HOMELANDER:
+                case PLAYERID::ID_USAGI:
+                case PLAYERID::ID_ELITE_GUARD:
+                case PLAYERID::ID_HUN:
+                    pszTextureName = "res_per_face_leo"; break;
                 default: ASSERT(false); break;
                 };
 
@@ -1170,6 +1175,11 @@ void CResultSequence::BeginFadeIn(void)
                 case PLAYERID::ID_CAS:  pszTextureName = "res_per_face_cay";    break;
                 case PLAYERID::ID_KAR:  pszTextureName = "res_per_face_kar";    break;
                 case PLAYERID::ID_SPL:  pszTextureName = "res_per_face_spl";    break;
+                case PLAYERID::ID_HOMELANDER:
+                case PLAYERID::ID_USAGI:
+                case PLAYERID::ID_ELITE_GUARD:
+                case PLAYERID::ID_HUN:
+                    pszTextureName = "res_per_face_leo"; break;
                 default: ASSERT(false); break;
                 };
 
@@ -1362,6 +1372,10 @@ void CResultSequence::BeginFadeIn(void)
                     case PLAYERID::ID_CAS:  pwszMvpName = CGameText::GetText(GAMETEXT_DB_CHR_CAS); break;
                     case PLAYERID::ID_KAR:  pwszMvpName = CGameText::GetText(GAMETEXT_DB_CHR_KAR); break;
                     case PLAYERID::ID_SPL:  pwszMvpName = CGameText::GetText(GAMETEXT_DB_CHR_SPL); break;
+                    case PLAYERID::ID_HOMELANDER: pwszMvpName = L"SHREDDER"; break;
+                    case PLAYERID::ID_USAGI: pwszMvpName = L"USAGI"; break;
+                    case PLAYERID::ID_ELITE_GUARD: pwszMvpName = L"ELITE GUARD"; break;
+                    case PLAYERID::ID_HUN: pwszMvpName = L"HUN"; break;
                     default: ASSERT(false); break;
                     };
 

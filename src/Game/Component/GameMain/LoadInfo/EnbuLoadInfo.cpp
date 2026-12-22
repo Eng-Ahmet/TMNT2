@@ -129,6 +129,13 @@ FNAME CEnbuLoadInfo::GetFileID(void) const
         fileID = FPATH("Common/Enbu/Spl/Enbu_Spl.lpac");
         break;
 
+    case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
+        fileID = FPATH("Common/Enbu/Leo/Enbu_Leo.lpac");
+        break;
+
     default:
         ASSERT(false);
         break;

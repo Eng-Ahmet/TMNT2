@@ -2,6 +2,9 @@
 #include "CharacterCompositor.hpp"
 #include "EnemyParameter.hpp"
 #include "Enemy.hpp"
+#include "Game/Component/Effect/EffectGeneric.hpp"
+#include "Game/Component/GameMain/GameEnemy.hpp"
+#include "Game/Component/GameMain/GamePlayer.hpp"
 #include "AIModerator.hpp"
 
 #include "Game/Component/Player/PlayerStatus.hpp"
@@ -176,6 +179,10 @@ CEnemyCharacter::CEnemyCharacter(ENEMYID::VALUE idEnemy)
 , m_puFrequencyParam(nullptr)
 , m_bRunning(false)
 , m_bRunningAI(false)
+, m_bFriendlyAlly(false)
+, m_fAllyLifeTimer(0.0f)
+, m_fAllyAttackCooldown(0.0f)
+, m_nAllyComboStep(0)
 {
     char szName[GAMEOBJECTTYPES::GO_NAME_MAX];
     szName[0] = '\0';
@@ -305,10 +312,114 @@ bool CEnemyCharacter::Initialize(PARAMETER* pParameter, bool bReplaceParameter)
 };
 
 
+void CEnemyCharacter::SetFriendlyAlly(float fLifetime /*= 12.0f*/)
+{
+    m_bFriendlyAlly = true;
+    m_fAllyLifeTimer = fLifetime;
+    m_fAllyAttackCooldown = 0.0f;
+    m_nAllyComboStep = 0;
+    StopAI();
+};
+
+
+bool CEnemyCharacter::IsFriendlyAlly(void) const
+{
+    return m_bFriendlyAlly;
+};
+
+
 void CEnemyCharacter::Run(void)
 {
     if (!m_bRunning)
         return;
+
+    if (m_bFriendlyAlly)
+    {
+        float dt = CGameProperty::GetElapsedTime();
+        m_fAllyLifeTimer -= dt;
+        if (m_fAllyAttackCooldown > 0.0f)
+            m_fAllyAttackCooldown -= dt;
+
+        if (m_fAllyLifeTimer <= 0.0f)
+        {
+            RwV3d vPos = Math::VECTOR3_ZERO;
+            Compositor().GetPosition(&vPos);
+            EFFECT_GENERIC::CallDeathEffect(EFFECT_GENERIC::DEATHTYPE_NORMAL, &vPos);
+
+            CGameObject* pObj = CGameObjectManager::GetObject(m_hOwner);
+            if (pObj)
+                CGameObjectManager::DeleteObject(pObj);
+            Stop();
+            return;
+        };
+
+        RwV3d vMyPos = Math::VECTOR3_ZERO;
+        Compositor().GetPosition(&vMyPos);
+
+        // Find nearest non-ally enemy
+        CEnemyCharacter* pBestTarget = nullptr;
+        float fBestDistSq = 999999.0f;
+        int32 nEnemyMax = CGameProperty::GetEnemyMax();
+        for (int32 i = 0; i < nEnemyMax; ++i)
+        {
+            CEnemy* pGE = CGameProperty::GetEnemy(i);
+            if (!pGE)
+                continue;
+            CEnemyCharacter* pCand = &pGE->Character();
+            if (pCand == this || pCand->IsFriendlyAlly() || pCand->TestFlag(ENEMYTYPES::FLAG_DEATH_STATUS))
+                continue;
+
+            RwV3d vCandPos = Math::VECTOR3_ZERO;
+            pCand->Compositor().GetPosition(&vCandPos);
+            float dx = vCandPos.x - vMyPos.x;
+            float dz = vCandPos.z - vMyPos.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 < fBestDistSq)
+            {
+                fBestDistSq = d2;
+                pBestTarget = pCand;
+            };
+        };
+
+        if (pBestTarget)
+        {
+            RwV3d vTarPos = Math::VECTOR3_ZERO;
+            pBestTarget->Compositor().GetPosition(&vTarPos);
+            float dx = vTarPos.x - vMyPos.x;
+            float dz = vTarPos.z - vMyPos.z;
+            float fDir = Math::ATan2(dx, dz);
+            Compositor().SetDirection(fDir);
+
+            if (fBestDistSq <= (2.3f * 2.3f))
+            {
+                Compositor().ResetVelocity();
+                if (m_fAllyAttackCooldown <= 0.0f)
+                {
+                    static const char* s_apszAllyMoves[4] = { "A", "AA", "AAA", "B" };
+                    Compositor().ChangeMotion(s_apszAllyMoves[m_nAllyComboStep % 4], true);
+                    ++m_nAllyComboStep;
+                    m_fAllyAttackCooldown = 0.55f;
+                };
+            }
+            else if (m_fAllyAttackCooldown <= 0.0f)
+            {
+                RwV3d vVel = { 0.0f, 0.0f, 6.2f };
+                Compositor().RotateVectorByDirection(&vVel, &vVel);
+                Compositor().SetVelocity(&vVel);
+                const char* pszCur = Compositor().GetMotionName();
+                if (!pszCur || std::strcmp(pszCur, "Run") != 0)
+                    Compositor().ChangeMotion("Run", false);
+            };
+        }
+        else
+        {
+            Compositor().ResetVelocity();
+            const char* pszCur = Compositor().GetMotionName();
+            if (!pszCur || std::strcmp(pszCur, "Idle") != 0)
+                Compositor().ChangeMotion("Idle", false);
+        };
+        return;
+    };
 
     if (m_pAIModerator && m_bRunningAI)
         m_pAIModerator->Run();

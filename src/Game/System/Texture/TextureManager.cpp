@@ -3,11 +3,7 @@
 #include "rtpitexd.h"
 
 
-#ifdef _DEBUG
 #define TEXTURE_SET_NUM (256)
-#else
-#define TEXTURE_SET_NUM (32)
-#endif
 
 
 class CTextureContainer

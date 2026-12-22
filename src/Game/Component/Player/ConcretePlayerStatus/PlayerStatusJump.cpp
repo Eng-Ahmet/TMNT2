@@ -23,6 +23,11 @@ namespace PlayerStatus
 		PLAYERTYPES::STATUS status = Character().GetStatusPrev();
 		Character().SetLastGroundingStatus(status);
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::JUMP_READY);
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.6f);
+        };
         Character().ResetVelocity();
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
     };
@@ -30,7 +35,8 @@ namespace PlayerStatus
 
     void CJumpReady::OnDetach(void)
     {
-        ;
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
     };
 
 
@@ -141,7 +147,14 @@ namespace PlayerStatus
 
     void CJump2nd::OnAttach(void)
     {
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::JUMP_2ND);
+        bool bForce = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::JUMP_2ND, bForce);
+        if (bForce)
+        {
+            RwV3d vFoot = Math::VECTOR3_ZERO;
+            Character().GetFootPosition(&vFoot);
+            CEffectManager::Play(EFFECTID::ID_ALL_DASH2, &vFoot, Character().GetDirection());
+        };
 
         RwV3d vVelocity = Math::VECTOR3_ZERO;        
         if (Character().GetStatusPrev() == PLAYERTYPES::STATUS_AERIAL_MOVE)
@@ -216,7 +229,8 @@ namespace PlayerStatus
         ASSERT(pWallInfo->m_bHit);
         ASSERT(pWallInfo->m_bJumpWallHit);
 
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::JUMP_WALL);
+        bool bForce = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::JUMP_WALL, bForce);
 
         RwV3d vWallNormal = pWallInfo->m_vJumpWallNormal;
         vWallNormal.y = 0.0f;

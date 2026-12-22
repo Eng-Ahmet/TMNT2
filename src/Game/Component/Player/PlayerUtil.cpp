@@ -59,6 +59,9 @@ namespace PlayerUtil
 			SDCODE_SE(0x20CC), // kar
 			SDCODE_SE(0x2096), // spl
 			SDCODE_SE(0x2031), // homelander
+			SDCODE_SE(0x2031), // usagi
+			SDCODE_SE(0x2031), // ultninja
+			SDCODE_SE(0x2031), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -80,6 +83,9 @@ namespace PlayerUtil
 			SDCODE_SE(0x20CD), // kar
 			SDCODE_SE(0x2097), // spl
 			SDCODE_SE(0x2032), // homelander
+			SDCODE_SE(0x2032), // usagi
+			SDCODE_SE(0x2032), // ultninja
+			SDCODE_SE(0x2032), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -101,6 +107,9 @@ namespace PlayerUtil
 			SDCODE_SE(0x20B2), // kar
 			SDCODE_SE(0x207E), // spl
 			SDCODE_SE(0x201A), // homelander
+			SDCODE_SE(0x201A), // usagi
+			SDCODE_SE(0x201A), // ultninja
+			SDCODE_SE(0x201A), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -122,6 +131,9 @@ namespace PlayerUtil
 			SDCODE_SE(0x20CB), 	// kar
 			SDCODE_SE(0x2095), 	// spl
 			SDCODE_SE(-1), 		// homelander
+			SDCODE_SE(-1), 		// usagi
+			SDCODE_SE(-1), 		// ultninja
+			SDCODE_SE(-1), 		// hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -144,6 +156,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20C4), // kar
   			SDCODE_SE(0x208F), // spl
   			SDCODE_SE(0x202B), // homelander
+  			SDCODE_SE(0x202B), // usagi
+  			SDCODE_SE(0x202B), // ultninja
+  			SDCODE_SE(0x202B), // hun
 
 			// jump №2
 			SDCODE_SE(0x202C), // leo
@@ -155,6 +170,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20C5), // kar
   			SDCODE_SE(0x2090), // spl
   			SDCODE_SE(0x202C), // homelander
+  			SDCODE_SE(0x202C), // usagi
+  			SDCODE_SE(0x202C), // ultninja
+  			SDCODE_SE(0x202C), // hun
 
 			// jump №3
 			SDCODE_SE(0x202D), // leo
@@ -166,6 +184,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20C6), // kar
   			SDCODE_SE(0x2091), // spl
   			SDCODE_SE(0x202D), // homelander
+  			SDCODE_SE(0x202D), // usagi
+  			SDCODE_SE(0x202D), // ultninja
+  			SDCODE_SE(0x202D), // hun
 
 			// jump №4
 			SDCODE_SE(0x202E), // leo
@@ -177,6 +198,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20C7), // kar
   			SDCODE_SE(0x2092), // spl
   			SDCODE_SE(0x202E), // homelander
+  			SDCODE_SE(0x202E), // usagi
+  			SDCODE_SE(0x202E), // ultninja
+  			SDCODE_SE(0x202E), // hun
 
 			// jump №5
 			SDCODE_SE(0x202F), // leo
@@ -188,6 +212,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20C8), // kar
   			SDCODE_SE(0x2093), // spl
   			SDCODE_SE(0x202F), // homelander
+  			SDCODE_SE(0x202F), // usagi
+  			SDCODE_SE(0x202F), // ultninja
+  			SDCODE_SE(0x202F), // hun
         };
 
         static_assert((COUNT_OF(aiVoiceList) / 5) == PLAYERID::ID_MAX, "update me");
@@ -214,6 +241,9 @@ namespace PlayerUtil
 			SDCODE_SE(0x20B6), // kar
 			SDCODE_SE(0x2082), // spl
 			SDCODE_SE(0x201E), // homelander
+			SDCODE_SE(0x201E), // usagi
+			SDCODE_SE(0x201E), // ultninja
+			SDCODE_SE(0x201E), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -235,6 +265,9 @@ namespace PlayerUtil
 			SDCODE_SE(0x20B7), // kar
 			SDCODE_SE(0x2083), // spl
 			SDCODE_SE(0x201F), // homelander
+			SDCODE_SE(0x201F), // usagi
+			SDCODE_SE(0x201F), // ultninja
+			SDCODE_SE(0x201F), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -256,6 +289,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20BE), // kar
   			SDCODE_SE(0x208A), // spl
   			SDCODE_SE(0x2026), // homelander
+  			SDCODE_SE(0x2026), // usagi
+  			SDCODE_SE(0x2026), // ultninja
+  			SDCODE_SE(0x2026), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -277,6 +313,9 @@ namespace PlayerUtil
   			SDCODE_SE(0x20C2), // kar
   			SDCODE_SE(0x208E), // spl
   			SDCODE_SE(0x202A), // homelander
+  			SDCODE_SE(0x202A), // usagi
+  			SDCODE_SE(0x202A), // ultninja
+  			SDCODE_SE(0x202A), // hun
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");

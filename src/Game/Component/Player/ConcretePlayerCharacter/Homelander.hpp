@@ -28,13 +28,23 @@ namespace Homelander
     class CAttackAABBC : public PlayerStatus::CAttackAABBC
     {
     public:
+        virtual void OnAttach(void) override;
+        virtual void OnRun(void) override;
         virtual void OnDischargeWave(void) override;
+
+    private:
+        bool m_bDischarged;
     };
 
     class CAttackB : public PlayerStatus::CAttackB
     {
     public:
+        virtual void OnAttach(void) override;
+        virtual void OnRun(void) override;
         virtual void OnDischargeWave(MAGIC_GENERIC::STEP step) override;
+
+    private:
+        bool m_bDischarged;
     };
 }; /* namespace Homelander */
 
@@ -42,6 +52,6 @@ namespace Homelander
 class CHomelander : public CPlayerCharacter
 {
 public:
-    CHomelander(GAMETYPES::COSTUME costume);
+    CHomelander(PLAYERID::VALUE idPlayer, GAMETYPES::COSTUME costume);
     virtual ~CHomelander(void);
 };

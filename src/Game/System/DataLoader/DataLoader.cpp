@@ -28,17 +28,19 @@ public:
 public:
     COpenRequest(void);
     ~COpenRequest(void);
-    void SetFname(const char* pszFilename, bool bList);
-    void SetFid(int32 id);
+    void SetFname(const char* pszFilename, bool bList, const char* pszEntityFilter = nullptr);
+    void SetFid(int32 id, const char* pszEntityFilter = nullptr);
     bool IsList(void) const;
     TYPE GetType(void) const;
     int32 GetFid(void) const;
     const char* GetFname(void) const;
+    const char* GetEntityFilter(void) const;
 
 private:
     TYPE m_type;
     NAME m_name;
     bool m_bList;
+    const char* m_pszEntityFilter;
 };
 
 
@@ -55,8 +57,8 @@ public:
     CDataLoaderContainer(void);
     ~CDataLoaderContainer(void);
     void Period(void);
-    void Regist(int32 fid);
-    void Regist(const char* fname, bool bList);
+    void Regist(int32 fid, const char* pszEntityFilter = nullptr);
+    void Regist(const char* fname, bool bList, const char* pszEntityFilter = nullptr);
     bool IsLoadEnd(void) const;
     void PushRequest(COpenRequest* pRequest);
     void OpenRequest(COpenRequest* pRequest);
@@ -78,6 +80,7 @@ COpenRequest::COpenRequest(void)
 : m_type(TYPE_ID)
 , m_name()
 , m_bList(false)
+, m_pszEntityFilter(nullptr)
 {
     m_name.id = -1;
 };
@@ -89,19 +92,27 @@ COpenRequest::~COpenRequest(void)
 };
 
 
-void COpenRequest::SetFname(const char* pszFilename, bool bList)
+void COpenRequest::SetFname(const char* pszFilename, bool bList, const char* pszEntityFilter /*= nullptr*/)
 {
     m_type = TYPE_ISO;
     std::strcpy(m_name.path, pszFilename);
     m_bList = bList;
+    m_pszEntityFilter = pszEntityFilter;
 };
 
 
-void COpenRequest::SetFid(int32 fid)
+void COpenRequest::SetFid(int32 fid, const char* pszEntityFilter /*= nullptr*/)
 {
     m_type = TYPE_ID;
     m_name.id = fid;
     m_bList = false;
+    m_pszEntityFilter = pszEntityFilter;
+};
+
+
+const char* COpenRequest::GetEntityFilter(void) const
+{
+    return m_pszEntityFilter;
 };
 
 
@@ -184,9 +195,15 @@ void CDataLoaderContainer::Period(void)
     uint32 fsize = m_pCurrentFile->GetSize();
 
     if (m_pCurrentRequest->IsList())
+    {
         m_pDataLoaderList->Eval(fdata, fsize, m_pCurrentRequest->GetFname());
+    }
     else
+    {
+        m_pDataLoaderImpl->SetEntityFilter(m_pCurrentRequest->GetEntityFilter());
         m_pDataLoaderImpl->Eval(fdata, fsize, reinterpret_cast<const void*>(m_pCurrentRequest->GetFid()));
+        m_pDataLoaderImpl->SetEntityFilter(nullptr);
+    };
 
     delete m_pCurrentFile;
     m_pCurrentFile = nullptr;
@@ -204,23 +221,23 @@ void CDataLoaderContainer::Period(void)
 };
 
 
-void CDataLoaderContainer::Regist(int32 fid) 
+void CDataLoaderContainer::Regist(int32 fid, const char* pszEntityFilter /*= nullptr*/) 
 {
     COpenRequest* pRequest = AllocOpenRequest();
     ASSERT(pRequest);
 
-    pRequest->SetFid(fid);
+    pRequest->SetFid(fid, pszEntityFilter);
 
     PushRequest(pRequest);
 };
 
 
-void CDataLoaderContainer::Regist(const char* fname, bool bList)
+void CDataLoaderContainer::Regist(const char* fname, bool bList, const char* pszEntityFilter /*= nullptr*/)
 {
     COpenRequest* pRequest = AllocOpenRequest();
     ASSERT(pRequest);
 
-    pRequest->SetFname(fname, bList);
+    pRequest->SetFname(fname, bList, pszEntityFilter);
 
     PushRequest(pRequest);
 };
@@ -328,6 +345,18 @@ static inline CDataLoaderContainer& DataLoaderContainer(void)
 /*static*/ void CDataLoader::Regist(int32 fid)
 {
     DataLoaderContainer().Regist(fid);
+};
+
+
+/*static*/ void CDataLoader::RegistEntityOnly(int32 fid, const char* pszEntityName)
+{
+    DataLoaderContainer().Regist(fid, pszEntityName);
+};
+
+
+/*static*/ void CDataLoader::RegistEntityOnly(const char* fname, const char* pszEntityName)
+{
+    DataLoaderContainer().Regist(fname, false, pszEntityName);
 };
 
 

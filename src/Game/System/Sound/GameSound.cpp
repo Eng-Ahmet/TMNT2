@@ -43,7 +43,19 @@ static const int32 s_dmKoeHigh[] =
     SDCODE_SE(0x208B),
     SDCODE_SE(0x208C),
     SDCODE_SE(0x208D),
-    // homelander (reuse leo)
+    // homelander (shredder)
+    SDCODE_SE(0x2027),
+    SDCODE_SE(0x2028),
+    SDCODE_SE(0x2029),
+    // usagi
+    SDCODE_SE(0x2027),
+    SDCODE_SE(0x2028),
+    SDCODE_SE(0x2029),
+    // ultninja
+    SDCODE_SE(0x2027),
+    SDCODE_SE(0x2028),
+    SDCODE_SE(0x2029),
+    // hun
     SDCODE_SE(0x2027),
     SDCODE_SE(0x2028),
     SDCODE_SE(0x2029),
@@ -84,7 +96,19 @@ static const int32 s_dmKoeLow[] =
     SDCODE_SE(0x2087),
     SDCODE_SE(0x2088),
     SDCODE_SE(0x2089),
-    // homelander (reuse leo)
+    // homelander (shredder)
+    SDCODE_SE(0x2023),
+    SDCODE_SE(0x2024),
+    SDCODE_SE(0x2025),
+    // usagi
+    SDCODE_SE(0x2023),
+    SDCODE_SE(0x2024),
+    SDCODE_SE(0x2025),
+    // ultninja
+    SDCODE_SE(0x2023),
+    SDCODE_SE(0x2024),
+    SDCODE_SE(0x2025),
+    // hun
     SDCODE_SE(0x2023),
     SDCODE_SE(0x2024),
     SDCODE_SE(0x2025),
@@ -125,7 +149,19 @@ static const int32 s_atKoeHigh[] =
     SDCODE_SE(0x2084),
     SDCODE_SE(0x2085),
     SDCODE_SE(0x2086),
-    // homelander (reuse leo)
+    // homelander (shredder)
+    SDCODE_SE(0x2020),
+    SDCODE_SE(0x2021),
+    SDCODE_SE(0x2022),
+    // usagi
+    SDCODE_SE(0x2020),
+    SDCODE_SE(0x2021),
+    SDCODE_SE(0x2022),
+    // ultninja
+    SDCODE_SE(0x2020),
+    SDCODE_SE(0x2021),
+    SDCODE_SE(0x2022),
+    // hun
     SDCODE_SE(0x2020),
     SDCODE_SE(0x2021),
     SDCODE_SE(0x2022),
@@ -166,7 +202,19 @@ static const int32 s_atKoeLow[] =
     SDCODE_SE(0x207F),
     SDCODE_SE(0x2080),
     SDCODE_SE(0x2081),
-    // homelander (reuse leo)
+    // homelander (shredder)
+    SDCODE_SE(0x201B),
+    SDCODE_SE(0x201C),
+    SDCODE_SE(0x201D),
+    // usagi
+    SDCODE_SE(0x201B),
+    SDCODE_SE(0x201C),
+    SDCODE_SE(0x201D),
+    // ultninja
+    SDCODE_SE(0x201B),
+    SDCODE_SE(0x201C),
+    SDCODE_SE(0x201D),
+    // hun
     SDCODE_SE(0x201B),
     SDCODE_SE(0x201C),
     SDCODE_SE(0x201D),
@@ -192,6 +240,9 @@ static int32 SdSetDamageGetKoeHigh(int32 DefenderId, int32 Rnd)
         &s_dmKoeHigh[18],
         &s_dmKoeHigh[21],
         &s_dmKoeHigh[24],
+        &s_dmKoeHigh[27],
+        &s_dmKoeHigh[30],
+        &s_dmKoeHigh[33],
     };
 
     static_assert(COUNT_OF(KoeHighCodeArray) == PLAYERID::ID_MAX, "update me");
@@ -219,6 +270,9 @@ static inline int32 SdSetDamageGetKoeLow(int32 DefenderId, int32 Rnd)
         &s_dmKoeLow[18],
         &s_dmKoeLow[21],
         &s_dmKoeLow[24],
+        &s_dmKoeLow[27],
+        &s_dmKoeLow[30],
+        &s_dmKoeLow[33],
     };
 
     static_assert(COUNT_OF(KoeLowCodeArray) == PLAYERID::ID_MAX, "update me");
@@ -557,6 +611,10 @@ static void SdSetDamage(const SE_DAMAGE_PARAM* pParam)
                             break;
 
                         case PLAYERID::ID_SPL:
+                        case PLAYERID::ID_HOMELANDER:
+                        case PLAYERID::ID_USAGI:
+                        case PLAYERID::ID_ELITE_GUARD:
+                        case PLAYERID::ID_HUN:
                             Code = DefenderArmorType + SDCODE_SE(0x10C2);
                             if (!strcmp(AttackerMotion, "JAttack"))
                                 Code = SDCODE_SE(0x101D);
@@ -664,6 +722,10 @@ static void SdSetDamage(const SE_DAMAGE_PARAM* pParam)
                             break;
 
                         case PLAYERID::ID_SPL:
+                        case PLAYERID::ID_HOMELANDER:
+                        case PLAYERID::ID_USAGI:
+                        case PLAYERID::ID_ELITE_GUARD:
+                        case PLAYERID::ID_HUN:
                             {
                                 Code = DefenderArmorType + SDCODE_SE(0x10C3);
 
@@ -810,6 +872,9 @@ static void SdSetDamage(const SE_DAMAGE_PARAM* pParam)
                             SDCODE_SE(0x10C1),  // kar
                             SDCODE_SE(0x10A8),  // spl
                             SDCODE_SE(0x10A8),  // homelander
+                            SDCODE_SE(0x10A8),  // usagi
+                            SDCODE_SE(0x10A8),  // ultninja
+                            SDCODE_SE(0x10A8),  // hun
                         };
 
                         static_assert(COUNT_OF(CodeArray) == PLAYERID::ID_MAX, "update me");
@@ -916,6 +981,10 @@ static void SdSetAttackPlayer(const SE_ATTACK_PARAM* pParam)
             break;
 
         case PLAYERID::ID_SPL:
+        case PLAYERID::ID_HOMELANDER:
+        case PLAYERID::ID_USAGI:
+        case PLAYERID::ID_ELITE_GUARD:
+        case PLAYERID::ID_HUN:
             INIT_CODE_AND_KOE_MACRO(0x10A7, 0x10A6);
             break;
 
@@ -1513,6 +1582,9 @@ static void SdSetAttackEnemy(const SE_ATTACK_PARAM* pParam)
 			{ SdSeFadeTblKar, COUNT_OF(SdSeFadeTblKar) },
 			{ SdSeFadeTblSpl, COUNT_OF(SdSeFadeTblSpl) },
 			{ SdSeFadeTblLeo, COUNT_OF(SdSeFadeTblLeo) }, // homelander
+			{ SdSeFadeTblLeo, COUNT_OF(SdSeFadeTblLeo) }, // usagi
+			{ SdSeFadeTblLeo, COUNT_OF(SdSeFadeTblLeo) }, // ultninja
+			{ SdSeFadeTblLeo, COUNT_OF(SdSeFadeTblLeo) }, // hun
 		};
 
 		static_assert(COUNT_OF(FadeTableData) == PLAYERID::ID_MAX, "update me");
@@ -1794,7 +1866,22 @@ static void SdSetAttackEnemy(const SE_ATTACK_PARAM* pParam)
         SDCODE_SE(0x10C5),
         SDCODE_SE(0x10C5),
 
-        // homelander (reuse leo)
+        // homelander (shredder)
+        SDCODE_SE(0x10A9),
+        SDCODE_SE(0x10AA),
+        SDCODE_SE(0x10AB),
+        SDCODE_SE(0x10AC),
+        // usagi
+        SDCODE_SE(0x10A9),
+        SDCODE_SE(0x10AA),
+        SDCODE_SE(0x10AB),
+        SDCODE_SE(0x10AC),
+        // ultninja
+        SDCODE_SE(0x10A9),
+        SDCODE_SE(0x10AA),
+        SDCODE_SE(0x10AB),
+        SDCODE_SE(0x10AC),
+        // hun
         SDCODE_SE(0x10A9),
         SDCODE_SE(0x10AA),
         SDCODE_SE(0x10AB),

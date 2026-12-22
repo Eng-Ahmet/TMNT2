@@ -36,9 +36,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Starting TMNT2 in windowed mode...
+echo Starting TMNT2 in windowed debug-log mode...
 cd /d "%GAME_DIR%"
-start "" "%DST_EXE%" -wnd -noeval
+start "" "%DST_EXE%" -wnd -noeval -dbg
 
 endlocal
 exit /b 0

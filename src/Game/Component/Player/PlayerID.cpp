@@ -23,7 +23,10 @@ namespace
         { "casey",          true,   { 0xCA, 0x00, 0x10, 0xFF } },
         { "karai",          true,   { 0xFF, 0x7C, 0x00, 0xFF } },
         { "splinter",       true,   { 0x85, 0x3D, 0xD7, 0xFF } },
-        { "homelander",     true,   { 0x1E, 0x4A, 0xA8, 0xFF } },
+        { "shredder",       true,   { 0xC8, 0x1E, 0x2E, 0xFF } },
+        { "usagi",          true,   { 0x3B, 0x9E, 0xFF, 0xFF } },
+        { "eliteguard",     true,   { 0xA8, 0x20, 0x38, 0xFF } },
+        { "hun",            true,   { 0xE6, 0x99, 0x1E, 0xFF } },
     };
 
 
@@ -65,6 +68,9 @@ namespace PLAYERID
         case ID_MIC:
         case ID_DON:
         case ID_HOMELANDER:
+        case ID_USAGI:
+        case ID_ELITE_GUARD:
+        case ID_HUN:
             bResult = true;
             break;
 

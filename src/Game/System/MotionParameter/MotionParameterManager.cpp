@@ -4,11 +4,7 @@
 #include "Game/System/Hit/HitAttackData.hpp"
 
 
-#ifdef _DEBUG
 #define MOTION_PACKAGE_NUM (256)
-#else
-#define MOTION_PACKAGE_NUM (16)
-#endif
 
 
 class CBinaryReader final

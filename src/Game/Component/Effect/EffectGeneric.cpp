@@ -72,6 +72,10 @@ static void CallCharacterHitEffect(const CCharacter* pCharacter, const RwV3d* pv
                 
             case PLAYERID::ID_DON:
             case PLAYERID::ID_SPL:
+            case PLAYERID::ID_HOMELANDER:
+            case PLAYERID::ID_USAGI:
+            case PLAYERID::ID_ELITE_GUARD:
+            case PLAYERID::ID_HUN:
                 {
                     if (nPower >= GAMETYPES::ATTACKPOWER_MAX)
                         CEffectManager::Play(EFFECTID::ID_DON_HIT_B, pvPosition);

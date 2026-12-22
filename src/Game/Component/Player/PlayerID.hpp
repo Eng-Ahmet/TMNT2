@@ -22,6 +22,9 @@ namespace PLAYERID
         ID_KAR,
         ID_SPL,
         ID_HOMELANDER,
+        ID_USAGI,
+        ID_ELITE_GUARD,
+        ID_HUN,
 
         ID_MAX,
         ID_START = ID_LEO,

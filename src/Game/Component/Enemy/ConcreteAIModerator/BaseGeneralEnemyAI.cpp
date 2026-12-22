@@ -377,7 +377,10 @@ namespace AIOT
         0.9f, // cas
         0.9f, // kar
         1.0f, // spl
-        0.9f, // homelander
+        0.9f, // homelander (shredder)
+        0.9f, // usagi
+        0.9f, // ultninja
+        0.9f, // hun
     };
 
     static_assert(COUNT_OF(s_aPlayerIdHate) == PLAYERID::ID_MAX, "update me");

@@ -313,6 +313,16 @@ void SdDrvLoaderCommandCB(int32 _command, int32 _param)
             }
             break;
 
+        case PLAYERID::ID_HOMELANDER:
+        case PLAYERID::ID_USAGI:
+        case PLAYERID::ID_ELITE_GUARD:
+        case PLAYERID::ID_HUN:
+            {
+                SdWaveLoad(15, WaveAddress);
+                WaveAddress += SdGetWaveSize(15);
+            }
+            break;
+
         case PLAYERID::ID_CAS:
             {
                 SdWaveLoad(20, WaveAddress);

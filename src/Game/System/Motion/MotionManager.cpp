@@ -56,8 +56,8 @@ public:
     void FreeHAnimation(CHAnimation* pHAnimation);
 
 private:
-    CHAnimationSet m_aHAnimationSet[16];
-    CHAnimation m_aHAnimation[384];
+    CHAnimationSet m_aHAnimationSet[32];
+    CHAnimation m_aHAnimation[768];
     CList<CHAnimationSet> m_listFreeSet;
     CList<CHAnimationSet> m_listAllocSet;
     CList<CHAnimation> m_listHAnimationPool;

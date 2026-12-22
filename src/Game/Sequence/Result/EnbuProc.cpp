@@ -770,6 +770,10 @@ void CEnbuProc_Container::EnbuAtomicSet(void)
         break;
 
     case PLAYERID::ID_SPL:
+    case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
         {
             ;
         }
@@ -812,6 +816,11 @@ const char* CEnbuProc_Container::GetMvpNameStr(void) const
     case PLAYERID::ID_CAS: return "cas";        
     case PLAYERID::ID_KAR: return "kri";        
     case PLAYERID::ID_SPL: return "spl";
+    case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
+        return "leo";
     default:ASSERT(false); return nullptr;
     };
 };

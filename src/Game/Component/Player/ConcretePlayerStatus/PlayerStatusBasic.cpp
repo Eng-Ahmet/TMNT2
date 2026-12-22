@@ -202,7 +202,8 @@ namespace PlayerStatus
 
     void CDashFinish::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        if (Character().IsMotionEnd() ||
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER && StateMachine().GetStatusDuration() >= 0.12f))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 

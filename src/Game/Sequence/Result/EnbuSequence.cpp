@@ -630,7 +630,10 @@ int32 CEnbuSequence::GetEnbuCameraType(void) const
         {   0,   0,   0,   0,   7,  11,   0  },  // cas
         {   0,   0,   0,  14,   7,   7,   7  },  // kar
         {   0,  15,  15,   0,  16,   7,   8  },  // spl
-        {   0,   0,  19,  12,   0,   7,   7  },  // homelander
+        {   0,   0,  19,  12,   0,   7,   7  },  // homelander (shredder)
+        {   0,   0,  19,  12,   0,   7,   7  },  // usagi
+        {   0,   0,  19,  12,   0,   7,   7  },  // ultninja
+        {   0,   0,  19,  12,   0,   7,   7  },  // hun
     };
 
     int32 mvp = CEnbuProc::GetEnbuMvp();

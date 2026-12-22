@@ -142,6 +142,9 @@ FNAME CPlayerLoadInfo::GetFileID(void) const
         break;
 
     case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
         // Reuse Leonardo's package until custom RenderWare 3.7 assets are imported
         fileID = FPATH("Common/Player/Leonardo/Leonardo.lpac");
         break;

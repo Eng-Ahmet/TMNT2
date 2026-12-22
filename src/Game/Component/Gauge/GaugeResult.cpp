@@ -517,6 +517,11 @@ void CGaugeResult_Container::CallFailMessage(void) const
     case PLAYERID::ID_CAS:  CMessageManager::Request(SEGROUPID::VALUE(51)); break;
     case PLAYERID::ID_KAR:  CMessageManager::Request(SEGROUPID::VALUE(52)); break;
     case PLAYERID::ID_SPL:  CMessageManager::Request(SEGROUPID::VALUE(53)); break;
+    case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
+        CMessageManager::Request(SEGROUPID::VALUE(47)); break;
     default: ASSERT(false); break;
     };
 };
@@ -525,6 +530,8 @@ void CGaugeResult_Container::CallFailMessage(void) const
 RwTexture* CGaugeResult_Container::GetFailTexture(void) const
 {
     int32 nIndex = CGameProperty::Player(m_nReqFailedPlayer)->GetCurrentCharacterID() + 2;
+    if (nIndex >= COUNT_OF(m_apTexture))
+        nIndex = 2;
     ASSERT(nIndex >= 0);
     ASSERT(nIndex < COUNT_OF(m_apTexture));
 

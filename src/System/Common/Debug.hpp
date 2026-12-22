@@ -47,7 +47,7 @@ struct _fname_ofs_evaluate {
 
 #define ASSERT(expression, ...) ((void)0)
 
-#define OUTPUT(format, ...)     ((void)0)
+#define OUTPUT(format, ...)     do { if (CDebug::Output) CDebug::Output(__FILENAME__, __LINE__, format, ##__VA_ARGS__); } while(0)
 
 #endif /* _DEBUG */
 

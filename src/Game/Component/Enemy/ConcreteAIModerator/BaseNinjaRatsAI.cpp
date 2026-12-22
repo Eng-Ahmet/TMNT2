@@ -937,7 +937,10 @@ int32 CBaseNinjaRatsAI::GetTargetRatNo(int32 playerNo) const
         2, // cas
         1, // kar
         3, // spl
-        1, // homelander
+        1, // homelander (shredder)
+        0, // usagi
+        2, // ultninja
+        3, // hun
     };
 
     static_assert(COUNT_OF(s_aPlayerIdRatNo) == PLAYERID::ID_MAX, "update me");

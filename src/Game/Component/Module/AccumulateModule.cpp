@@ -122,6 +122,12 @@ static const RwRGBA STEP_THREE_COLOR = { 0xFF, 0xc8, 0xC8 ,0xFF };
             case PLAYERID::ID_CAS: return new CCaseyAccumulateModule(pCharacter);
             case PLAYERID::ID_KAR: return new CKaraiAccumulateModule(pCharacter);
             case PLAYERID::ID_SPL: return new CSplinterAccumulateModule(pCharacter);
+            case PLAYERID::ID_HOMELANDER:
+            case PLAYERID::ID_USAGI:
+            case PLAYERID::ID_ELITE_GUARD:
+            case PLAYERID::ID_HUN:
+                // Neutral accumulate module: prevents inheriting Leonardo's dual-katana weapon glow
+                return new CAccumulateModule(pCharacter);
             default: ASSERT(false); break;
             };
         }

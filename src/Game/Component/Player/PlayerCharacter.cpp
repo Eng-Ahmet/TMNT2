@@ -12,7 +12,10 @@
 #include "ConcretePlayerCharacter/Casey.hpp"
 #include "ConcretePlayerCharacter/Karai.hpp"
 #include "ConcretePlayerCharacter/Splinter.hpp"
-#include "ConcretePlayerCharacter/Homelander.hpp"
+#include "ConcretePlayerCharacter/Shredder.hpp"
+#include "ConcretePlayerCharacter/MiyamotoUsagi.hpp"
+#include "ConcretePlayerCharacter/EliteGuard.hpp"
+#include "ConcretePlayerCharacter/Hun.hpp"
 
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/Component/Effect/Tracer.hpp"
@@ -128,7 +131,16 @@ static const char* CorrectNameFromDuplicate(const char* pszName)
         return new CSplinter(costume);
 
     case PLAYERID::ID_HOMELANDER:
-        return new CHomelander(costume);
+        return new CShredder(costume);
+
+    case PLAYERID::ID_USAGI:
+        return new CMiyamotoUsagi(costume);
+
+    case PLAYERID::ID_ELITE_GUARD:
+        return new CEliteGuard(costume);
+
+    case PLAYERID::ID_HUN:
+        return new CHun(costume);
 
     default:
         ASSERT(false);
@@ -494,8 +506,27 @@ void CPlayerCharacter::CalcAttackPower(CHitAttackData& rAttack)
 
     float fAttackEnhance = CGameData::Record().Secret().GetAttackEnhanceValue();
     iPower = static_cast<int32>(fAttackEnhance * static_cast<float>(iPower));
-    
+
     rAttack.SetPower(iPower);
+
+    // Expansion characters reuse enemy-rig motion data whose hit spheres target PLAYERS.
+    // Retarget them to enemies/gimmicks. Original turtles/unlockables are left untouched.
+    if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+    {
+        PLAYERTYPES::STATUS status = GetStatus();
+
+        // Pure carry/throw poses must never deal damage; the lift catch itself is the
+        // enemy-rig "Nage1" THROW-type hit (Shredder/Hun) or a code-defined catch (Usagi/Elite).
+        bool bSuppress = (status == PLAYERTYPES::STATUS_THROW) ||
+                         (status == PLAYERTYPES::STATUS_THROW_BACK) ||
+                         (status == PLAYERTYPES::STATUS_LIFT_SUCCESS);
+
+        if ((status == PLAYERTYPES::STATUS_LIFT_CHALLENGE) &&
+            ((m_idPlayer == PLAYERID::ID_USAGI) || (m_idPlayer == PLAYERID::ID_ELITE_GUARD)))
+            bSuppress = true;
+
+        rAttack.SetTarget(bSuppress ? CHitAttackData::TARGET_NONE : CHitAttackData::TARGET_ENEMY_GIMMICK);
+    };
 };
 
 
@@ -1290,6 +1321,8 @@ PLAYERTYPES::FLAG CPlayerCharacter::CheckAttackConnect(PLAYERTYPES::FLAG mask)
     {
         float fStatusDuration = m_pStateMachine->GetStatusDuration();
         float fChainMotionConnectTime = GetNextChainMotionConnectTime();
+        if (fChainMotionConnectTime <= 0.01f)
+            fChainMotionConnectTime = GetMotionEndTime() * 0.42f;
 
         if (fStatusDuration >= fChainMotionConnectTime)
         {
@@ -1623,6 +1656,9 @@ bool CPlayerCharacter::IsEnableAttackJump(void) const
 
 bool CPlayerCharacter::IsEnableAttackKnife(void) const
 {
+    if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+        return true;
+
     if (CGameData::Record().Secret().IsUnlockedSecret(SECRETID::ID_CHEATCODE_SHURIKEN))
         return true;
 

@@ -108,6 +108,10 @@ void CPlayerChangeVoiceModule::PlayChangeVoice(void)
         break;
 
     case PLAYERID::ID_SLA:
+    case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
         CMessageManager::Request(SEGROUPID::VALUE(34));
         break;
 

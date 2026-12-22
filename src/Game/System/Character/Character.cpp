@@ -1,6 +1,8 @@
 #include "Character.hpp"
 #include "CharacterManager.hpp"
 #include "CharacterAttackCalculator.hpp"
+#include "Game/Component/Enemy/CharacterCompositor.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
 
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/AtomicDisplayControlModule.hpp"
@@ -518,6 +520,12 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
         
         Attack.SetSphere(&sphere);
         CalcAttackPower(Attack);
+        if (GetCharacterType() == TYPE_ENEMY)
+        {
+            CCharacterCompositor* pComp = static_cast<CCharacterCompositor*>(this);
+            if (pComp->EnemyChr().IsFriendlyAlly())
+                Attack.SetTarget(CHitAttackData::TARGET_ENEMY_GIMMICK);
+        };
         
         CHitAttackManager::RegistAttack(&Attack);
     };
@@ -1008,6 +1016,121 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
     ASSERT(pszMotionName);
     ASSERT(m_pMotionController);
     ASSERT(m_pMotionParameterController);
+
+    // Remap player motion names for playable Ultimate Shredder ("enemy090")
+    if (std::strcmp(GetName(), "shredder") == 0)
+    {
+        if (std::strcmp(pszMotionName, "Run") == 0)                 pszMotionName = "Walk";
+        else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JAttack") == 0)        pszMotionName = "F2";
+        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "B1";
+        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "B2";
+        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "E";
+        else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "B3";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "F3";
+        else if (std::strcmp(pszMotionName, "B") == 0)              pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "B2";
+        else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "E";
+        else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "E";
+        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "Nage1";   // LIFT_SUCCESS: native grab/hoist (Nage1); native Nage2 is reserved for THROW
+        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "Nage2";
+        else if (std::strcmp(pszMotionName, "NageIdle") == 0)       pszMotionName = "Idle";
+        else if (std::strcmp(pszMotionName, "NageWalk") == 0)       pszMotionName = "Walk";
+        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Nage2";
+        else if (std::strcmp(pszMotionName, "YWall1") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "YWall2") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "Piyori") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "BiriBiri") == 0)       pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag1") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag2") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerarePose") == 0)   pszMotionName = "YFront";
+    }
+    else if (std::strcmp(GetName(), "usagi") == 0)
+    {
+        if (std::strcmp(pszMotionName, "Walk") == 0)                pszMotionName = "Run";
+        else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "A") == 0)              pszMotionName = "AAA";
+        else if (std::strcmp(pszMotionName, "AA") == 0)             pszMotionName = "Kick";
+        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "DAttack1";
+        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "Counter";
+        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "DAttack2";
+        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "BB";
+        else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "AAAAA";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "DAttack3";
+        else if (std::strcmp(pszMotionName, "B") == 0)              pszMotionName = "BB";
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "DAttack2";
+        else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "Counter";
+        else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "JAttack";
+        else if (std::strcmp(pszMotionName, "Nage1") == 0)          pszMotionName = "Kick";
+        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "J1";      // LIFT_SUCCESS: short crouch-to-hoist (one-shot, no hit data)
+        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "Kick";    // THROW: forward leg swing (hits suppressed while throwing)
+        else if (std::strcmp(pszMotionName, "NageIdle") == 0)       pszMotionName = "Idle";
+        else if (std::strcmp(pszMotionName, "NageWalk") == 0)       pszMotionName = "Run";
+        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Backaway";
+        else if (std::strcmp(pszMotionName, "YWall1") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "YWall2") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "Piyori") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "BiriBiri") == 0)       pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag1") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag2") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerarePose") == 0)   pszMotionName = "YFront";
+    }
+    else if (std::strcmp(GetName(), "eliteguard") == 0)
+    {
+        if (std::strcmp(pszMotionName, "Dash1") == 0)               pszMotionName = "Run";
+        else if (std::strcmp(pszMotionName, "Dash2") == 0)          pszMotionName = "Run";
+        else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JAttack") == 0)        pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "AAA";
+        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "AAC";
+        else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "AAA";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "AAB";
+        else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "AAC";
+        else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "AAC";
+        else if (std::strcmp(pszMotionName, "Nage1") == 0)          pszMotionName = "A";
+        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "J1";      // LIFT_SUCCESS: short crouch-to-hoist (one-shot, no hit data)
+        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "A";       // THROW: forward swing (hits suppressed while throwing)
+        else if (std::strcmp(pszMotionName, "NageIdle") == 0)       pszMotionName = "Idle";
+        else if (std::strcmp(pszMotionName, "NageWalk") == 0)       pszMotionName = "Walk";
+        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Inasare";
+        else if (std::strcmp(pszMotionName, "Piyori") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag1") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag2") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerarePose") == 0)   pszMotionName = "YFront";
+    }
+    else if (std::strcmp(GetName(), "hun") == 0)
+    {
+        if (std::strcmp(pszMotionName, "Dash1") == 0)               pszMotionName = "Run";
+        else if (std::strcmp(pszMotionName, "Dash2") == 0)          pszMotionName = "Run";
+        else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
+        else if (std::strcmp(pszMotionName, "JAttack") == 0)        pszMotionName = "JAttack2";
+        else if (std::strcmp(pszMotionName, "AA") == 0)             pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "D";
+        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "D";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "JAttack3";
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "A";
+        else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "JAttack1";
+        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "Nage1";   // LIFT_SUCCESS: native grab/hoist (Nage1); native Nage2 is reserved for THROW
+        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "Nage2";
+        else if (std::strcmp(pszMotionName, "NageIdle") == 0)       pszMotionName = "Idle";
+        else if (std::strcmp(pszMotionName, "NageWalk") == 0)       pszMotionName = "Walk";
+        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Nage2";
+        else if (std::strcmp(pszMotionName, "Piyori") == 0)         pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "BiriBiri") == 0)       pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag1") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerareTag2") == 0)   pszMotionName = "YFront";
+        else if (std::strcmp(pszMotionName, "NagerarePose") == 0)   pszMotionName = "YFront";
+    };
 
     RwV3d vLocalBonePosPrev = Math::VECTOR3_ZERO;
     GetBonePositionOfPositionCheck(&vLocalBonePosPrev);

@@ -268,11 +268,14 @@ static int32        SdTransWavLoadTaskCnt = 0;
 
 static inline const SdStrFile_t* SdGetVoxFileLSN(int32 _code)
 {
-    int32 FileNo    = SD_VOX_FILE_NO(_code);
-    int32 BankNo  = SD_VOX_BANK_NO(_code);
+    int32 FileNo = SD_VOX_FILE_NO(_code);
+    int32 BankNo = SD_VOX_BANK_NO(_code);
 
     ASSERT(BankNo >= 0);
     ASSERT(BankNo < SdVoxLoadNum);
+
+    if ((BankNo < 0) || (BankNo >= SdVoxLoadNum) || !SdLoadVox[BankNo].LSN)
+        return nullptr;
 
     return &((SdStrFile_t*)SdLoadVox[BankNo].LSN)[FileNo];
 };
@@ -285,6 +288,9 @@ static inline const SdStrFile_t* SdGetVagFileLSN(int32 _code)
 
     ASSERT(BankNo >= 0);
     ASSERT(BankNo < SdVagLoadNum);
+
+    if ((BankNo < 0) || (BankNo >= SdVagLoadNum) || !SdLoadVag[BankNo].LSN)
+        return nullptr;
 
     return &((SdStrFile_t*)SdLoadVag[BankNo].LSN)[FileNo];
 };
@@ -1066,13 +1072,15 @@ uint32 SdGetTransWaveSize(int32 _bank)
 
 uint32 SdGetVoicePosition(int32 _code)
 {
-    return SdGetVoxFileLSN(_code)->Position;
+    const SdStrFile_t* pFile = SdGetVoxFileLSN(_code);
+    return (pFile ? pFile->Position : 0);
 };
 
 
 uint32 SdGetVoiceSize(int32 _code)
 {
-    return SdGetVoxFileLSN(_code)->Size;
+    const SdStrFile_t* pFile = SdGetVoxFileLSN(_code);
+    return (pFile ? pFile->Size : 0);
 };
 
 
@@ -1099,13 +1107,15 @@ void SdGetVoiceFilename(char* _buff, int32 _no)
 
 uint32 SdGetBgmPosition(int32 _code)
 {
-    return SdGetVagFileLSN(_code)->Position;
+    const SdStrFile_t* pFile = SdGetVagFileLSN(_code);
+    return (pFile ? pFile->Position : 0);
 };
 
 
 uint32 SdGetBgmSize(int32 _code)
 {
-    return SdGetVagFileLSN(_code)->Size;
+    const SdStrFile_t* pFile = SdGetVagFileLSN(_code);
+    return (pFile ? pFile->Size : 0);
 };
 
 

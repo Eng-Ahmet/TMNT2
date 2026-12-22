@@ -734,7 +734,17 @@ namespace PlayerStatus
             ASSERT(pModel);
 
             CCharacter::MSG_LIFT_INFO liftinfo = {};
-            liftinfo.m_vPosition    = *pModel->GetBonePositionFromID(3);
+            if (rPlayerChr.GetID() >= PLAYERID::ID_HOMELANDER)
+            {
+                RwV3d vLiftPos = Math::VECTOR3_ZERO;
+                rPlayerChr.GetFootPosition(&vLiftPos);
+                vLiftPos.y += (rPlayerChr.GetID() == PLAYERID::ID_HUN) ? 2.35f : 1.95f;
+                liftinfo.m_vPosition = vLiftPos;
+            }
+            else
+            {
+                liftinfo.m_vPosition = *pModel->GetBonePositionFromID(3);
+            };
             liftinfo.m_fDirection   = rPlayerChr.GetDirection();
             liftinfo.m_iStatus      = rPlayerChr.GetStatus();
             

@@ -1,4 +1,5 @@
 #include "CharacterSelectSequence.hpp"
+#include "ShredderPortraitData.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GameTypes.hpp"
@@ -140,6 +141,7 @@ private:
     RwTexture*          m_pTextureCursorUpDown;
     RwTexture*          m_pTextureCostumeSam;
     RwTexture*          m_pTextureCostumeNex;
+    RwTexture*          m_pTextureCustomOwned[CUSTOM_PORTRAIT_COUNT];
     int32               m_nChrMax;
     bool                m_bTextureLoad;
 };
@@ -152,6 +154,8 @@ CPlayerSelectWorkPool::CPlayerSelectWorkPool(void)
 , m_bTextureLoad(false)
 , m_nChrMax(0)
 {
+    for (int32 i = 0; i < COUNT_OF(m_pTextureCustomOwned); ++i)
+        m_pTextureCustomOwned[i] = nullptr;
     for (int32 i = 0; i < COUNT_OF(m_aCharacterInfo); ++i)
     {
         m_aCharacterInfo[i].m_bLocked = false;
@@ -200,7 +204,14 @@ void CPlayerSelectWorkPool::Attach(void)
 
 void CPlayerSelectWorkPool::Detach(void)
 {
-    ;
+    for (int32 i = 0; i < COUNT_OF(m_pTextureCustomOwned); ++i)
+    {
+        if (m_pTextureCustomOwned[i])
+        {
+            RwTextureDestroy(m_pTextureCustomOwned[i]);
+            m_pTextureCustomOwned[i] = nullptr;
+        };
+    };
 };
 
 
@@ -282,11 +293,30 @@ void CPlayerSelectWorkPool::Move(void)
             {
                 iNextPage = InvClamp(iNextPage + iDir, 0, PAGE_COUNT - 1);
                 int32 iCandidate = pPlayerInfo->m_iCursor + (iNextPage * 4);
-                if (iCandidate < PLAYERID::ID_MAX && m_aCharacterInfo[iCandidate].m_bEnable)
+                int32 iTargetCursor = pPlayerInfo->m_iCursor;
+
+                if (iCandidate >= PLAYERID::ID_MAX || !m_aCharacterInfo[iCandidate].m_bEnable)
+                {
+                    iCandidate = -1;
+                    for (int32 col = 0; col < 4; ++col)
+                    {
+                        int32 iSlot = col + (iNextPage * 4);
+                        if (iSlot < PLAYERID::ID_MAX && m_aCharacterInfo[iSlot].m_bEnable)
+                        {
+                            iCandidate = iSlot;
+                            iTargetCursor = col;
+                            break;
+                        };
+                    };
+                };
+
+                if (iCandidate >= 0 && iCandidate < PLAYERID::ID_MAX && m_aCharacterInfo[iCandidate].m_bEnable)
                 {
                     if (iNextPage != pPlayerInfo->m_iPage)
                     {
                         pPlayerInfo->m_iPage = iNextPage;
+                        pPlayerInfo->m_iCursor = iTargetCursor;
+                        pPlayerInfo->m_iCursorDisplay = iTargetCursor;
                         CGameSound::PlaySE(SDCODE_SE(4100));
                     };
                     break;
@@ -380,6 +410,72 @@ void CPlayerSelectWorkPool::Draw(void)
         DrawDecideCheck();
 
     CSprite::PopRenderStates();
+
+    static const wchar* s_apwszCustomNames[CUSTOM_PORTRAIT_COUNT] =
+    {
+        L"SHREDDER",
+        L"USAGI",
+        L"ELITE GUARD",
+        L"HUN",
+    };
+    static const RwRGBA s_aCustomColors[CUSTOM_PORTRAIT_COUNT] =
+    {
+        { 255,  70,  80, 255 },
+        { 110, 210, 255, 255 },
+        { 255, 110, 120, 255 },
+        { 255, 195,  70, 255 },
+    };
+    static const RwV2d s_aTurnTextAnchors[GAMETYPES::PLAYERS_MAX] =
+    {
+        { -242.0f,  54.0f },
+        { -231.0f,  87.0f },
+        { -242.0f, 114.0f },
+        { -235.0f, 143.0f },
+    };
+
+    for (int32 i = 0; i < COUNT_OF(m_aPlayerInfo); ++i)
+    {
+        bool bConnected = (i < CController::Max()) && (CController::GetState(i) == CController::STATE_CONNECT);
+        if (!bConnected || (m_aPlayerInfo[i].m_state != PLAYERINFO::STATE_ACTIVE))
+            continue;
+
+        // Top name label (hide only while the top "Are you sure?" banner covers it)
+        if (!IsDecideCheck())
+        {
+            int32 iReal = GetRealCursor(i);
+            if (iReal >= PLAYERID::ID_HOMELANDER && iReal < PLAYERID::ID_MAX)
+            {
+                int32 idx = iReal - PLAYERID::ID_HOMELANDER;
+                const RwRGBA& col = s_aCustomColors[idx];
+                float fNameX = -246.0f + (i * 140.0f);
+                float fNameY = 24.0f;
+
+                CGameFont::SetHeight(14.0f);
+                CGameFont::SetRGBA(0, 0, 0, 255);
+                CGameFont::Show(s_apwszCustomNames[idx], fNameX + 1.5f, fNameY + 1.5f);
+                CGameFont::SetRGBA(col.red, col.green, col.blue, col.alpha);
+                CGameFont::Show(s_apwszCustomNames[idx], fNameX, fNameY);
+            };
+        };
+
+        // Selected turn-slot names (ALWAYS visible inside the green ribbons 1..4)
+        for (int32 s = 0; s < m_aPlayerInfo[i].m_iCharacterNum; ++s)
+        {
+            int32 iSel = GetCharacterIndex(m_aPlayerInfo[i].m_aStackPlayerID[s]);
+            if (iSel >= PLAYERID::ID_HOMELANDER && iSel < PLAYERID::ID_MAX)
+            {
+                int32 idx = iSel - PLAYERID::ID_HOMELANDER;
+                float fSlotX = s_aTurnTextAnchors[s].x + (i * 140.0f);
+                float fSlotY = s_aTurnTextAnchors[s].y;
+
+                CGameFont::SetHeight(11.0f);
+                CGameFont::SetRGBA(0, 0, 0, 255);
+                CGameFont::Show(s_apwszCustomNames[idx], fSlotX + 1.0f, fSlotY + 1.0f);
+                CGameFont::SetRGBA(255, 255, 255, 255);
+                CGameFont::Show(s_apwszCustomNames[idx], fSlotX, fSlotY);
+            };
+        };
+    };
 };
 
 
@@ -455,11 +551,16 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 
     if (AlphaBasisOut && AlphaBasisOutSub)
     {
-        m_sprite.SetTexture(m_pTextureChr[iDisplaySub]);
-        m_sprite.SetRGBA(0, 0, 0, AlphaBasisOutSub);
-        m_sprite.Move(fPosOut - fSubOffset, fPosY);
-        m_sprite.Draw();
+        if (iDisplayMain < PLAYERID::ID_HOMELANDER)
+        {
+            m_sprite.Resize(128.0f, 256.0f);
+            m_sprite.SetTexture(m_pTextureChr[iDisplaySub]);
+            m_sprite.SetRGBA(0, 0, 0, AlphaBasisOutSub);
+            m_sprite.Move(fPosOut - fSubOffset, fPosY);
+            m_sprite.Draw();
+        };
 
+        m_sprite.Resize(128.0f, 256.0f);
         m_sprite.SetTexture(m_pTextureChr[iDisplayMain]);
         m_sprite.SetRGBA(255, 255, 255, AlphaBasisOut);
         m_sprite.Move(fPosOut, fPosY);
@@ -468,11 +569,16 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 
     if (AlphaBasisIn && AlphaBasisInSub)
     {
-        m_sprite.SetTexture(m_pTextureChr[iCurrentSub]);
-        m_sprite.SetRGBA(0, 0, 0, AlphaBasisInSub);
-        m_sprite.Move(fPosIn - fSubOffset, fPosY);
-        m_sprite.Draw();
+        if (iCurrentMain < PLAYERID::ID_HOMELANDER)
+        {
+            m_sprite.Resize(128.0f, 256.0f);
+            m_sprite.SetTexture(m_pTextureChr[iCurrentSub]);
+            m_sprite.SetRGBA(0, 0, 0, AlphaBasisInSub);
+            m_sprite.Move(fPosIn - fSubOffset, fPosY);
+            m_sprite.Draw();
+        };
 
+        m_sprite.Resize(128.0f, 256.0f);
         m_sprite.SetTexture(m_pTextureChr[iCurrentMain]);
         m_sprite.SetRGBA(255, 255, 255, AlphaBasisIn);
         m_sprite.Move(fPosIn, fPosY);
@@ -614,8 +720,12 @@ void CPlayerSelectWorkPool::DrawCursor(int32 iPlayerNo)
 
 void CPlayerSelectWorkPool::DrawNames(int32 iPlayerNo)
 {
+    int32 iReal = GetRealCursor(iPlayerNo);
+    if (iReal >= PLAYERID::ID_HOMELANDER)
+        return;
+
     m_sprite.ResetUV();
-    m_sprite.SetTexture(m_pTextureName[GetRealCursor(iPlayerNo)]);
+    m_sprite.SetTexture(m_pTextureName[iReal]);
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
     m_sprite.Resize(128.0f, 16.0f);
@@ -681,7 +791,26 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
     {
         float fTextureOffset = 0.0f;
         int32 iCharacterNo = GetCharacterIndex(pPlayerInfo->m_aStackPlayerID[i]);
-        
+
+        if (iCharacterNo >= PLAYERID::ID_HOMELANDER)
+        {
+            m_sprite.ResetUV();
+            m_sprite.SetTexture(m_pTextureTurnNone);
+            m_sprite.SetRGBA(255, 255, 255, 255);
+            m_sprite.SetUV(
+                0.0f,
+                (i * 64.0f) * (1.0f / 256.0f),
+                1.0f,
+                ((i * 64.0f) + 64.0f) * (1.0f / 256.0f)
+            );
+            m_sprite.Move(
+                s_aTurnAnchors[i].x + (iPlayerNo * 140.0f),
+                s_aTurnAnchors[i].y
+            );
+            m_sprite.Draw();
+            continue;
+        };
+
         if (iCharacterNo >= 4)
         {
             iCharacterNo -= 4;
@@ -866,7 +995,40 @@ void CPlayerSelectWorkPool::Setting(void)
     m_pTextureChr[5]        = CTextureManager::GetRwTexture("chsel_chara_cas");
     m_pTextureChr[6]        = CTextureManager::GetRwTexture("chsel_chara_kar");
     m_pTextureChr[7]        = CTextureManager::GetRwTexture("chsel_chara_spl");
-    m_pTextureChr[8]        = CTextureManager::GetRwTexture("chsel_chara_leo"); // homelander placeholder
+    for (int32 c = 0; c < CUSTOM_PORTRAIT_COUNT; ++c)
+    {
+        if (!m_pTextureCustomOwned[c])
+        {
+            RwRaster* pRaster = RwRasterCreate(SHREDDER_PORTRAIT_W,
+                                               SHREDDER_PORTRAIT_H,
+                                               32,
+                                               rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+            if (pRaster)
+            {
+                uint8* pDst = static_cast<uint8*>(RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE));
+                if (pDst)
+                {
+                    const int32 rowBytes = SHREDDER_PORTRAIT_W * 4;
+                    for (int32 y = 0; y < SHREDDER_PORTRAIT_H; ++y)
+                    {
+                        std::memcpy(pDst + (y * pRaster->stride),
+                                    &s_auCustomPortraitsBGRA[c][y * SHREDDER_PORTRAIT_W],
+                                    rowBytes);
+                    };
+                    RwRasterUnlock(pRaster);
+                };
+                m_pTextureCustomOwned[c] = RwTextureCreate(pRaster);
+                if (m_pTextureCustomOwned[c])
+                {
+                    RwTextureSetFilterMode(m_pTextureCustomOwned[c], rwFILTERLINEAR);
+                    RwTextureSetAddressing(m_pTextureCustomOwned[c], rwTEXTUREADDRESSCLAMP);
+                };
+            };
+        };
+        m_pTextureChr[PLAYERID::ID_HOMELANDER + c] = m_pTextureCustomOwned[c]
+            ? m_pTextureCustomOwned[c]
+            : CTextureManager::GetRwTexture("chsel_chara_leo");
+    };
     m_pTextureIconSelect    = CTextureManager::GetRwTexture("chsel_icon_select");
     m_pTextureIcon[0]       = CTextureManager::GetRwTexture("chsel_icon_leo");
     m_pTextureIcon[1]       = CTextureManager::GetRwTexture("chsel_icon_rap");
@@ -885,7 +1047,10 @@ void CPlayerSelectWorkPool::Setting(void)
     m_pTextureName[5]       = CTextureManager::GetRwTexture("chsel_name_cas");
     m_pTextureName[6]       = CTextureManager::GetRwTexture("chsel_name_kar");
     m_pTextureName[7]       = CTextureManager::GetRwTexture("chsel_name_spl");
-    m_pTextureName[8]       = CTextureManager::GetRwTexture("chsel_name_leo"); // homelander placeholder    
+    m_pTextureName[8]       = CTextureManager::GetRwTexture("chsel_name_leo");
+    m_pTextureName[9]       = CTextureManager::GetRwTexture("chsel_name_rap");
+    m_pTextureName[10]      = CTextureManager::GetRwTexture("chsel_name_mic");
+    m_pTextureName[11]      = CTextureManager::GetRwTexture("chsel_name_don");
     m_pTexturePressStart    = CTextureManager::GetRwTexture("chsel_pressstart_ps");
     m_pTextureStartP[0]     = CTextureManager::GetRwTexture("chsel_start_p1");
     m_pTextureStartP[1]     = CTextureManager::GetRwTexture("chsel_start_p2");
@@ -994,7 +1159,8 @@ void CPlayerSelectWorkPool::UnselectCharacterSearch(int32 iPlayerNo)
         pPlayerInfo->m_CursorAnimDir = PLAYERINFO::ANIMDIR_RIGHT;
         pPlayerInfo->m_fAnimCharChangeCnt = 0.0f;
 
-        bool bEnable = m_aCharacterInfo[GetRealCursor(iPlayerNo)].m_bEnable;
+        int32 iReal = GetRealCursor(iPlayerNo);
+        bool bEnable = (iReal < PLAYERID::ID_MAX) && m_aCharacterInfo[iReal].m_bEnable;
         bool bLocked = m_aCharacterInfo[pPlayerInfo->m_iCursor].m_bLocked;
 
         if (bEnable && !bLocked)

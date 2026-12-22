@@ -69,6 +69,32 @@ void CGameLoader::loadObjectRecursive(CGameObjLoadInfo& rInfo, int32 nDepth)
 
 /*static*/ void CGameLoader::LoadPlayer(PLAYERID::VALUE idPlayer, GAMETYPES::COSTUME costume)
 {
+    switch (idPlayer)
+    {
+    case PLAYERID::ID_HOMELANDER:
+        OUTPUT("[DBG][GameLoader] Loading Shredder (enemy090) from ST58OB1.lpac\n");
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST58OB1.lpac"), "enemy090");
+        return;
+
+    case PLAYERID::ID_USAGI:
+        OUTPUT("[DBG][GameLoader] Loading Miyamoto Usagi (enemy085) from ST60X_D09.lpac\n");
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST60X_D09.lpac"), "enemy085");
+        return;
+
+    case PLAYERID::ID_ELITE_GUARD:
+        OUTPUT("[DBG][GameLoader] Loading Elite Guard (enemy076) from ST52FB.lpac\n");
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST52FB.lpac"), "enemy076");
+        return;
+
+    case PLAYERID::ID_HUN:
+        OUTPUT("[DBG][GameLoader] Loading Hun (enemy083) from ST56NB.lpac\n");
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST56NB.lpac"), "enemy083");
+        return;
+
+    default:
+        break;
+    };
+
     CPlayerLoadInfo info(idPlayer, costume);
     Instance().loadObjectRecursive(info);
 };

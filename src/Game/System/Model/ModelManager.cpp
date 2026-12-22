@@ -5,11 +5,7 @@
 #include "Game/System/Texture/TextureManager.hpp"
 
 
-#ifdef _DEBUG
 #define MODEL_CLUMP_NUM (256)
-#else
-#define MODEL_CLUMP_NUM (80)
-#endif
 
 
 class CClumpContainer

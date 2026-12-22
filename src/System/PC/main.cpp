@@ -26,11 +26,21 @@ _tWinMain(
     VLDEnable();
 #endif /* VLDCHECK */
 
-#if defined(NDEBUG)
-    CDebug::Fatal = CPCDebug::Fatal;
-#elif defined(_DEBUG)
-    CPCDebug::Initialize();
-#endif    
+    bool bEnableDebug = false;
+    for (int32 i = 1; i < __argc; ++i)
+    {
+        if (__argv[i] && (std::strcmp(__argv[i], "-dbg") == 0))
+            bEnableDebug = true;
+    };
+
+#if defined(_DEBUG)
+    bEnableDebug = true;
+#endif
+
+    if (bEnableDebug)
+        CPCDebug::Initialize();
+    else
+        CDebug::Fatal = CPCDebug::Fatal;
 
     CConfigure::SetLaunchMode(TYPEDEF::CONFIG_LAUNCH_NORMAL);
     CConfigure::InitArgs(__argc, __argv);
@@ -42,11 +52,10 @@ _tWinMain(
 
     CPCSetting::Terminate();
 
-#if defined(NDEBUG)
-    CDebug::Fatal = nullptr;
-#elif defined(_DEBUG)
-    CPCDebug::Terminate();
-#endif
+    if (bEnableDebug)
+        CPCDebug::Terminate();
+    else
+        CDebug::Fatal = nullptr;
 
     return (bResult ? EXIT_SUCCESS : EXIT_FAILURE);
 };

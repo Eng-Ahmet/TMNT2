@@ -5,15 +5,9 @@
 #include "Game/System/GameObject/GameObjectManager.hpp"
 
 
-#if defined(_DEBUG)
 #define MAGIC_COMMON_MAX_NUM   (256)
 #define MAGIC_ATTACHED_MAX_NUM (256)
 #define MAGIC_DISPLAY_MAX_NUM  (256)
-#elif defined(NDEBUG)
-#define MAGIC_COMMON_MAX_NUM   (15)
-#define MAGIC_ATTACHED_MAX_NUM (30)
-#define MAGIC_DISPLAY_MAX_NUM  (30)
-#endif
 
 
 class CMagicList
@@ -556,7 +550,10 @@ void CMagicManager::CParameter::SetSoundPlay(bool bSet)
 
     CMagic* pMagic = MagicContainer().Search(pszMagicName);
     if (!pMagic)
+    {
+        OUTPUT("[DBG][MagicManager] Magic NOT FOUND in pool: '%s'\n", pszMagicName);
         return 0;
+    };
 
     CMagic* pMagicPlay = pMagic->Clone();
     ASSERT(pMagicPlay);
@@ -587,7 +584,10 @@ void CMagicManager::CParameter::SetSoundPlay(bool bSet)
     
     CMagic* pMagic = MagicContainer().Search(pszMagicName);
     if (!pMagic)
+    {
+        OUTPUT("[DBG][MagicManager] Magic NOT FOUND in pool: '%s'\n", pszMagicName);
         return 0;
+    };
 
     CMagic* pMagicPlay = pMagic->Clone();
     ASSERT(pMagicPlay);

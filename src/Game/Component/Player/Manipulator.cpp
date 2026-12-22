@@ -45,6 +45,9 @@
         return new CSplinterManipulator(pPlayerChr, nControllerNo);
 
     case PLAYERID::ID_HOMELANDER:
+    case PLAYERID::ID_USAGI:
+    case PLAYERID::ID_ELITE_GUARD:
+    case PLAYERID::ID_HUN:
         return new CHomelanderManipulator(pPlayerChr, nControllerNo);
 
     default:

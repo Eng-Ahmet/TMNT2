@@ -20,6 +20,23 @@
 #include "Game/System/Sound/GameSound.hpp"
 
 
+//
+//  Vanish/explosion magics spawned by a magic must inherit the caster ONLY when the caster is a player,
+//  so the explosion of a player-cast boss ability is retargeted to enemies (no friendly fire).
+//  Enemy-cast magics keep their original behavior (no parent).
+//
+static CGameObject* PlayerOwnerOrNull(CGameObject* pParent)
+{
+    if (pParent && (pParent->GetType() == GAMEOBJECTTYPE::CHARACTER))
+    {
+        if (static_cast<CCharacter*>(pParent)->GetCharacterType() == CCharacter::TYPE_PLAYER)
+            return pParent;
+    };
+
+    return nullptr;
+};
+
+
 CMagic::CMagic(const char* pszName)
 : CEffect(pszName)
 , m_feature(MAGICTYPES::FEATURE_NONE)
@@ -848,11 +865,18 @@ bool CMagic::CheckAttack(void)
 				hitAttack.SetFlyawayParameter(m_collisionAttack.m_fFlyawayX, m_collisionAttack.m_fFlyawayY);
 		};
 
+        bool bCastByPlayer = false;
+        if (m_pParent && (m_pParent->GetType() == GAMEOBJECTTYPE::CHARACTER))
+        {
+            const CCharacter* pCasterChr = static_cast<const CCharacter*>(m_pParent);
+            bCastByPlayer = (pCasterChr->GetCharacterType() == CCharacter::TYPE_PLAYER);
+        };
+
         MAGICTYPES::FEATURE featureAttack = (m_feature & MAGICTYPES::FEATURE_MASK_ATTACK_TO);
         switch (featureAttack)
         {
         case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER:
-            hitAttack.SetTarget(CHitAttackData::TARGET_PLAYER);
+            hitAttack.SetTarget(bCastByPlayer ? CHitAttackData::TARGET_ENEMY_GIMMICK : CHitAttackData::TARGET_PLAYER);
             break;
 
         case MAGICTYPES::FEATURE_ATTACK_TO_ENEMY:
@@ -863,8 +887,8 @@ bool CMagic::CheckAttack(void)
             hitAttack.SetTarget(CHitAttackData::TARGET_GIMMICK);
             break;
 
-        case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER_MAPOBJ:                    
-            hitAttack.SetTarget(CHitAttackData::TARGET_PLAYER_GIMMICK);
+        case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER_MAPOBJ:
+            hitAttack.SetTarget(bCastByPlayer ? CHitAttackData::TARGET_ENEMY_GIMMICK : CHitAttackData::TARGET_PLAYER_GIMMICK);
             break;
 
         case MAGICTYPES::FEATURE_ATTACK_TO_ENEMY_MAPOBJ:
@@ -1043,12 +1067,12 @@ void CMagic::VanishingHorizontal(RwV3d* pvNormal, RwV3d* pvPosition)
                 &Math::VECTOR3_ZERO
             );
 
-            uint32 hMagic = CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, nullptr, true);
+            uint32 hMagic = CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, PlayerOwnerOrNull(m_pParent), true);
             CMagicManager::SetDirection(hMagic, &matrix);
         }
         else
         {
-            CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, nullptr, true);
+            CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, PlayerOwnerOrNull(m_pParent), true);
             VanishingSE();
         };
     };

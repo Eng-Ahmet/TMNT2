@@ -1,6 +1,7 @@
 #include "PCDebug.hpp"
 #include "PCSpecific.hpp"
 #include "PCSystem.hpp"
+#include <share.h>
 
 #include "System/Common/SystemTime.hpp"
 #include "System/Common/Debug.hpp"
@@ -13,6 +14,7 @@
 static FILE* s_pStdIn = nullptr;
 static FILE* s_pStdOut = nullptr;
 static FILE* s_pStdErr = nullptr;
+static FILE* s_pLogFile = nullptr;
 static HWND s_hWndConsole = NULL;
 static uint32 s_uOptFlag = 0;
 
@@ -60,6 +62,11 @@ static void OutputCommon(bool ln, const char* fname, int32 fline, const char* fo
     };
 
     std::printf("%s", szOutputBuffer);
+    if (s_pLogFile)
+    {
+        std::fputs(szOutputBuffer, s_pLogFile);
+        std::fflush(s_pLogFile);
+    };
     OutputDebugStringA(szOutputBuffer);
 };
 
@@ -72,6 +79,7 @@ static void OutputCommon(bool ln, const char* fname, int32 fline, const char* fo
     freopen_s(&s_pStdIn, "CON", "r", stdin);
     freopen_s(&s_pStdOut, "CON", "w", stdout);
     freopen_s(&s_pStdErr, "CON", "w", stderr);
+    s_pLogFile = _fsopen("tmnt2_debug.log", "w", _SH_DENYNO);
 
     s_hWndConsole = GetConsoleWindow();
     
@@ -90,6 +98,11 @@ static void OutputCommon(bool ln, const char* fname, int32 fline, const char* fo
     CDebug::Output  = nullptr;
     CDebug::Terminate();
 
+    if (s_pLogFile)
+    {
+        std::fclose(s_pLogFile);
+        s_pLogFile = nullptr;
+    };
     std::fclose(s_pStdIn);
     std::fclose(s_pStdOut);
     std::fclose(s_pStdErr);
