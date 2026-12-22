@@ -23,6 +23,7 @@ namespace
         { "casey",          true,   { 0xCA, 0x00, 0x10, 0xFF } },
         { "karai",          true,   { 0xFF, 0x7C, 0x00, 0xFF } },
         { "splinter",       true,   { 0x85, 0x3D, 0xD7, 0xFF } },
+        { "homelander",     true,   { 0x1E, 0x4A, 0xA8, 0xFF } },
     };
 
 
@@ -63,6 +64,7 @@ namespace PLAYERID
         case ID_RAP:
         case ID_MIC:
         case ID_DON:
+        case ID_HOMELANDER:
             bResult = true;
             break;
 

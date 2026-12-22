@@ -12,6 +12,7 @@
 #include "ConcretePlayerCharacter/Casey.hpp"
 #include "ConcretePlayerCharacter/Karai.hpp"
 #include "ConcretePlayerCharacter/Splinter.hpp"
+#include "ConcretePlayerCharacter/Homelander.hpp"
 
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/Component/Effect/Tracer.hpp"
@@ -125,6 +126,9 @@ static const char* CorrectNameFromDuplicate(const char* pszName)
 
     case PLAYERID::ID_SPL:
         return new CSplinter(costume);
+
+    case PLAYERID::ID_HOMELANDER:
+        return new CHomelander(costume);
 
     default:
         ASSERT(false);

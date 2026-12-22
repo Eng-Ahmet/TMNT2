@@ -377,6 +377,7 @@ namespace AIOT
         0.9f, // cas
         0.9f, // kar
         1.0f, // spl
+        0.9f, // homelander
     };
 
     static_assert(COUNT_OF(s_aPlayerIdHate) == PLAYERID::ID_MAX, "update me");

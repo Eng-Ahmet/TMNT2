@@ -2,6 +2,7 @@
 **/bin/*
 **/idb/*
 **/build/pc/vs*/*
+/build/
 **/obj/*
 **/System/Common/Debug/*
 *.csproj

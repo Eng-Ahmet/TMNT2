@@ -141,6 +141,11 @@ FNAME CPlayerLoadInfo::GetFileID(void) const
         fileID = FPATH("Common/Player/Splinter/Splinter.lpac");
         break;
 
+    case PLAYERID::ID_HOMELANDER:
+        // Reuse Leonardo's package until custom RenderWare 3.7 assets are imported
+        fileID = FPATH("Common/Player/Leonardo/Leonardo.lpac");
+        break;
+
     default:
         ASSERT(false);
         break;        

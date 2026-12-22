@@ -66,7 +66,7 @@ private:
 
         float   m_fAnimCharChangeCnt;
         float   m_fAnimCharChangeDuration;
-        bool    m_bSecret;
+        int32   m_iPage;
     };
 
     struct CHARACTERINFO
@@ -125,12 +125,12 @@ private:
     GAMETYPES::COSTUME  m_aCostumeSelect[GAMETYPES::PLAYERS_MAX];    
     RwTexture*          m_pTextureWaku;
     RwTexture*          m_pTextureBg[5];
-    RwTexture*          m_pTextureChr[8];
+    RwTexture*          m_pTextureChr[PLAYERID::ID_MAX];
     RwTexture*          m_pTextureIconSelect;
     RwTexture*          m_pTextureIcon[4];
     RwTexture*          m_pTextureTurnNone;
     RwTexture*          m_pTextureTurn[4];    
-    RwTexture*          m_pTextureName[8];    
+    RwTexture*          m_pTextureName[PLAYERID::ID_MAX];    
     RwTexture*          m_pTexturePressStart;
     RwTexture*          m_pTextureStartP[4];    
     RwTexture*          m_pTextureP[4];
@@ -255,7 +255,8 @@ void CPlayerSelectWorkPool::Move(void)
             do
             {
                 pPlayerInfo->m_iCursor = InvClamp(--pPlayerInfo->m_iCursor, 0, COUNT_OF(m_aPlayerInfo) - 1);
-            } while (!m_aCharacterInfo[ GetRealCursor(i) ].m_bEnable);
+            } while ((GetRealCursor(i) >= PLAYERID::ID_MAX) ||
+                     !m_aCharacterInfo[ GetRealCursor(i) ].m_bEnable);
         }
         else if (CController::GetDigitalTrigger(iController, CController::DIGITAL_LRIGHT))
         {
@@ -267,15 +268,29 @@ void CPlayerSelectWorkPool::Move(void)
             do
             {
                 pPlayerInfo->m_iCursor = InvClamp(++pPlayerInfo->m_iCursor, 0, COUNT_OF(m_aPlayerInfo) - 1);
-            } while (!m_aCharacterInfo[ GetRealCursor(i) ].m_bEnable);
+            } while ((GetRealCursor(i) >= PLAYERID::ID_MAX) ||
+                     !m_aCharacterInfo[ GetRealCursor(i) ].m_bEnable);
         }
         else if (CController::GetDigitalTrigger(iController, CController::DIGITAL_LUP) ||
                  CController::GetDigitalTrigger(iController, CController::DIGITAL_LDOWN))
         {
-            if (m_aCharacterInfo[pPlayerInfo->m_iCursor + 4].m_bEnable)
+            static const int32 PAGE_COUNT = (PLAYERID::ID_MAX + 3) / 4;
+            int32 iDir = CController::GetDigitalTrigger(iController, CController::DIGITAL_LDOWN) ? 1 : -1;
+            int32 iNextPage = pPlayerInfo->m_iPage;
+
+            for (int32 step = 0; step < PAGE_COUNT; ++step)
             {
-                pPlayerInfo->m_bSecret = !pPlayerInfo->m_bSecret;
-                CGameSound::PlaySE(SDCODE_SE(4100));
+                iNextPage = InvClamp(iNextPage + iDir, 0, PAGE_COUNT - 1);
+                int32 iCandidate = pPlayerInfo->m_iCursor + (iNextPage * 4);
+                if (iCandidate < PLAYERID::ID_MAX && m_aCharacterInfo[iCandidate].m_bEnable)
+                {
+                    if (iNextPage != pPlayerInfo->m_iPage)
+                    {
+                        pPlayerInfo->m_iPage = iNextPage;
+                        CGameSound::PlaySE(SDCODE_SE(4100));
+                    };
+                    break;
+                };
             };
         };
 
@@ -406,8 +421,12 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 {
     PLAYERINFO* pPlayerInfo = &m_aPlayerInfo[iPlayerNo];
 
-    int32 iCursorOffsetMain = (pPlayerInfo->m_bSecret ? 4 : 0);
-    int32 iCursorOffsetSub  = (pPlayerInfo->m_bSecret ? 0 : 4);
+    int32 iCursorOffsetMain = (pPlayerInfo->m_iPage * 4);
+    int32 iCursorOffsetSub  = (pPlayerInfo->m_iPage ? 0 : 4);
+    int32 iDisplayMain = Clamp(pPlayerInfo->m_iCursorDisplay + iCursorOffsetMain, 0, PLAYERID::ID_MAX - 1);
+    int32 iDisplaySub  = Clamp(pPlayerInfo->m_iCursorDisplay + iCursorOffsetSub,  0, PLAYERID::ID_MAX - 1);
+    int32 iCurrentMain = Clamp(pPlayerInfo->m_iCursor + iCursorOffsetMain,        0, PLAYERID::ID_MAX - 1);
+    int32 iCurrentSub  = Clamp(pPlayerInfo->m_iCursor + iCursorOffsetSub,         0, PLAYERID::ID_MAX - 1);
     
     float fAnimCnt = pPlayerInfo->m_fAnimCharChangeCnt;
     float fAnimDuration = pPlayerInfo->m_fAnimCharChangeDuration;
@@ -436,12 +455,12 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 
     if (AlphaBasisOut && AlphaBasisOutSub)
     {
-        m_sprite.SetTexture(m_pTextureChr[pPlayerInfo->m_iCursorDisplay + iCursorOffsetSub]);
+        m_sprite.SetTexture(m_pTextureChr[iDisplaySub]);
         m_sprite.SetRGBA(0, 0, 0, AlphaBasisOutSub);
         m_sprite.Move(fPosOut - fSubOffset, fPosY);
         m_sprite.Draw();
 
-        m_sprite.SetTexture(m_pTextureChr[pPlayerInfo->m_iCursorDisplay + iCursorOffsetMain]);
+        m_sprite.SetTexture(m_pTextureChr[iDisplayMain]);
         m_sprite.SetRGBA(255, 255, 255, AlphaBasisOut);
         m_sprite.Move(fPosOut, fPosY);
         m_sprite.Draw();
@@ -449,12 +468,12 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 
     if (AlphaBasisIn && AlphaBasisInSub)
     {
-        m_sprite.SetTexture(m_pTextureChr[pPlayerInfo->m_iCursor + iCursorOffsetSub]);
+        m_sprite.SetTexture(m_pTextureChr[iCurrentSub]);
         m_sprite.SetRGBA(0, 0, 0, AlphaBasisInSub);
         m_sprite.Move(fPosIn - fSubOffset, fPosY);
         m_sprite.Draw();
 
-        m_sprite.SetTexture(m_pTextureChr[pPlayerInfo->m_iCursor + iCursorOffsetMain]);
+        m_sprite.SetTexture(m_pTextureChr[iCurrentMain]);
         m_sprite.SetRGBA(255, 255, 255, AlphaBasisIn);
         m_sprite.Move(fPosIn, fPosY);
         m_sprite.Draw();
@@ -488,8 +507,9 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
         else
             m_sprite.SetRGBA(255, 255, 255, 255);
 
-        int32 iOffset = (m_aPlayerInfo[iPlayerNo].m_bSecret ? 4 : 0);
-        if (!m_aCharacterInfo[i + iOffset].m_bEnable)
+        int32 iOffset = (m_aPlayerInfo[iPlayerNo].m_iPage * 4);
+        int32 iSlot = i + iOffset;
+        if (iSlot >= PLAYERID::ID_MAX || !m_aCharacterInfo[iSlot].m_bEnable)
             m_sprite.SetRGBA(55, 55, 55, 255);        
 
         m_sprite.Move((-213.0f + (iPlayerNo * 140.0f)) + i * 16.0f, -113.0f);
@@ -846,6 +866,7 @@ void CPlayerSelectWorkPool::Setting(void)
     m_pTextureChr[5]        = CTextureManager::GetRwTexture("chsel_chara_cas");
     m_pTextureChr[6]        = CTextureManager::GetRwTexture("chsel_chara_kar");
     m_pTextureChr[7]        = CTextureManager::GetRwTexture("chsel_chara_spl");
+    m_pTextureChr[8]        = CTextureManager::GetRwTexture("chsel_chara_leo"); // homelander placeholder
     m_pTextureIconSelect    = CTextureManager::GetRwTexture("chsel_icon_select");
     m_pTextureIcon[0]       = CTextureManager::GetRwTexture("chsel_icon_leo");
     m_pTextureIcon[1]       = CTextureManager::GetRwTexture("chsel_icon_rap");
@@ -863,7 +884,8 @@ void CPlayerSelectWorkPool::Setting(void)
     m_pTextureName[4]       = CTextureManager::GetRwTexture("chsel_name_sla");
     m_pTextureName[5]       = CTextureManager::GetRwTexture("chsel_name_cas");
     m_pTextureName[6]       = CTextureManager::GetRwTexture("chsel_name_kar");
-    m_pTextureName[7]       = CTextureManager::GetRwTexture("chsel_name_spl");    
+    m_pTextureName[7]       = CTextureManager::GetRwTexture("chsel_name_spl");
+    m_pTextureName[8]       = CTextureManager::GetRwTexture("chsel_name_leo"); // homelander placeholder    
     m_pTexturePressStart    = CTextureManager::GetRwTexture("chsel_pressstart_ps");
     m_pTextureStartP[0]     = CTextureManager::GetRwTexture("chsel_start_p1");
     m_pTextureStartP[1]     = CTextureManager::GetRwTexture("chsel_start_p2");
@@ -910,10 +932,11 @@ bool CPlayerSelectWorkPool::PushStackCharacter(int32 iPlayerNo)
     m_aCharacterInfo[iCursor].m_iLockPlayer = iPlayerNo;
     m_aCharacterInfo[iCursor].m_bLocked = true;
 
-    if (IsCostumeTaken(iCursor, m_aCostumeSelect[iPlayerNo]) && !pPlayerInfo->m_bSecret)
+    if (IsCostumeTaken(iCursor, m_aCostumeSelect[iPlayerNo]) && (pPlayerInfo->m_iPage == 0))
         pPlayerInfo->m_aStackCostume[pPlayerInfo->m_iCharacterNum] = m_aCostumeSelect[iPlayerNo];
         
-    iCursor += (pPlayerInfo->m_bSecret ? 4 : 0);    
+    iCursor += (pPlayerInfo->m_iPage * 4);
+    ASSERT(iCursor < PLAYERID::ID_MAX);
     pPlayerInfo->m_aStackPlayerID[pPlayerInfo->m_iCharacterNum++] = GetCharacterID(iCursor);
 
     
@@ -937,7 +960,7 @@ bool CPlayerSelectWorkPool::PopStackCharacter(int32 iPlayerNo)
         pPlayerInfo->m_aStackCostume[pPlayerInfo->m_iCharacterNum] = GAMETYPES::COSTUME_NONE;
         
         if (iChrIndex >= 4)
-            iChrIndex -= 4;
+            iChrIndex %= 4;
 
         if(iChrIndex >= 0)
         {
@@ -1060,7 +1083,7 @@ int32 CPlayerSelectWorkPool::GetRealCursor(int32 iPlayerNo) const
     ASSERT(iPlayerNo >= 0);
     ASSERT(iPlayerNo < COUNT_OF(m_aPlayerInfo));
 
-    return (m_aPlayerInfo[iPlayerNo].m_iCursor + (m_aPlayerInfo[iPlayerNo].m_bSecret ? 4 : 0));
+    return (m_aPlayerInfo[iPlayerNo].m_iCursor + (m_aPlayerInfo[iPlayerNo].m_iPage * 4));
 };
 
 

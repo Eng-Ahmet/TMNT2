@@ -56,6 +56,10 @@ FNAME CRidePlayerLoadInfo::GetFileID(void) const
         case PLAYERID::ID_SPL:
             fileID = FPATH("Common/Ride/Splinter/Splinter_Ship.lpac");
             break;
+
+        case PLAYERID::ID_HOMELANDER:
+            fileID = FPATH("Common/Ride/Leonardo/Leonardo_Ship.lpac");
+            break;
             
         default:
             ASSERT(false);
@@ -172,6 +176,10 @@ FNAME CRidePlayerLoadInfo::GetFileID(void) const
 
         case PLAYERID::ID_SPL:
             fileID = FPATH("Common/Ride/Splinter/Splinter.lpac");
+            break;
+
+        case PLAYERID::ID_HOMELANDER:
+            fileID = FPATH("Common/Ride/Leonardo/Leonardo.lpac");
             break;
 
         default:

@@ -21,6 +21,7 @@ namespace PLAYERID
         ID_CAS,
         ID_KAR,
         ID_SPL,
+        ID_HOMELANDER,
 
         ID_MAX,
         ID_START = ID_LEO,

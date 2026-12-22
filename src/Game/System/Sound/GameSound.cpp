@@ -43,6 +43,10 @@ static const int32 s_dmKoeHigh[] =
     SDCODE_SE(0x208B),
     SDCODE_SE(0x208C),
     SDCODE_SE(0x208D),
+    // homelander (reuse leo)
+    SDCODE_SE(0x2027),
+    SDCODE_SE(0x2028),
+    SDCODE_SE(0x2029),
 };
 
 
@@ -80,6 +84,10 @@ static const int32 s_dmKoeLow[] =
     SDCODE_SE(0x2087),
     SDCODE_SE(0x2088),
     SDCODE_SE(0x2089),
+    // homelander (reuse leo)
+    SDCODE_SE(0x2023),
+    SDCODE_SE(0x2024),
+    SDCODE_SE(0x2025),
 };
 
 
@@ -117,6 +125,10 @@ static const int32 s_atKoeHigh[] =
     SDCODE_SE(0x2084),
     SDCODE_SE(0x2085),
     SDCODE_SE(0x2086),
+    // homelander (reuse leo)
+    SDCODE_SE(0x2020),
+    SDCODE_SE(0x2021),
+    SDCODE_SE(0x2022),
 };
 
 
@@ -154,6 +166,10 @@ static const int32 s_atKoeLow[] =
     SDCODE_SE(0x207F),
     SDCODE_SE(0x2080),
     SDCODE_SE(0x2081),
+    // homelander (reuse leo)
+    SDCODE_SE(0x201B),
+    SDCODE_SE(0x201C),
+    SDCODE_SE(0x201D),
 };
 
 
@@ -175,6 +191,7 @@ static int32 SdSetDamageGetKoeHigh(int32 DefenderId, int32 Rnd)
         &s_dmKoeHigh[15],
         &s_dmKoeHigh[18],
         &s_dmKoeHigh[21],
+        &s_dmKoeHigh[24],
     };
 
     static_assert(COUNT_OF(KoeHighCodeArray) == PLAYERID::ID_MAX, "update me");
@@ -201,6 +218,7 @@ static inline int32 SdSetDamageGetKoeLow(int32 DefenderId, int32 Rnd)
         &s_dmKoeLow[15],
         &s_dmKoeLow[18],
         &s_dmKoeLow[21],
+        &s_dmKoeLow[24],
     };
 
     static_assert(COUNT_OF(KoeLowCodeArray) == PLAYERID::ID_MAX, "update me");
@@ -790,7 +808,8 @@ static void SdSetDamage(const SE_DAMAGE_PARAM* pParam)
                             SDCODE_SE(0x10C1),  // sla
                             SDCODE_SE(0x10C1),  // cas
                             SDCODE_SE(0x10C1),  // kar
-                            SDCODE_SE(0x10A8)   // spl
+                            SDCODE_SE(0x10A8),  // spl
+                            SDCODE_SE(0x10A8),  // homelander
                         };
 
                         static_assert(COUNT_OF(CodeArray) == PLAYERID::ID_MAX, "update me");
@@ -1493,6 +1512,7 @@ static void SdSetAttackEnemy(const SE_ATTACK_PARAM* pParam)
 			{ SdSeFadeTblCas, COUNT_OF(SdSeFadeTblCas) },
 			{ SdSeFadeTblKar, COUNT_OF(SdSeFadeTblKar) },
 			{ SdSeFadeTblSpl, COUNT_OF(SdSeFadeTblSpl) },
+			{ SdSeFadeTblLeo, COUNT_OF(SdSeFadeTblLeo) }, // homelander
 		};
 
 		static_assert(COUNT_OF(FadeTableData) == PLAYERID::ID_MAX, "update me");
@@ -1773,6 +1793,12 @@ static void SdSetAttackEnemy(const SE_ATTACK_PARAM* pParam)
         SDCODE_SE(0x10C5),
         SDCODE_SE(0x10C5),
         SDCODE_SE(0x10C5),
+
+        // homelander (reuse leo)
+        SDCODE_SE(0x10A9),
+        SDCODE_SE(0x10AA),
+        SDCODE_SE(0x10AB),
+        SDCODE_SE(0x10AC),
     };
 
     static_assert(COUNT_OF(aPlayerHitSE) == (PLAYERID::ID_MAX * 4), "update me");

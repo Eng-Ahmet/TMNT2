@@ -9,6 +9,7 @@
 #include "ConcreteManipulator/ManipulatorCasey.hpp"
 #include "ConcreteManipulator/ManipulatorKarai.hpp"
 #include "ConcreteManipulator/ManipulatorSplinter.hpp"
+#include "ConcreteManipulator/ManipulatorHomelander.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
@@ -42,6 +43,9 @@
 
     case PLAYERID::ID_SPL:
         return new CSplinterManipulator(pPlayerChr, nControllerNo);
+
+    case PLAYERID::ID_HOMELANDER:
+        return new CHomelanderManipulator(pPlayerChr, nControllerNo);
 
     default:
         ASSERT(false);

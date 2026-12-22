@@ -58,6 +58,7 @@ namespace PlayerUtil
 			SDCODE_SE(0x20B0), // cas
 			SDCODE_SE(0x20CC), // kar
 			SDCODE_SE(0x2096), // spl
+			SDCODE_SE(0x2031), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -78,6 +79,7 @@ namespace PlayerUtil
 			SDCODE_SE(0x20B1), // cas
 			SDCODE_SE(0x20CD), // kar
 			SDCODE_SE(0x2097), // spl
+			SDCODE_SE(0x2032), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -98,6 +100,7 @@ namespace PlayerUtil
 			SDCODE_SE(0x2098), // cas
 			SDCODE_SE(0x20B2), // kar
 			SDCODE_SE(0x207E), // spl
+			SDCODE_SE(0x201A), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -118,6 +121,7 @@ namespace PlayerUtil
 			SDCODE_SE(0x20AF), 	// cas
 			SDCODE_SE(0x20CB), 	// kar
 			SDCODE_SE(0x2095), 	// spl
+			SDCODE_SE(-1), 		// homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -139,6 +143,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20A9), // cas
   			SDCODE_SE(0x20C4), // kar
   			SDCODE_SE(0x208F), // spl
+  			SDCODE_SE(0x202B), // homelander
 
 			// jump №2
 			SDCODE_SE(0x202C), // leo
@@ -149,6 +154,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20AA), // cas
   			SDCODE_SE(0x20C5), // kar
   			SDCODE_SE(0x2090), // spl
+  			SDCODE_SE(0x202C), // homelander
 
 			// jump №3
 			SDCODE_SE(0x202D), // leo
@@ -159,6 +165,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20AB), // cas
   			SDCODE_SE(0x20C6), // kar
   			SDCODE_SE(0x2091), // spl
+  			SDCODE_SE(0x202D), // homelander
 
 			// jump №4
 			SDCODE_SE(0x202E), // leo
@@ -169,6 +176,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20AC), // cas
   			SDCODE_SE(0x20C7), // kar
   			SDCODE_SE(0x2092), // spl
+  			SDCODE_SE(0x202E), // homelander
 
 			// jump №5
 			SDCODE_SE(0x202F), // leo
@@ -179,6 +187,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20AD), // cas
   			SDCODE_SE(0x20C8), // kar
   			SDCODE_SE(0x2093), // spl
+  			SDCODE_SE(0x202F), // homelander
         };
 
         static_assert((COUNT_OF(aiVoiceList) / 5) == PLAYERID::ID_MAX, "update me");
@@ -204,6 +213,7 @@ namespace PlayerUtil
 			SDCODE_SE(0x209C), // cas
 			SDCODE_SE(0x20B6), // kar
 			SDCODE_SE(0x2082), // spl
+			SDCODE_SE(0x201E), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -224,6 +234,7 @@ namespace PlayerUtil
 			SDCODE_SE(0x209D), // cas
 			SDCODE_SE(0x20B7), // kar
 			SDCODE_SE(0x2083), // spl
+			SDCODE_SE(0x201F), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -244,6 +255,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20A4), // cas
   			SDCODE_SE(0x20BE), // kar
   			SDCODE_SE(0x208A), // spl
+  			SDCODE_SE(0x2026), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");
@@ -264,6 +276,7 @@ namespace PlayerUtil
   			SDCODE_SE(0x20A8), // cas
   			SDCODE_SE(0x20C2), // kar
   			SDCODE_SE(0x208E), // spl
+  			SDCODE_SE(0x202A), // homelander
         };
 
         static_assert(COUNT_OF(aiVoiceList) == PLAYERID::ID_MAX, "update me");

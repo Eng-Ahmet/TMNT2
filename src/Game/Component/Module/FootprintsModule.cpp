@@ -25,6 +25,7 @@ static const FOOTPRINTSINFO s_aFootprintsInfo[] =
     { { 0.45f, 0.45f }, 0.16f },    // cas
     { { 0.25f, 0.25f }, 0.16f },    // karai
     { { 0.45f, 0.60f }, 0.16f },    // spl
+    { { 0.45f, 0.45f }, 0.16f },    // homelander
 };
 
 
