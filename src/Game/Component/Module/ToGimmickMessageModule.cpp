@@ -219,19 +219,17 @@ void CPowerfullCharacterToGimmickMessageModule::Run(void)
 
     bool bIsWallHit = pWallInfo->m_bHit;
     bool bIsGimmickHit = (pWallInfo->m_hittype == MAPTYPES::HITTYPE_GIMMICK);
+    bool bIsPushObjHit = bIsGimmickHit && (pWallInfo->m_gimmickinfo.m_type == MAPTYPES::GIMMICKTYPE_PUSHOBJ);
     bool bIsPushStatus = (m_pPlayerCharacter->GetStatus() == PLAYERTYPES::STATUS_PUSH);
     bool bIsPushFlag = m_pPlayerCharacter->TestPlayerFlag(PLAYERTYPES::FLAG_PUSH);
 
-    if (bIsPushStatus && (!bIsWallHit || !bIsGimmickHit || !bIsPushFlag || !DirectionCheck()))
+    if (bIsPushStatus && (!bIsWallHit || !bIsPushObjHit || !bIsPushFlag || !DirectionCheck()))
         m_pPlayerCharacter->ChangeStatus(PLAYERTYPES::STATUS_IDLE);
 
-    if (bIsWallHit && bIsGimmickHit && bIsPushFlag && DirectionCheck())
-    {
-        if (pWallInfo->m_gimmickinfo.m_type == MAPTYPES::GIMMICKTYPE_PUSHOBJ)
-            m_pPlayerCharacter->ChangeStatus(PLAYERTYPES::STATUS_PUSH);
-    };
+    if (bIsWallHit && bIsPushObjHit && bIsPushFlag && DirectionCheck())
+        m_pPlayerCharacter->ChangeStatus(PLAYERTYPES::STATUS_PUSH);
 
-    if (bIsPushStatus)
+    if (m_pPlayerCharacter->GetStatus() == PLAYERTYPES::STATUS_PUSH)
     {
         RwV3d vVelocity = { 0.0f, 0.0f, m_pPlayerCharacter->Feature().m_fRunMoveSpeed };
         m_pPlayerCharacter->RotateVectorByDirection(&vVelocity, &vVelocity);

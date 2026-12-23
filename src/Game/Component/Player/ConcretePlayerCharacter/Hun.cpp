@@ -7,6 +7,7 @@
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/CircleShadowModule.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
+#include "Game/System/Hit/BodyHitData.hpp"
 #include "Game/System/Hit/HitAttackData.hpp"
 #include "Game/System/Sound/GameSound.hpp"
 
@@ -203,23 +204,59 @@ namespace Hun
 
     void CPush::OnDetach(void)
     {
-        ;
+        Character().ResetVelocity();
+        BOSSLOG("Hun CPush ended");
     };
 
 
     void CPush::OnRun(void)
     {
+        if (!Character().TestPlayerFlag(PLAYERTYPES::FLAG_PUSH))
+        {
+            Character().ResetVelocity();
+            return;
+        };
+
+        const CPlayerCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
+        if (!pWallInfo || (pWallInfo->m_gimmickinfo.m_szGimmickObjName[0] == '\0'))
+        {
+            Character().ResetVelocity();
+            return;
+        };
+
+        RwV3d vToGimmick = Math::VECTOR3_ZERO;
+        Math::Vec3_Negate(&vToGimmick, &pWallInfo->m_vNormal);
+        vToGimmick.y = 0.0f;
+
+        if (Math::Vec3_Length(&vToGimmick) <= FLT_EPSILON)
+        {
+            Character().ResetVelocity();
+            return;
+        };
+
+        Math::Vec3_Normalize(&vToGimmick, &vToGimmick);
+
+        RwV3d vCharDir = { 0.0f, 0.0f, 1.0f };
+        Character().RotateVectorByDirection(&vCharDir, &vCharDir);
+
+        // Keep Hun aligned perpendicular to the push face while the player pushes within
+        // the ~30 deg cone so CPushingGimmickMove's 15 deg check succeeds without sideways slip.
+        // If the player steers outside the cone, leave direction untouched so ToGimmickMessageModule exits cleanly.
+        if (Math::Vec3_Dot(&vCharDir, &vToGimmick) <= Math::Cos(MATH_DEG2RAD(29.880f)))
+        {
+            Character().ResetVelocity();
+            return;
+        };
+
+        Character().SetDirectionFromVector(&vToGimmick);
+
         RwV3d vVelocity = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed };
         Character().RotateVectorByDirection(&vVelocity, &vVelocity);
         Character().SetVelocity(&vVelocity);
 
-        const CPlayerCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
-        if (pWallInfo && (pWallInfo->m_gimmickinfo.m_szGimmickObjName[0] != '\0'))
-        {
-            CGimmickManager::PostEvent(pWallInfo->m_gimmickinfo.m_szGimmickObjName,
-                                       Character().GetName(),
-                                       GIMMICKTYPES::EVENTTYPE_ACTIVATE);
-        };
+        CGimmickManager::PostEvent(pWallInfo->m_gimmickinfo.m_szGimmickObjName,
+                                   Character().GetName(),
+                                   GIMMICKTYPES::EVENTTYPE_ACTIVATE);
     };
 }; /* namespace Hun */
 
@@ -262,6 +299,15 @@ CHun::CHun(GAMETYPES::COSTUME costume)
                                             new CBossChainAttack(s_aPunchChain, COUNT_OF(s_aPunchChain), "Hun-R", 1.05f));
 
     Initialize(&parameter);
+
+    // Boss rig "enemy083" has body-hit sphere radius 1.00m vs map collision radius 0.65m.
+    // Push rocks (pushrock2x2 r=0.92, pushrock3x3 r=1.45) require bodyR <= mapR (like Raphael/Casey 0.60/0.60)
+    // so wall collision contacts the push face before body-hit sphere repulsion pushes Hun sideways off the rock.
+    for (int32 i = 0; i < m_nNumBodyHitData; ++i)
+    {
+        if (m_apBodyHitData[i] && (m_apBodyHitData[i]->GetHitRadius() > 0.60f))
+            m_apBodyHitData[i]->SetHitRadius(0.60f);
+    };
 
     m_pModuleMan->Include(CCircleShadowModule::New(this, 2.5f, 2.5f, false));
 };

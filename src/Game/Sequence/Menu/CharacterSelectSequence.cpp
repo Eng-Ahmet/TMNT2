@@ -1,5 +1,6 @@
 #include "CharacterSelectSequence.hpp"
 #include "ShredderPortraitData.hpp"
+#include "CustomCharSelectData.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GameTypes.hpp"
@@ -142,6 +143,8 @@ private:
     RwTexture*          m_pTextureCostumeSam;
     RwTexture*          m_pTextureCostumeNex;
     RwTexture*          m_pTextureCustomOwned[CUSTOM_PORTRAIT_COUNT];
+    RwTexture*          m_pTextureCustomTurnOwned[CUSTOM_PORTRAIT_COUNT];
+    RwTexture*          m_pTextureCustomNameOwned[CUSTOM_PORTRAIT_COUNT];
     int32               m_nChrMax;
     bool                m_bTextureLoad;
 };
@@ -155,7 +158,11 @@ CPlayerSelectWorkPool::CPlayerSelectWorkPool(void)
 , m_nChrMax(0)
 {
     for (int32 i = 0; i < COUNT_OF(m_pTextureCustomOwned); ++i)
+    {
         m_pTextureCustomOwned[i] = nullptr;
+        m_pTextureCustomTurnOwned[i] = nullptr;
+        m_pTextureCustomNameOwned[i] = nullptr;
+    };
     for (int32 i = 0; i < COUNT_OF(m_aCharacterInfo); ++i)
     {
         m_aCharacterInfo[i].m_bLocked = false;
@@ -210,6 +217,16 @@ void CPlayerSelectWorkPool::Detach(void)
         {
             RwTextureDestroy(m_pTextureCustomOwned[i]);
             m_pTextureCustomOwned[i] = nullptr;
+        };
+        if (m_pTextureCustomTurnOwned[i])
+        {
+            RwTextureDestroy(m_pTextureCustomTurnOwned[i]);
+            m_pTextureCustomTurnOwned[i] = nullptr;
+        };
+        if (m_pTextureCustomNameOwned[i])
+        {
+            RwTextureDestroy(m_pTextureCustomNameOwned[i]);
+            m_pTextureCustomNameOwned[i] = nullptr;
         };
     };
 };
@@ -410,72 +427,6 @@ void CPlayerSelectWorkPool::Draw(void)
         DrawDecideCheck();
 
     CSprite::PopRenderStates();
-
-    static const wchar* s_apwszCustomNames[CUSTOM_PORTRAIT_COUNT] =
-    {
-        L"SHREDDER",
-        L"USAGI",
-        L"ELITE GUARD",
-        L"HUN",
-    };
-    static const RwRGBA s_aCustomColors[CUSTOM_PORTRAIT_COUNT] =
-    {
-        { 190, 120, 255, 255 },   // Shredder (Purple - Tech/Console)
-        { 110, 210, 255, 255 },   // Usagi    (Blue   - Samurai)
-        { 255, 165,  70, 255 },   // Elite    (Orange - Agile Ninja)
-        { 255,  80,  80, 255 },   // Hun      (Red    - Power/Push)
-    };
-    static const RwV2d s_aTurnTextAnchors[GAMETYPES::PLAYERS_MAX] =
-    {
-        { -242.0f,  54.0f },
-        { -231.0f,  87.0f },
-        { -242.0f, 114.0f },
-        { -235.0f, 143.0f },
-    };
-
-    for (int32 i = 0; i < COUNT_OF(m_aPlayerInfo); ++i)
-    {
-        bool bConnected = (i < CController::Max()) && (CController::GetState(i) == CController::STATE_CONNECT);
-        if (!bConnected || (m_aPlayerInfo[i].m_state != PLAYERINFO::STATE_ACTIVE))
-            continue;
-
-        // Top name label (hide only while the top "Are you sure?" banner covers it)
-        if (!IsDecideCheck())
-        {
-            int32 iReal = GetRealCursor(i);
-            if (iReal >= PLAYERID::ID_HOMELANDER && iReal < PLAYERID::ID_MAX)
-            {
-                int32 idx = iReal - PLAYERID::ID_HOMELANDER;
-                const RwRGBA& col = s_aCustomColors[idx];
-                float fNameX = -246.0f + (i * 140.0f);
-                float fNameY = 24.0f;
-
-                CGameFont::SetHeight(14.0f);
-                CGameFont::SetRGBA(0, 0, 0, 255);
-                CGameFont::Show(s_apwszCustomNames[idx], fNameX + 1.5f, fNameY + 1.5f);
-                CGameFont::SetRGBA(col.red, col.green, col.blue, col.alpha);
-                CGameFont::Show(s_apwszCustomNames[idx], fNameX, fNameY);
-            };
-        };
-
-        // Selected turn-slot names (ALWAYS visible inside the green ribbons 1..4)
-        for (int32 s = 0; s < m_aPlayerInfo[i].m_iCharacterNum; ++s)
-        {
-            int32 iSel = GetCharacterIndex(m_aPlayerInfo[i].m_aStackPlayerID[s]);
-            if (iSel >= PLAYERID::ID_HOMELANDER && iSel < PLAYERID::ID_MAX)
-            {
-                int32 idx = iSel - PLAYERID::ID_HOMELANDER;
-                float fSlotX = s_aTurnTextAnchors[s].x + (i * 140.0f);
-                float fSlotY = s_aTurnTextAnchors[s].y;
-
-                CGameFont::SetHeight(11.0f);
-                CGameFont::SetRGBA(0, 0, 0, 255);
-                CGameFont::Show(s_apwszCustomNames[idx], fSlotX + 1.0f, fSlotY + 1.0f);
-                CGameFont::SetRGBA(255, 255, 255, 255);
-                CGameFont::Show(s_apwszCustomNames[idx], fSlotX, fSlotY);
-            };
-        };
-    };
 };
 
 
@@ -726,8 +677,6 @@ void CPlayerSelectWorkPool::DrawCursor(int32 iPlayerNo)
 void CPlayerSelectWorkPool::DrawNames(int32 iPlayerNo)
 {
     int32 iReal = GetRealCursor(iPlayerNo);
-    if (iReal >= PLAYERID::ID_HOMELANDER)
-        return;
 
     m_sprite.ResetUV();
     m_sprite.SetTexture(m_pTextureName[iReal]);
@@ -799,8 +748,13 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
 
         if (iCharacterNo >= PLAYERID::ID_HOMELANDER)
         {
+            int32 idx = iCharacterNo - PLAYERID::ID_HOMELANDER;
+            RwTexture* pTurnTex = (idx >= 0 && idx < CUSTOM_PORTRAIT_COUNT && m_pTextureCustomTurnOwned[idx])
+                ? m_pTextureCustomTurnOwned[idx]
+                : m_pTextureTurnNone;
+
             m_sprite.ResetUV();
-            m_sprite.SetTexture(m_pTextureTurnNone);
+            m_sprite.SetTexture(pTurnTex);
             m_sprite.SetRGBA(255, 255, 255, 255);
             m_sprite.SetUV(
                 0.0f,
@@ -1033,6 +987,64 @@ void CPlayerSelectWorkPool::Setting(void)
         m_pTextureChr[PLAYERID::ID_HOMELANDER + c] = m_pTextureCustomOwned[c]
             ? m_pTextureCustomOwned[c]
             : CTextureManager::GetRwTexture("chsel_chara_leo");
+
+        if (!m_pTextureCustomTurnOwned[c])
+        {
+            RwRaster* pRaster = RwRasterCreate(CUSTOM_TURN_W,
+                                               CUSTOM_TURN_H,
+                                               32,
+                                               rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+            if (pRaster)
+            {
+                uint8* pDst = static_cast<uint8*>(RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE));
+                if (pDst)
+                {
+                    const int32 rowBytes = CUSTOM_TURN_W * 4;
+                    for (int32 y = 0; y < CUSTOM_TURN_H; ++y)
+                    {
+                        std::memcpy(pDst + (y * pRaster->stride),
+                                    &s_auCustomTurnBGRA[c][y * CUSTOM_TURN_W],
+                                    rowBytes);
+                    };
+                    RwRasterUnlock(pRaster);
+                };
+                m_pTextureCustomTurnOwned[c] = RwTextureCreate(pRaster);
+                if (m_pTextureCustomTurnOwned[c])
+                {
+                    RwTextureSetFilterMode(m_pTextureCustomTurnOwned[c], rwFILTERLINEAR);
+                    RwTextureSetAddressing(m_pTextureCustomTurnOwned[c], rwTEXTUREADDRESSCLAMP);
+                };
+            };
+        };
+
+        if (!m_pTextureCustomNameOwned[c])
+        {
+            RwRaster* pRaster = RwRasterCreate(CUSTOM_NAME_W,
+                                               CUSTOM_NAME_H,
+                                               32,
+                                               rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+            if (pRaster)
+            {
+                uint8* pDst = static_cast<uint8*>(RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE));
+                if (pDst)
+                {
+                    const int32 rowBytes = CUSTOM_NAME_W * 4;
+                    for (int32 y = 0; y < CUSTOM_NAME_H; ++y)
+                    {
+                        std::memcpy(pDst + (y * pRaster->stride),
+                                    &s_auCustomNameBGRA[c][y * CUSTOM_NAME_W],
+                                    rowBytes);
+                    };
+                    RwRasterUnlock(pRaster);
+                };
+                m_pTextureCustomNameOwned[c] = RwTextureCreate(pRaster);
+                if (m_pTextureCustomNameOwned[c])
+                {
+                    RwTextureSetFilterMode(m_pTextureCustomNameOwned[c], rwFILTERLINEAR);
+                    RwTextureSetAddressing(m_pTextureCustomNameOwned[c], rwTEXTUREADDRESSCLAMP);
+                };
+            };
+        };
     };
     m_pTextureIconSelect    = CTextureManager::GetRwTexture("chsel_icon_select");
     m_pTextureIcon[0]       = CTextureManager::GetRwTexture("chsel_icon_leo");
@@ -1052,10 +1064,10 @@ void CPlayerSelectWorkPool::Setting(void)
     m_pTextureName[5]       = CTextureManager::GetRwTexture("chsel_name_cas");
     m_pTextureName[6]       = CTextureManager::GetRwTexture("chsel_name_kar");
     m_pTextureName[7]       = CTextureManager::GetRwTexture("chsel_name_spl");
-    m_pTextureName[8]       = CTextureManager::GetRwTexture("chsel_name_leo");
-    m_pTextureName[9]       = CTextureManager::GetRwTexture("chsel_name_rap");
-    m_pTextureName[10]      = CTextureManager::GetRwTexture("chsel_name_mic");
-    m_pTextureName[11]      = CTextureManager::GetRwTexture("chsel_name_don");
+    m_pTextureName[8]       = m_pTextureCustomNameOwned[0] ? m_pTextureCustomNameOwned[0] : CTextureManager::GetRwTexture("chsel_name_don");
+    m_pTextureName[9]       = m_pTextureCustomNameOwned[1] ? m_pTextureCustomNameOwned[1] : CTextureManager::GetRwTexture("chsel_name_leo");
+    m_pTextureName[10]      = m_pTextureCustomNameOwned[2] ? m_pTextureCustomNameOwned[2] : CTextureManager::GetRwTexture("chsel_name_mic");
+    m_pTextureName[11]      = m_pTextureCustomNameOwned[3] ? m_pTextureCustomNameOwned[3] : CTextureManager::GetRwTexture("chsel_name_rap");
     m_pTexturePressStart    = CTextureManager::GetRwTexture("chsel_pressstart_ps");
     m_pTextureStartP[0]     = CTextureManager::GetRwTexture("chsel_start_p1");
     m_pTextureStartP[1]     = CTextureManager::GetRwTexture("chsel_start_p2");
