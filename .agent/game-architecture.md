@@ -28,4 +28,4 @@ To solve this cleanly without modifying `TMNT.DAT`:
 3. All `MAP_MODEL`, `MAP_INFO`, `GIMMICK`, `CAMERA`, and `ENEMY_PARAMETER` chunks are skipped.
 
 ## Sound & Missing-Stream Safety
-- `SdLoader.cpp` guards `SdGetVoxFileLSN` / `SdGetVagFileLSN` and `SdGet*Position` / `SdGet*Size` against `nullptr` so the game runs cleanly even when optional streaming files (`strbgm.vas`, `voice0.bin`–`voice3.bin`) are absent from `Game Files/`.
+- `SdLoader.cpp` guards `SdGetVoxFileLSN` / `SdGetVagFileLSN` and `SdGet*Position` / `SdGet*Size` against `nullptr` so the game runs cleanly even when optional streaming files (`strbgm.vas`, `voice0.bin`–`voice3.bin`) are absent from `game/`.

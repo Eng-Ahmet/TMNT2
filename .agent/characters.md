@@ -19,8 +19,8 @@
 
 ## Character Select Integration (`CharacterSelectSequence.cpp`)
 - Pressing **Up** or **Down** on any turtle cycles directly to Page 2 (the 4 expansion characters), and **Left / Right** switches between Shredder, Usagi, Elite Guard, and Hun.
-- Portraits are rendered from embedded `128×256` transparent BGRA textures in `ShredderPortraitData.hpp` at `150×300` without turtle silhouette shadows behind them.
-- Character names and selected-slot badges are rendered cleanly after `CSprite::PopRenderStates()` using `CGameFont::Show` with distinct per-character colors, avoiding out-of-bounds reads on `m_pTextureTurn[4]`.
+- Portraits are rendered from embedded `128×256` transparent BGRA textures in `ShredderPortraitData.hpp` without turtle silhouette shadows behind them.
+- Selected turn-slot ribbons (`1..4`, `128×256` per character) and top name plates (`128×16` per character) are rendered natively via `CSprite` from embedded Konami-matched BGRA textures in `CustomCharSelectData.hpp` (Purple Shredder, Blue Usagi, Orange Elite Guard, Red Hun).
 
 ## Motion Remapping (`src/Game/System/Character/Character.cpp`)
 Enemy motion sets do not contain every player-specific motion name (such as `JWall`, `JDouble`, `NageIdle`, `Piyori`, `NagerareTag1`). `CCharacter::ChangeMotion()` remaps missing player motion names per character (`"shredder"`, `"usagi"`, `"eliteguard"`, `"hun"`) to each character's own closest native animation so no character ever T-poses or crashes.

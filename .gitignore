@@ -3,6 +3,7 @@
 **/idb/*
 **/build/pc/vs*/*
 /build/
+/game/
 **/obj/*
 **/System/Common/Debug/*
 *.csproj
@@ -14,3 +15,4 @@
 *.idb
 *.bt
 *.json
+*.log

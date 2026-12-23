@@ -52,7 +52,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
 
 /*static*/ const TCHAR* CPCSystem::WND_CLASS = TEXT("TMNT2");
-/*static*/ const TCHAR* CPCSystem::WND_NAME = TEXT("TMNT2");
+/*static*/ const TCHAR* CPCSystem::WND_NAME = TEXT("TMNT 2: Battle Nexus - Expanded Edition");
 /*static*/ CPCSystem* CPCSystem::m_pInstance = nullptr;
 
 
