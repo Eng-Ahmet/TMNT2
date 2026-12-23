@@ -111,6 +111,28 @@ void CGameLoader::loadObjectRecursive(CGameObjLoadInfo& rInfo, int32 nDepth)
 {
     CEnbuLoadInfo info(idPlayer, costume);
     Instance().loadObjectRecursive(info);
+
+    switch (idPlayer)
+    {
+    case PLAYERID::ID_HOMELANDER:
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST58OB1.lpac"), "enemy090");
+        break;
+
+    case PLAYERID::ID_USAGI:
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST60X_D09.lpac"), "enemy085");
+        break;
+
+    case PLAYERID::ID_ELITE_GUARD:
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST52FB.lpac"), "enemy076");
+        break;
+
+    case PLAYERID::ID_HUN:
+        CDataLoader::RegistEntityOnly(FPATH("Common/Stage/ST56NB.lpac"), "enemy083");
+        break;
+
+    default:
+        break;
+    };
 };
 
 

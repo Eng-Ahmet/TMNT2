@@ -3,6 +3,7 @@
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
 #include "Game/Component/GameMain/GamePlayer.hpp"
+#include "Game/Sequence/Result/ResultFaceData.hpp"
 #include "Game/System/Texture/TextureManager.hpp"
 #include "Game/System/Sound/MessageManager.hpp"
 #include "System/Common/Configure.hpp"
@@ -38,6 +39,7 @@ protected:
     float       m_fSpriteRot;
     CSprite     m_sprite;
     RwTexture*  m_apTexture[10];
+    RwTexture*  m_apCustomFailTex[RESULT_FACE_COUNT];
 };
 
 
@@ -49,13 +51,21 @@ CGaugeResult_Container::CGaugeResult_Container(void)
 , m_bSettingFlag(false)
 , m_fSpriteRot(0.0f)
 {
-    std::memset(m_apTexture, 0x00, sizeof(m_apTexture)); 
+    std::memset(m_apTexture, 0x00, sizeof(m_apTexture));
+    std::memset(m_apCustomFailTex, 0x00, sizeof(m_apCustomFailTex));
 };
 
 
 CGaugeResult_Container::~CGaugeResult_Container(void)
 {
-    ;
+    for (int32 i = 0; i < COUNT_OF(m_apCustomFailTex); ++i)
+    {
+        if (m_apCustomFailTex[i])
+        {
+            RwTextureDestroy(m_apCustomFailTex[i]);
+            m_apCustomFailTex[i] = nullptr;
+        };
+    };
 };
 
 
@@ -90,6 +100,38 @@ void CGaugeResult_Container::Period(void)
 
     for (int32 i = 0;i < COUNT_OF(m_apTexture); ++i)
         ASSERT(m_apTexture[i]);
+
+    for (int32 c = 0; c < RESULT_FACE_COUNT; ++c)
+    {
+        if (!m_apCustomFailTex[c])
+        {
+            RwRaster* pRaster = RwRasterCreate(RESULT_FACE_W,
+                                               RESULT_FACE_H,
+                                               32,
+                                               rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+            if (pRaster)
+            {
+                uint8* pDst = static_cast<uint8*>(RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE));
+                if (pDst)
+                {
+                    const int32 rowBytes = RESULT_FACE_W * 4;
+                    for (int32 y = 0; y < RESULT_FACE_H; ++y)
+                    {
+                        std::memcpy(pDst + (y * pRaster->stride),
+                                    &s_auResultFacesBGRA[c][y * RESULT_FACE_W],
+                                    rowBytes);
+                    };
+                    RwRasterUnlock(pRaster);
+                };
+                m_apCustomFailTex[c] = RwTextureCreate(pRaster);
+                if (m_apCustomFailTex[c])
+                {
+                    RwTextureSetFilterMode(m_apCustomFailTex[c], rwFILTERLINEAR);
+                    RwTextureSetAddressing(m_apCustomFailTex[c], rwTEXTUREADDRESSCLAMP);
+                };
+            };
+        };
+    };
 };
 
 
@@ -529,7 +571,15 @@ void CGaugeResult_Container::CallFailMessage(void) const
 
 RwTexture* CGaugeResult_Container::GetFailTexture(void) const
 {
-    int32 nIndex = CGameProperty::Player(m_nReqFailedPlayer)->GetCurrentCharacterID() + 2;
+    PLAYERID::VALUE idChr = CGameProperty::Player(m_nReqFailedPlayer)->GetCurrentCharacterID();
+    if (idChr >= PLAYERID::ID_HOMELANDER && idChr < PLAYERID::ID_MAX)
+    {
+        int32 c = static_cast<int32>(idChr - PLAYERID::ID_HOMELANDER);
+        if (m_apCustomFailTex[c])
+            return m_apCustomFailTex[c];
+    };
+
+    int32 nIndex = idChr + 2;
     if (nIndex >= COUNT_OF(m_apTexture))
         nIndex = 2;
     ASSERT(nIndex >= 0);

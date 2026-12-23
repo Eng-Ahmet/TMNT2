@@ -3,6 +3,7 @@
 
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/PlayerStatus.hpp"
+#include "Game/Component/Gimmick/GimmickManager.hpp"
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/CircleShadowModule.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
@@ -100,28 +101,34 @@ namespace Hun
     void CAttackB::OnAttach(void)
     {
         PlayerStatus::CAttackB::OnAttach();
+        HideChargeAura(Character());
 
         m_bFired = false;
 
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 1; break;
-        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 2; break;
-        default:                            m_level = 0; break;
+        case PLAYERTYPES::CHARGEPHASE_1ST:  m_level = 1; break; // Ground slam + Wind Press ("B")
+        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 2; break; // Heavy smash ("C")
+        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 3; break; // Super Wind Press ("B", scale 1.6)
+        default:                            m_level = 0; break; // Quick-tap spinning strike ("D", no magic)
         };
 
-        static const char* s_apszMotion[3] = { "B", "C", "D" };
+        static const char* s_apszMotion[4] = { "D", "B", "C", "B" };
         Character().ChangeMotion(s_apszMotion[m_level], true);
 
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.08f);
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
 
-        BOSSLOG("Hun D level=%d motion=%s", m_level + 1, s_apszMotion[m_level]);
+        BOSSLOG("Hun D level=%d motion=%s len=%.2f chargePhase=%d",
+                m_level, s_apszMotion[m_level], Character().GetMotionEndTime(),
+                static_cast<int>(Character().GetChargePhase()));
     };
 
 
     void CAttackB::OnDetach(void)
     {
+        LogMotion("D end", *m_pPlayerChr);
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         PlayerStatus::CAttackB::OnDetach();
     };
@@ -129,8 +136,10 @@ namespace Hun
 
     void CAttackB::OnRun(void)
     {
+        HideChargeAura(Character());
         // original CBaseHunChr::CAttackBStatusObserver::Observing(): at FLAG_OCCURED_TIMING, ONE Wind Press
-        if ((m_level == 0) && !m_bFired && Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING))
+        const bool bWindPressLevel = (m_level == 1) || (m_level == 3);
+        if (bWindPressLevel && !m_bFired && Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING))
         {
             m_bFired = true;
 
@@ -143,7 +152,10 @@ namespace Hun
             RwV3d vPos = Math::VECTOR3_ZERO;
             Math::Vec3_Add(&vPos, &vFoot, &vOffset);
 
-            uint32 hMagic = FireMagic(MAGICID::ID_WINDPRESS, &vPos, nullptr, m_pPlayerChr, 0.0f, 1.0f, 0);
+            const float fScale = (m_level == 3) ? 1.6f : 1.0f;
+            BOSSLOG("Hun D%d WindPress (scale=%.1f) at t=%.2f/%.2f",
+                    m_level, fScale, Character().GetMotionTime(), Character().GetMotionEndTime());
+            uint32 hMagic = FireMagic(MAGICID::ID_WINDPRESS, &vPos, nullptr, m_pPlayerChr, 0.0f, fScale, 0);
             if (hMagic)
                 CMagicManager::SetChangeStatus(hMagic, CHitAttackData::STATUS_FLYAWAY);
 
@@ -152,7 +164,7 @@ namespace Hun
 
         if (Character().IsMotionEnd())
         {
-            if ((m_level == 0) && !m_bFired)
+            if (bWindPressLevel && !m_bFired)
                 BOSSLOG("Hun B finished without reaching its timing marker");
 
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
@@ -163,6 +175,51 @@ namespace Hun
     void CAttackB::OnDischargeWave(MAGIC_GENERIC::STEP step)
     {
         // Intentionally empty: effects are spawned from OnRun() at the ORIGINAL motion timing marker.
+    };
+
+
+    //
+    // *********************************************************************************
+    //
+
+
+    DEFINE_ENABLED_STATUS_FOR(CPush, { PLAYERTYPES::STATUS_IDLE,
+                                       PLAYERTYPES::STATUS_WALK,
+                                       PLAYERTYPES::STATUS_RUN });
+
+
+    void CPush::OnAttach(void)
+    {
+        Character().ChangeMotion("Walk");
+
+        RwV3d vVelocity = Math::VECTOR3_ZERO;
+        Character().GetVelocity(&vVelocity);
+        vVelocity.y = 0.0f;
+        Character().SetVelocity(&vVelocity);
+
+        BOSSLOG("Hun CPush started");
+    };
+
+
+    void CPush::OnDetach(void)
+    {
+        ;
+    };
+
+
+    void CPush::OnRun(void)
+    {
+        RwV3d vVelocity = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed };
+        Character().RotateVectorByDirection(&vVelocity, &vVelocity);
+        Character().SetVelocity(&vVelocity);
+
+        const CPlayerCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
+        if (pWallInfo && (pWallInfo->m_gimmickinfo.m_szGimmickObjName[0] != '\0'))
+        {
+            CGimmickManager::PostEvent(pWallInfo->m_gimmickinfo.m_szGimmickObjName,
+                                       Character().GetName(),
+                                       GIMMICKTYPES::EVENTTYPE_ACTIVATE);
+        };
     };
 }; /* namespace Hun */
 
@@ -197,6 +254,7 @@ CHun::CHun(GAMETYPES::COSTUME costume)
         { "A", 6.5f, 0.10f, 0.0f },
     };
 
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_PUSH,         new Hun::CPush);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new Hun::CAttackJump);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new Hun::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new Hun::CAttackB);

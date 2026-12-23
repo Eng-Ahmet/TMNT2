@@ -411,25 +411,25 @@ void CGaugeStatus_Container::CharacterIconDisp(int32 nPlayerNo, IGamePlayer* pGa
         {
         case PLAYERID::ID_LEO:
         case PLAYERID::ID_SLA:
-        case PLAYERID::ID_HOMELANDER:
         case PLAYERID::ID_USAGI:
-        case PLAYERID::ID_ELITE_GUARD:
-        case PLAYERID::ID_HUN:
             m_aSprite[7].SetUV(0.0f, 0.0f, 1.0f, 0.25f);
             break;
 
         case PLAYERID::ID_RAP:
         case PLAYERID::ID_CAS:
+        case PLAYERID::ID_HUN:
             m_aSprite[7].SetUV(0.0f, 0.25f, 1.0f, 0.5f);
             break;
 
         case PLAYERID::ID_MIC:
         case PLAYERID::ID_KAR:
+        case PLAYERID::ID_ELITE_GUARD:
             m_aSprite[7].SetUV(0.0f, 0.5f, 1.0f, 0.75f);
             break;
 
         case PLAYERID::ID_DON:
         case PLAYERID::ID_SPL:
+        case PLAYERID::ID_HOMELANDER:
             m_aSprite[7].SetUV(0.0f, 0.75f, 1.0f, 1.0f);
             break;
 

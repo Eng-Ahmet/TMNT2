@@ -318,7 +318,7 @@ namespace PlayerStatus
         CAttackCommon::OnAttach();        
 
         CAccumulateModule* pModule = static_cast<CAccumulateModule*>(Character().GetModule(MODULETYPE::ACCUMULATE));
-        if (pModule)
+        if (pModule && (Character().GetChargePhase() != PLAYERTYPES::CHARGEPHASE_ZERO))
             pModule->SetDrawOn();
 
         if ((Character().GetChargePhase() == PLAYERTYPES::CHARGEPHASE_1ST) ||
@@ -400,7 +400,6 @@ namespace PlayerStatus
         CAccumulateModule* pModule = static_cast<CAccumulateModule*>(Character().GetModule(MODULETYPE::ACCUMULATE));
         if (pModule)
         {
-            pModule->SetStepZero();
             pModule->SetEffectOff();
             pModule->SetDrawOff();
         };
@@ -446,7 +445,15 @@ namespace PlayerStatus
         bool bResult = Character().CheckChargeTime(StateMachine().GetStatusDuration(), &phaseNow);
 
         if (bResult)
-            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_B); 
+        {
+            if (pModule)
+            {
+                pModule->SetEffectOff();
+                pModule->SetDrawOff();
+            };
+            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_B);
+            return;
+        };
 
         if ((phaseNow != phasePrev) && pModule)
         {
@@ -467,13 +474,7 @@ namespace PlayerStatus
             default:
                 break;
             };
-
-			if (bResult)
-			{
-				if (pModule)
-					pModule->SetEffectOff();
-			};
-		};
+        };
     };
 
 

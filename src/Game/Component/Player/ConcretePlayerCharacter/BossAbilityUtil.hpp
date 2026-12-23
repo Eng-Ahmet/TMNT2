@@ -9,6 +9,7 @@
 #include "Game/Component/Player/PlayerCharacter.hpp"
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/ConcretePlayerStatus/PlayerStatusAttack.hpp"
+#include "Game/Component/Module/AccumulateModule.hpp"
 #include "Game/System/Model/Model.hpp"
 #include "Game/System/Sound/GameSound.hpp"
 
@@ -19,6 +20,29 @@
 //
 #define BOSSLOG(format, ...) OUTPUT("[DBG][Boss] " format "\n", ##__VA_ARGS__)
 
+
+namespace BossAbilityUtil
+{
+    // The charge aura (blue column + ring) belongs to the CHARGING phase only. The original boss
+    // moves have no such aura while the attack motion plays, so it is switched off for the whole
+    // execution of D (called on attach AND every frame, because the base status turns it on).
+    inline void HideChargeAura(CPlayerCharacter& rChr)
+    {
+        CAccumulateModule* pModule = static_cast<CAccumulateModule*>(rChr.GetModule(MODULETYPE::ACCUMULATE));
+        if (pModule)
+        {
+            pModule->SetEffectOff();
+            pModule->SetDrawOff();
+        };
+    };
+
+    // Motion telemetry: which motion is really playing, its length and the player status.
+    inline void LogMotion(const char* pszTag, CPlayerCharacter& rChr)
+    {
+        BOSSLOG("%s: status=%d motion=%s t=%.2f/%.2f", pszTag, static_cast<int>(rChr.GetStatus()),
+                rChr.GetMotionName(), rChr.GetMotionTime(), rChr.GetMotionEndTime());
+    };
+};
 
 namespace BossAbilityUtil
 {

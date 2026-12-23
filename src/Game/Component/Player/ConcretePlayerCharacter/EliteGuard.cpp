@@ -66,9 +66,12 @@ namespace EliteGuard
 
     void CAttackAABBC::OnAttach(void)
     {
-        PlayerStatus::CAttackAABBC::OnAttach();     // plays "AAC" (see Character.cpp remap)
+        PlayerStatus::CAttackAABBC::OnAttach();
+        // original CSpinAttackStatusObserver uses "AAA" (6 hit spheres, REPEAT) for 1.0s
+        Character().ChangeMotion("AAA", true);
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.10f);
+        m_fSpinTimer = 0.0f;
     };
 
 
@@ -82,12 +85,14 @@ namespace EliteGuard
 
     void CAttackAABBC::OnRun(void)
     {
-        // original spin: forward movement at run speed * 1.2 for the length of the spin motion
+        m_fSpinTimer += CGameProperty::GetElapsedTime();
+
+        // original spin: forward movement at run speed * 1.2 for the length of the spin
         RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 1.2f };
         Character().RotateVectorByDirection(&vVel, &vVel);
         Character().SetVelocity(&vVel);
 
-        if (Character().IsMotionEnd())
+        if (m_fSpinTimer >= 1.0f)
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -161,34 +166,65 @@ namespace EliteGuard
     void CAttackB::OnAttach(void)
     {
         PlayerStatus::CAttackB::OnAttach();
+        HideChargeAura(Character());
 
         switch (Character().GetChargePhase())
         {
+        case PLAYERTYPES::CHARGEPHASE_1ST:  m_nClones = 1; break;
         case PLAYERTYPES::CHARGEPHASE_2ND:  m_nClones = 2; break;
         case PLAYERTYPES::CHARGEPHASE_3RD:  m_nClones = 3; break;
-        default:                            m_nClones = 1; break;
+        default:                            m_nClones = 0; break; // Quick-tap spinning weapon strike
         };
 
         m_fTimer = 0.0f;
         m_bSummoned = false;
 
-        // original CBunshinStatusObserver: the boss stays in Idle while the clones appear
-        Character().ChangeMotion("Idle", true);
-        Character().ResetVelocity();
+        if (m_nClones == 0)
+        {
+            // Quick-tap D: signature spinning weapon strike ("AAA", 6 hit spheres, REPEAT) — no clones
+            Character().ChangeMotion("AAA", true);
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.10f);
+            BOSSLOG("EliteGuard D quick-tap spin motion=AAA chargePhase=%d",
+                    static_cast<int>(Character().GetChargePhase()));
+        }
+        else
+        {
+            // Charged D: original CBunshinStatusObserver — stays in Idle while clones appear
+            Character().ChangeMotion("Idle", true);
+            Character().ResetVelocity();
+            BOSSLOG("EliteGuard D (bunshin) clones=%d chargePhase=%d",
+                    m_nClones, static_cast<int>(Character().GetChargePhase()));
+        };
 
-        BOSSLOG("EliteGuard D (bunshin) clones=%d", m_nClones);
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
     };
 
 
     void CAttackB::OnDetach(void)
     {
+        LogMotion("D end", *m_pPlayerChr);
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+        Character().ResetVelocity();
         PlayerStatus::CAttackB::OnDetach();
     };
 
 
     void CAttackB::OnRun(void)
     {
+        HideChargeAura(Character());
         m_fTimer += CGameProperty::GetElapsedTime();
+
+        if (m_nClones == 0)
+        {
+            RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 0.9f };
+            Character().RotateVectorByDirection(&vVel, &vVel);
+            Character().SetVelocity(&vVel);
+
+            if (m_fTimer >= 0.65f)
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+            return;
+        };
 
         if (!m_bSummoned && (m_fTimer >= 0.25f))
         {

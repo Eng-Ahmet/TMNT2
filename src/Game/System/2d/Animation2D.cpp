@@ -555,6 +555,21 @@ void CAnimation2D::SetTexture(const char* pszOrgTexture, const char* pszNewTextu
 };
 
 
+void CAnimation2D::SetTexture(const char* pszOrgTexture, RwTexture* pNewTexture)
+{
+    ASSERT(m_pMaestro);
+    ASSERT(pszOrgTexture);
+    ASSERT(pNewTexture);
+
+    Rt2dObject* pScene = Rt2dMaestroGetScene(m_pMaestro);
+    ASSERT(pScene);
+
+    RwTexture* pTextureOrg = CTextureManager::GetRwTexture(pszOrgTexture);
+
+    ReplaceTexture(pScene, pTextureOrg, pNewTexture);
+};
+
+
 void CAnimation2D::ReplaceTexture(Rt2dObject* pScene, RwTexture* pOrgTexture, RwTexture* pNewTexture)
 {
     ASSERT(pScene);

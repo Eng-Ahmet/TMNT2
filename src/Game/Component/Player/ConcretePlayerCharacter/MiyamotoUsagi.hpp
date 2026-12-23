@@ -9,16 +9,16 @@
 //  Miyamoto Usagi (rig "enemy085", Common/Stage/ST60X_D09.lpac)
 //
 //  Ability <-> original motion / timing (085MiyamotoUsagi.cpp):
-//      D  level 1  motion "AAA"      light chain (hit spheres from the motion data only)
-//      D  level 2  motion "AAAAA"    long chain  (hit spheres from the motion data only)
-//      D  level 3  motion "BB"       Blade Flash effect at motion time >= 0.6s (visual only, NO damage),
-//                                    Wind Press 1.5 ahead of the feet at motion time >= 1.0s (ONE damage event)
+//      D  tap (0)  motion "Counter"  Fast rabbit-samurai iaijutsu slash (3 hit spheres, no magic, no aura)
+//      D  charge 1 motion "BB"       Blade Flash at t>=0.6s (visual), Wind Press 1.5 ahead at t>=1.0s (ONE event)
+//      D  charge 2 motion "AAAAA"    Long rapid sword flurry (8 hit spheres)
+//      D  charge 3 motion "BB"       Blade Flash at t>=0.6s + wide Wind Press (scale 1.6) at t>=1.0s
 //      AABBC       motion "DAttack3" finishing slash (hit spheres from the motion data only)
 //      R           chain DAttack1 -> DAttack2 (dash to the nearest enemy) -> DAttack3   (CRunAttackStatusObserver)
 //
 namespace MiyamotoUsagi
 {
-    const RwV3d JUMPATTACK_VELOCITY = { 0.0f, -6.5f, 15.0f };
+    const RwV3d JUMPATTACK_VELOCITY = { 0.0f, -4.5f, 12.0f };
 
     class CAttackJump : public CStatus
     {

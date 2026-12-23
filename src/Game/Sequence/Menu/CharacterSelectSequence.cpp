@@ -420,10 +420,10 @@ void CPlayerSelectWorkPool::Draw(void)
     };
     static const RwRGBA s_aCustomColors[CUSTOM_PORTRAIT_COUNT] =
     {
-        { 255,  70,  80, 255 },
-        { 110, 210, 255, 255 },
-        { 255, 110, 120, 255 },
-        { 255, 195,  70, 255 },
+        { 190, 120, 255, 255 },   // Shredder (Purple - Tech/Console)
+        { 110, 210, 255, 255 },   // Usagi    (Blue   - Samurai)
+        { 255, 165,  70, 255 },   // Elite    (Orange - Agile Ninja)
+        { 255,  80,  80, 255 },   // Hun      (Red    - Power/Push)
     };
     static const RwV2d s_aTurnTextAnchors[GAMETYPES::PLAYERS_MAX] =
     {
@@ -495,7 +495,9 @@ void CPlayerSelectWorkPool::DrawBg(int32 iPlayerNo, bool bCheckLock)
         }
         else
         {
-            m_sprite.SetTexture(m_pTextureBg[pPlayerInfo->m_iCursor + 1]);
+            static const int32 s_aPage2ColorIdx[4] = { 3, 0, 2, 1 }; // Shredder=Purple, Usagi=Blue, Elite=Orange, Hun=Red
+            int32 iBgColor = (pPlayerInfo->m_iPage == 2) ? s_aPage2ColorIdx[pPlayerInfo->m_iCursor] : pPlayerInfo->m_iCursor;
+            m_sprite.SetTexture(m_pTextureBg[iBgColor + 1]);
             m_sprite.SetRGBA(255, 255, 255, 255);
         };
     }
@@ -603,9 +605,12 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
 {
     m_sprite.ResetUV();
     
+    static const int32 s_aPage2IconIdx[4] = { 3, 0, 2, 1 }; // Shredder=Purple, Usagi=Blue, Elite=Orange, Hun=Red
+
     for (int32 i = 0; i < 4; ++i)
     {
-        m_sprite.SetTexture(m_pTextureIcon[i]);
+        int32 iIconTex = (m_aPlayerInfo[iPlayerNo].m_iPage == 2) ? s_aPage2IconIdx[i] : i;
+        m_sprite.SetTexture(m_pTextureIcon[iIconTex]);
         m_sprite.SetOffset(0.5f, 0.5f);
 
         if (m_aCharacterInfo[i].m_bLocked)

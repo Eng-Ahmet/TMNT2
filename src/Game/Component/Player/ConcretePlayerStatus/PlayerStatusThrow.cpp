@@ -11,6 +11,8 @@
 #include "Game/Component/Player/CarryConfig.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/System/Hit/HitCatchData.hpp"
+#include "Game/System/Hit/HitAttackData.hpp"
+#include "Game/System/Hit/HitAttackManager.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
 #include "Game/System/Model/Model.hpp"
 #include "Game/System/Sound/GameSound.hpp"
@@ -37,6 +39,36 @@ namespace PlayerStatus
 
     void CLiftChallenge::OnRun(void)
     {
+        //  Usagi / Elite Guard: their original rigs have no Nage* motion, so no motion carries the
+        //  THROW-type hit data a gimmick needs to be grabbed. Engine-level substitute: a short
+        //  catch sphere in front of the character, active during the first 0.5 s of the grab motion.
+        //  (Shredder and Hun keep the data of their own native Nage1 motion.)
+        const PLAYERID::VALUE idChr = Character().GetID();
+        if (((idChr == PLAYERID::ID_USAGI) || (idChr == PLAYERID::ID_ELITE_GUARD)) &&
+            !Character().LiftInfo().m_bLiftSuccess &&
+            (Character().GetMotionTime() <= 0.5f))
+        {
+            RwV3d vBody = Math::VECTOR3_ZERO;
+            Character().GetBodyPosition(&vBody);
+
+            RwV3d vOffset = { 0.0f, 0.0f, 0.9f };
+            Character().RotateVectorByDirection(&vOffset, &vOffset);
+
+            RwSphere sphere;
+            Math::Vec3_Add(&sphere.center, &vBody, &vOffset);
+            sphere.radius = 0.8f;
+
+            CHitAttackData hitAttack;
+            hitAttack.SetObject(Character().GetHandle());
+            hitAttack.SetObjectPos(&vBody);
+            hitAttack.SetShape(CHitAttackData::SHAPE_SPHERE);
+            hitAttack.SetSphere(&sphere);
+            hitAttack.SetPower(0);
+            hitAttack.SetStatus(CHitAttackData::STATUS_THROW);
+            hitAttack.SetTarget(CHitAttackData::TARGET_GIMMICK);
+            CHitAttackManager::RegistAttack(&hitAttack);
+        };
+
         if (Character().LiftInfo().m_bLiftSuccess)
         {
             CGameObject* pLiftObj = CGameObjectManager::GetObject(Character().LiftInfo().m_szLiftObjectName);

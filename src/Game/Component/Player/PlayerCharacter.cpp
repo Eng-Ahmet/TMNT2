@@ -192,6 +192,62 @@ void CPlayerCharacter::Run(void)
 {
     m_pStateMachine->Run();
     CCharacter::Run();
+
+    //  ---- debug telemetry (visible only in -dbg builds of the log) ----
+    {
+        struct TRACE { int32 status; char motion[32]; uint32 reqflags; float snap; };
+        static TRACE s_aTrace[4] = {};
+        const int32 slot = (m_nPlayerNo >= 0 && m_nPlayerNo < 4) ? m_nPlayerNo : 0;
+        TRACE& t = s_aTrace[slot];
+
+        const int32 status = static_cast<int32>(m_pStateMachine->CurrentStatus());
+        const char* pszMotion = GetMotionName();
+        if (!pszMotion) pszMotion = "(null)";
+
+        RwV3d vPos = Math::VECTOR3_ZERO;
+        GetPosition(&vPos);
+
+        if (status != t.status)
+        {
+            OUTPUT("[DBG][State] P%d %s status %d -> %d  motion=%s  pos=(%.2f,%.2f,%.2f) chargePhase=%d\n",
+                   m_nPlayerNo + 1, GetName(), t.status, status, pszMotion, vPos.x, vPos.y, vPos.z,
+                   static_cast<int>(GetChargePhase()));
+            t.status = status;
+        };
+
+        if (std::strcmp(t.motion, pszMotion) != 0)
+        {
+            OUTPUT("[DBG][Motion] P%d %s motion=%s len=%.2f status=%d speedCtrl=%d\n",
+                   m_nPlayerNo + 1, GetName(), pszMotion, GetMotionEndTime(), status,
+                   TestCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL) ? 1 : 0);
+            std::strncpy(t.motion, pszMotion, sizeof(t.motion) - 1);
+        };
+
+        const uint32 req = static_cast<uint32>(TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A)       ? 1 : 0)
+                         | static_cast<uint32>(TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_B)       ? 2 : 0)
+                         | static_cast<uint32>(TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_C)       ? 4 : 0);
+        if (req != t.reqflags)
+        {
+            OUTPUT("[DBG][Input] P%d %s attack request A=%d B(D key)=%d C=%d status=%d\n",
+                   m_nPlayerNo + 1, GetName(), (req & 1) ? 1 : 0, (req & 2) ? 1 : 0, (req & 4) ? 1 : 0, status);
+            t.reqflags = req;
+        };
+
+        if (TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING))
+            OUTPUT("[DBG][Timing] P%d %s timing marker motion=%s t=%.2f/%.2f\n",
+                   m_nPlayerNo + 1, GetName(), pszMotion, GetMotionTime(), GetMotionEndTime());
+
+        t.snap += CGameProperty::GetElapsedTime();
+        if (t.snap >= 2.0f)
+        {
+            t.snap = 0.0f;
+            RwV3d vVel = Math::VECTOR3_ZERO;
+            GetVelocity(&vVel);
+            OUTPUT("[DBG][Snap] P%d %s status=%d motion=%s t=%.2f/%.2f pos=(%.2f,%.2f,%.2f) vel=(%.2f,%.2f,%.2f)\n",
+                   m_nPlayerNo + 1, GetName(), status, pszMotion, GetMotionTime(), GetMotionEndTime(),
+                   vPos.x, vPos.y, vPos.z, vVel.x, vVel.y, vVel.z);
+        };
+    }
 };
 
 
@@ -302,6 +358,7 @@ void CPlayerCharacter::OnMessageDoChangingAerial(void)
 void CPlayerCharacter::OnMessageTouchdown(float fFieldHeight)
 {
     CCharacter::OnMessageTouchdown(fFieldHeight);
+    OUTPUT("[DBG][Touchdown] P%d %s status=%d motion=%s\n", m_nPlayerNo + 1, GetName(), static_cast<int>(m_pStateMachine->CurrentStatus()), GetMotionName());
 
     switch (m_pStateMachine->CurrentStatus())
     {
@@ -354,6 +411,11 @@ void CPlayerCharacter::OnMessageTouchdown(float fFieldHeight)
 void CPlayerCharacter::OnMessageAttackResult(CHitCatchData* pCatch)
 {
     CHitCatchData::RESULT result = pCatch->GetResult();
+
+    if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+        OUTPUT("[DBG][Hit] player=%s status=%d motion=%s result=%d power=%d\n",
+               GetName(), static_cast<int>(GetStatus()), GetMotionName(),
+               static_cast<int>(result), static_cast<int>(pCatch->GetAttack()->GetPower()));
 
     if ((result == CHitCatchData::RESULT_THROWBACK) ||
         (result == CHitCatchData::RESULT_THROWFRONT))
@@ -487,6 +549,7 @@ void CPlayerCharacter::OnMessageAttackResult(CHitCatchData* pCatch)
 
 void CPlayerCharacter::OnMessageReceivedDamage(int32 nDamage)
 {
+	OUTPUT("[DBG][Damage] P%d %s took %d dmg status=%d motion=%s\n", m_nPlayerNo + 1, GetName(), nDamage, static_cast<int>(GetStatus()), GetMotionName());
 	CGameProperty::Player(m_nPlayerNo)->AddHP(-nDamage);
 };
 
@@ -627,6 +690,7 @@ void CPlayerCharacter::OnMessageLift(void* pParam)
 {
     MSG_LIFT_INFO* pMsgLiftInfo = static_cast<MSG_LIFT_INFO*>(pParam);
     ASSERT(pMsgLiftInfo);
+    OUTPUT("[DBG][Lift] P%d lifted by message status=%d\n", m_nPlayerNo + 1, pMsgLiftInfo->m_iStatus);
 
     SetCharacterFlag(CHARACTERTYPES::FLAG_CANCEL_GRAVITY);
     SetDirection(pMsgLiftInfo->m_fDirection + MATH_PI);

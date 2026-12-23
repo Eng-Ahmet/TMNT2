@@ -67,6 +67,7 @@ public:
     bool SetStringObjectText(Rt2dObject* pScene, const wchar* pwszOrgString, const wchar* pwszNewString);
     RwTexture* GetTextureAddr(const char* pszFilename);
     void SetTexture(const char* pszOrgTexture, const char* pszNewTexture);
+    void SetTexture(const char* pszOrgTexture, RwTexture* pNewTexture);
     void ReplaceTexture(Rt2dObject* pScene, RwTexture* pOrgTexture, RwTexture* pNewTexture);
     void SetInterpolateAll(bool bSet);
     void FlashKeyPress(uint32 uKey);

@@ -536,8 +536,12 @@ void CCharacter::CheckTimingData(void)
 {
     ASSERT(m_pMotionParameterController);
 
+    float dt = CGameProperty::GetElapsedTime();
+    if (TestCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL))
+        dt *= m_fMotionSpeed;
+
     float fNowTime = m_pMotionController->GetTime();
-    float fPrevTime = fNowTime - CGameProperty::GetElapsedTime();
+    float fPrevTime = fNowTime - dt;
 
     if (fPrevTime < 0.0f)
         fPrevTime = 0.0f;
@@ -1088,7 +1092,7 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
         else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "AAA";
         else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "AAC";
         else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "AAA";
-        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "AAC";
         else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "AAB";
         else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "AAC";
         else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "AAC";
@@ -1116,7 +1120,7 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
         else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "B";
         else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "C";
         else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "D";
-        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "JAttack3";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "D";
         else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "C";
         else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "A";
         else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "JAttack1";

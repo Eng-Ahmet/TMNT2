@@ -130,10 +130,19 @@ FNAME CEnbuLoadInfo::GetFileID(void) const
         break;
 
     case PLAYERID::ID_HOMELANDER:
+        fileID = FPATH("Common/Enbu/Don/Enbu_Don.lpac");
+        break;
+
     case PLAYERID::ID_USAGI:
-    case PLAYERID::ID_ELITE_GUARD:
-    case PLAYERID::ID_HUN:
         fileID = FPATH("Common/Enbu/Leo/Enbu_Leo.lpac");
+        break;
+
+    case PLAYERID::ID_ELITE_GUARD:
+        fileID = FPATH("Common/Enbu/Mic/Enbu_Mic.lpac");
+        break;
+
+    case PLAYERID::ID_HUN:
+        fileID = FPATH("Common/Enbu/Rap/Enbu_Rap.lpac");
         break;
 
     default:

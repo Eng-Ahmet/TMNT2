@@ -1,4 +1,5 @@
 #include "ResultSequence.hpp"
+#include "ResultFaceData.hpp"
 
 #include "Game/Component/GameMain/AreaInfo.hpp"
 #include "Game/Component/GameData/GameData.hpp"
@@ -785,12 +786,48 @@ void CResultWorkPool::SetPrizeNo(int32 nPrizeNo)
 };
 
 
+static RwTexture* CreateResultFaceTexture(int32 idx)
+{
+    if (idx < 0 || idx >= RESULT_FACE_COUNT)
+        return nullptr;
+
+    RwRaster* pRaster = RwRasterCreate(RESULT_FACE_W,
+                                       RESULT_FACE_H,
+                                       32,
+                                       rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+    if (!pRaster)
+        return nullptr;
+
+    uint8* pDst = static_cast<uint8*>(RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE));
+    if (pDst)
+    {
+        const int32 rowBytes = RESULT_FACE_W * 4;
+        for (int32 y = 0; y < RESULT_FACE_H; ++y)
+        {
+            std::memcpy(pDst + (y * pRaster->stride),
+                        &s_auResultFacesBGRA[idx][y * RESULT_FACE_W],
+                        rowBytes);
+        };
+        RwRasterUnlock(pRaster);
+    };
+
+    RwTexture* pTex = RwTextureCreate(pRaster);
+    if (pTex)
+    {
+        RwTextureSetFilterMode(pTex, rwFILTERLINEAR);
+        RwTextureSetAddressing(pTex, rwTEXTUREADDRESSCLAMP);
+    };
+
+    return pTex;
+};
+
+
 CResultSequence::CResultSequence(void)
 : m_pResultWorkPool(nullptr)
 , m_resultType(GAMETYPES::RESULTTYPE_NORMAL)
 , m_pszLvlUpCrystal(nullptr)
 {
-    ;
+    std::memset(m_apCustomFaceTex, 0x00, sizeof(m_apCustomFaceTex));
 };
 
 
@@ -866,6 +903,15 @@ void CResultSequence::OnDetach(void)
     
     CGameSound::FadeOut(CGameSound::FADESPEED_NORMAL);
     CAnim2DSequence::OnDetach();
+
+    for (int32 i = 0; i < COUNT_OF(m_apCustomFaceTex); ++i)
+    {
+        if (m_apCustomFaceTex[i])
+        {
+            RwTextureDestroy(m_apCustomFaceTex[i]);
+            m_apCustomFaceTex[i] = nullptr;
+        };
+    };
 };
 
 
@@ -1049,7 +1095,20 @@ void CResultSequence::BeginFadeIn(void)
 
                 static_assert(COUNT_OF(s_apszOrgTexName) == GAMETYPES::CHARACTER_MAX, "table incorrect");
 
-                Animation2D().SetTexture(s_apszOrgTexName[i], pszTextureName);
+                if (idPlayer >= PLAYERID::ID_HOMELANDER && idPlayer < PLAYERID::ID_MAX)
+                {
+                    int32 c = static_cast<int32>(idPlayer - PLAYERID::ID_HOMELANDER);
+                    if (!m_apCustomFaceTex[c])
+                        m_apCustomFaceTex[c] = CreateResultFaceTexture(c);
+                    if (m_apCustomFaceTex[c])
+                        Animation2D().SetTexture(s_apszOrgTexName[i], m_apCustomFaceTex[c]);
+                    else
+                        Animation2D().SetTexture(s_apszOrgTexName[i], pszTextureName);
+                }
+                else
+                {
+                    Animation2D().SetTexture(s_apszOrgTexName[i], pszTextureName);
+                };
             };
         }
         break; /* case GAMETYPES::RESULTTYPE_NORMAL */
@@ -1200,7 +1259,20 @@ void CResultSequence::BeginFadeIn(void)
 
                 static_assert(COUNT_OF(s_apszOrgTexName) == GAMETYPES::CHARACTER_MAX, "table incorrect");
 
-                Animation2D().SetTexture(s_apszOrgTexName[i], pszTextureName);
+                if (idPlayer >= PLAYERID::ID_HOMELANDER && idPlayer < PLAYERID::ID_MAX)
+                {
+                    int32 c = static_cast<int32>(idPlayer - PLAYERID::ID_HOMELANDER);
+                    if (!m_apCustomFaceTex[c])
+                        m_apCustomFaceTex[c] = CreateResultFaceTexture(c);
+                    if (m_apCustomFaceTex[c])
+                        Animation2D().SetTexture(s_apszOrgTexName[i], m_apCustomFaceTex[c]);
+                    else
+                        Animation2D().SetTexture(s_apszOrgTexName[i], pszTextureName);
+                }
+                else
+                {
+                    Animation2D().SetTexture(s_apszOrgTexName[i], pszTextureName);
+                };
             };
         }
         break; /* case GAMETYPES::RESULTTYPE_RIDE */

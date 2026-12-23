@@ -52,6 +52,8 @@ public:
     void EnbuAtomicSet(void);
     void EnbuBandanaSet(void);
     const char* GetMvpNameStr(void) const;
+    const char* GetBossModelNameStr(void) const;
+    const char* GetBossEnbuMotionStr(void) const;
     const char* GetRankNameStr(void) const;
 
 private:
@@ -166,9 +168,10 @@ CEnbuProc_Container::~CEnbuProc_Container(void)
 
 void CEnbuProc_Container::Settings(void)
 {
-    const char* pszMvpName = GetMvpNameStr();
+    const bool bIsCustomBoss = (m_idPlayerMvp >= PLAYERID::ID_HOMELANDER) && (m_idPlayerMvp < PLAYERID::ID_MAX);
+    const char* pszModelName = bIsCustomBoss ? GetBossModelNameStr() : GetMvpNameStr();
 
-    m_pModel = CModelManager::CreateModelToon(pszMvpName);
+    m_pModel = CModelManager::CreateModelToon(pszModelName);
     ASSERT(m_pModel);
 
 #if defined(TMNT2_RWDRV_OPENGL)
@@ -181,7 +184,7 @@ void CEnbuProc_Container::Settings(void)
 
     m_pMotionController = new CMotionController(m_pModel);
 
-    m_pCharacter = new CCharacter(pszMvpName, CCharacter::TYPE_PLAYER);
+    m_pCharacter = new CCharacter(pszModelName, CCharacter::TYPE_PLAYER);
    
     CBandanaModule::BANDANACOLOR BandanaColor = CBandanaModule::BANDANACOLOR_BLUE;
     RwV3d vBandanaOffset = { 0.0f, 0.15f, 0.05f };
@@ -221,21 +224,36 @@ void CEnbuProc_Container::Settings(void)
     if (m_bFlagBandana)
         m_pBandanaModule = new CBandanaModule(m_pCharacter, m_pModel, 10, &vBandanaOffset, BandanaColor);        
 
-    CMotionManager::SetCurrentMotionSet("enbu");
-    
-    char szBuffer[32];
-    szBuffer[0] = '\0';
+    if (bIsCustomBoss)
+    {
+        const char* pszIntroMotion = GetBossEnbuMotionStr();
 
-    std::sprintf(szBuffer, "%s_%s1", GetMvpNameStr(), GetRankNameStr());
-    m_pMotionController->AddMotion(szBuffer);
+        CMotionManager::SetCurrentMotionSet(pszModelName);
+        m_pMotionController->AddMotion(pszIntroMotion);
+        m_pMotionController->AddMotion("Idle");
 
-    std::sprintf(szBuffer, "%s_%s2", GetMvpNameStr(), GetRankNameStr());
-    m_pMotionController->AddMotion(szBuffer);
+        m_pMotionController->SetCurrentMotion(pszIntroMotion, 0.0f, 0.0f, 0.0f, false);
+        m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_ONESHOT);
+        m_pMotionController->Play();
+    }
+    else
+    {
+        CMotionManager::SetCurrentMotionSet("enbu");
+        
+        char szBuffer[32];
+        szBuffer[0] = '\0';
 
-    std::sprintf(szBuffer, "%s_%s1", GetMvpNameStr(), GetRankNameStr());
-    m_pMotionController->SetCurrentMotion(szBuffer, 0.0f, 0.0f, 0.0f, false);
-    m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_ONESHOT);
-    m_pMotionController->Play();
+        std::sprintf(szBuffer, "%s_%s1", GetMvpNameStr(), GetRankNameStr());
+        m_pMotionController->AddMotion(szBuffer);
+
+        std::sprintf(szBuffer, "%s_%s2", GetMvpNameStr(), GetRankNameStr());
+        m_pMotionController->AddMotion(szBuffer);
+
+        std::sprintf(szBuffer, "%s_%s1", GetMvpNameStr(), GetRankNameStr());
+        m_pMotionController->SetCurrentMotion(szBuffer, 0.0f, 0.0f, 0.0f, false);
+        m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_ONESHOT);
+        m_pMotionController->Play();
+    };
 
     CTextureManager::SetCurrentTextureSet("enbu2d");
     m_apTexture[0] = CTextureManager::GetRwTexture("enbu_bg_common_a");
@@ -252,6 +270,7 @@ void CEnbuProc_Container::Settings(void)
     {
     case PLAYERID::ID_LEO:
     case PLAYERID::ID_SLA:
+    case PLAYERID::ID_USAGI:
         CTextureManager::SetCurrentTextureSet("enbu2d_leo");
         m_apTexture[2] = CTextureManager::GetRwTexture("enbu_bg_leo1");
         m_apTexture[3] = CTextureManager::GetRwTexture("enbu_bg_leo");
@@ -259,6 +278,7 @@ void CEnbuProc_Container::Settings(void)
 
     case PLAYERID::ID_RAP:
     case PLAYERID::ID_CAS:
+    case PLAYERID::ID_HUN:
         CTextureManager::SetCurrentTextureSet("enbu2d_rap");
         m_apTexture[2] = CTextureManager::GetRwTexture("enbu_bg_rap1");
         m_apTexture[3] = CTextureManager::GetRwTexture("enbu_bg_rap");
@@ -266,6 +286,7 @@ void CEnbuProc_Container::Settings(void)
 
     case PLAYERID::ID_MIC:
     case PLAYERID::ID_KAR:
+    case PLAYERID::ID_ELITE_GUARD:
         CTextureManager::SetCurrentTextureSet("enbu2d_mic");
         m_apTexture[2] = CTextureManager::GetRwTexture("enbu_bg_mic1");
         m_apTexture[3] = CTextureManager::GetRwTexture("enbu_bg_mic");
@@ -273,6 +294,7 @@ void CEnbuProc_Container::Settings(void)
 
     case PLAYERID::ID_DON:
     case PLAYERID::ID_SPL:
+    case PLAYERID::ID_HOMELANDER:
         CTextureManager::SetCurrentTextureSet("enbu2d_don");
         m_apTexture[2] = CTextureManager::GetRwTexture("enbu_bg_don1");
         m_apTexture[3] = CTextureManager::GetRwTexture("enbu_bg_don");
@@ -312,13 +334,22 @@ void CEnbuProc_Container::Period(void)
             
             m_pMotionController->Pause();
 
-            char szBuffer[32];
-            szBuffer[0] = '\0';
+            if ((m_idPlayerMvp >= PLAYERID::ID_HOMELANDER) && (m_idPlayerMvp < PLAYERID::ID_MAX))
+            {
+                m_pMotionController->SetCurrentMotion("Idle", 0.0f, 0.0f, 0.0f, false);
+                m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_REPEAT);
+                m_pMotionController->Play();
+            }
+            else
+            {
+                char szBuffer[32];
+                szBuffer[0] = '\0';
 
-            std::sprintf(szBuffer, "%s_%s2", GetMvpNameStr(), GetRankNameStr());
-            m_pMotionController->SetCurrentMotion(szBuffer, 0.0f, 0.0f, 0.0f, false);
-            m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_REPEAT);
-            m_pMotionController->Play();
+                std::sprintf(szBuffer, "%s_%s2", GetMvpNameStr(), GetRankNameStr());
+                m_pMotionController->SetCurrentMotion(szBuffer, 0.0f, 0.0f, 0.0f, false);
+                m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_REPEAT);
+                m_pMotionController->Play();
+            };
 
             if (m_rankMvp >= GAMETYPES::CLEARRANK_A)
             {
@@ -422,6 +453,22 @@ void CEnbuProc_Container::Draw2D(void)
 
         case PLAYERID::ID_SPL:
             pwszText = CGameText::GetText(GAMETEXT_DB_CHR_SPL);
+            break;
+
+        case PLAYERID::ID_HOMELANDER:
+            pwszText = L"SHREDDER";
+            break;
+
+        case PLAYERID::ID_USAGI:
+            pwszText = L"USAGI";
+            break;
+
+        case PLAYERID::ID_ELITE_GUARD:
+            pwszText = L"ELITE GUARD";
+            break;
+
+        case PLAYERID::ID_HUN:
+            pwszText = L"HUN";
             break;
 
         default:
@@ -822,6 +869,49 @@ const char* CEnbuProc_Container::GetMvpNameStr(void) const
     case PLAYERID::ID_HUN:
         return "leo";
     default:ASSERT(false); return nullptr;
+    };
+};
+
+
+const char* CEnbuProc_Container::GetBossModelNameStr(void) const
+{
+    switch (m_idPlayerMvp)
+    {
+    case PLAYERID::ID_HOMELANDER:   return "enemy090";
+    case PLAYERID::ID_USAGI:        return "enemy085";
+    case PLAYERID::ID_ELITE_GUARD:  return "enemy076";
+    case PLAYERID::ID_HUN:          return "enemy083";
+    default:                        return "leo";
+    };
+};
+
+
+const char* CEnbuProc_Container::GetBossEnbuMotionStr(void) const
+{
+    switch (m_idPlayerMvp)
+    {
+    case PLAYERID::ID_HOMELANDER:
+        if (m_rankValue == RANKVALUE_HIGH)   return "E";     // Thunder victory pose
+        if (m_rankValue == RANKVALUE_NORMAL) return "AA";    // Tengu Sword slash
+        return "C";                                          // Electric stance
+
+    case PLAYERID::ID_USAGI:
+        if (m_rankValue == RANKVALUE_HIGH)   return "BB";    // Blade Flash samurai kata
+        if (m_rankValue == RANKVALUE_NORMAL) return "AAAAA"; // 5-hit flurry
+        return "Counter";                                    // Quickdraw slash
+
+    case PLAYERID::ID_ELITE_GUARD:
+        if (m_rankValue == RANKVALUE_HIGH)   return "A";     // Polearm flourish
+        if (m_rankValue == RANKVALUE_NORMAL) return "B";     // Acrobatic strike
+        return "AAB";                                        // Stance recovery
+
+    case PLAYERID::ID_HUN:
+        if (m_rankValue == RANKVALUE_HIGH)   return "B";     // Ground slam power pose
+        if (m_rankValue == RANKVALUE_NORMAL) return "D";     // Spinning power showcase
+        return "C";                                          // Heavy smash
+
+    default:
+        return "Idle";
     };
 };
 

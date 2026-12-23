@@ -99,29 +99,35 @@ namespace MiyamotoUsagi
     void CAttackB::OnAttach(void)
     {
         PlayerStatus::CAttackB::OnAttach();
+        HideChargeAura(Character());
 
         m_bFlash = false;
         m_bWindPress = false;
 
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 1; break;
-        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 2; break;
-        default:                            m_level = 0; break;
+        case PLAYERTYPES::CHARGEPHASE_1ST:  m_level = 1; break; // Blade Flash + Wind Press ("BB")
+        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 2; break; // 5-hit flurry ("AAAAA")
+        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 3; break; // Blade Flash + Wide Wind Press ("BB")
+        default:                            m_level = 0; break; // Quick-tap fast slash ("Counter", no magic)
         };
 
-        static const char* s_apszMotion[3] = { "AAA", "AAAAA", "BB" };
+        static const char* s_apszMotion[4] = { "Counter", "BB", "AAAAA", "BB" };
         Character().ChangeMotion(s_apszMotion[m_level], true);
 
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.15f);
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
 
-        BOSSLOG("Usagi D level=%d motion=%s", m_level + 1, s_apszMotion[m_level]);
+        BOSSLOG("Usagi D level=%d motion=%s len=%.2f chargePhase=%d",
+                m_level, s_apszMotion[m_level], Character().GetMotionEndTime(),
+                static_cast<int>(Character().GetChargePhase()));
     };
 
 
     void CAttackB::OnDetach(void)
     {
+        LogMotion("D end", *m_pPlayerChr);
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         PlayerStatus::CAttackB::OnDetach();
     };
@@ -129,7 +135,8 @@ namespace MiyamotoUsagi
 
     void CAttackB::OnRun(void)
     {
-        if (m_level == 2)
+        HideChargeAura(Character());
+        if ((m_level == 1) || (m_level == 3))
         {
             // original C085MiyamotoUsagi::CAttackBStatusObserver::Observing()
             const float fMotionNowT = Character().GetMotionTime();
@@ -146,7 +153,8 @@ namespace MiyamotoUsagi
                 Math::Vec3_Add(&vBody, &vBody, &vOffset);
 
                 CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
-                BOSSLOG("Usagi blade flash (visual only) t=%.2f", fMotionNowT);
+                BOSSLOG("Usagi D%d blade flash (visual only) t=%.2f/%.2f",
+                        m_level, fMotionNowT, Character().GetMotionEndTime());
             };
 
             if (!m_bWindPress && (fMotionNowT >= 1.0f))
@@ -160,8 +168,11 @@ namespace MiyamotoUsagi
                 Character().GetFootPosition(&vFoot);
                 Math::Vec3_Add(&vFoot, &vFoot, &vOffset);
 
+                const float fScale = (m_level == 3) ? 1.6f : 0.0f;
                 // exactly ONE damage event
-                FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, 0.0f, 0);
+                BOSSLOG("Usagi D%d WindPress (scale=%.1f) at t=%.2f/%.2f",
+                        m_level, fScale, fMotionNowT, Character().GetMotionEndTime());
+                FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, fScale, 0);
             };
         };
 

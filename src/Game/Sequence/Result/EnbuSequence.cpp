@@ -630,10 +630,10 @@ int32 CEnbuSequence::GetEnbuCameraType(void) const
         {   0,   0,   0,   0,   7,  11,   0  },  // cas
         {   0,   0,   0,  14,   7,   7,   7  },  // kar
         {   0,  15,  15,   0,  16,   7,   8  },  // spl
-        {   0,   0,  19,  12,   0,   7,   7  },  // homelander (shredder)
-        {   0,   0,  19,  12,   0,   7,   7  },  // usagi
-        {   0,   0,  19,  12,   0,   7,   7  },  // ultninja
-        {   0,   0,  19,  12,   0,   7,   7  },  // hun
+        {   0,   0,   0,   0,   0,   0,   0  },  // homelander (shredder)
+        {   0,   0,   0,   0,   0,   0,   0  },  // usagi
+        {   0,   0,   0,   0,   0,   0,   0  },  // elite guard
+        {   0,   0,   0,   0,   0,   0,   0  },  // hun
     };
 
     int32 mvp = CEnbuProc::GetEnbuMvp();
@@ -708,6 +708,34 @@ void CEnbuSequence::SetEnbuCameraInit(void)
                 m_fCameraOfsY = 1.15f;
             else
                 m_fCameraOfsY = 1.0f;
+        }
+        break;
+
+    case PLAYERID::ID_HOMELANDER:
+        {
+            m_fCameraOfsY = 1.55f;
+            m_fDistEye = 4.6f;
+        }
+        break;
+
+    case PLAYERID::ID_USAGI:
+        {
+            m_fCameraOfsY = 1.25f;
+            m_fDistEye = 3.8f;
+        }
+        break;
+
+    case PLAYERID::ID_ELITE_GUARD:
+        {
+            m_fCameraOfsY = 1.40f;
+            m_fDistEye = 4.2f;
+        }
+        break;
+
+    case PLAYERID::ID_HUN:
+        {
+            m_fCameraOfsY = 1.70f;
+            m_fDistEye = 5.0f;
         }
         break;
 

@@ -26,7 +26,18 @@ namespace PlayerUtil
         ASSERT(pPlayerChr);
 
         return ((pPlayerChr->GetID() == PLAYERID::ID_RAP) ||
-                (pPlayerChr->GetID() == PLAYERID::ID_CAS));
+                (pPlayerChr->GetID() == PLAYERID::ID_CAS) ||
+                (pPlayerChr->GetID() == PLAYERID::ID_HUN));
+    };
+
+
+    bool IsConsoleCharacter(const CPlayerCharacter* pPlayerChr)
+    {
+        ASSERT(pPlayerChr);
+
+        return ((pPlayerChr->GetID() == PLAYERID::ID_DON) ||
+                (pPlayerChr->GetID() == PLAYERID::ID_SPL) ||
+                (pPlayerChr->GetID() == PLAYERID::ID_HOMELANDER));
     };
 
 

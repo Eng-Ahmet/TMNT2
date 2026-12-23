@@ -3,6 +3,7 @@
 
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/PlayerStatus.hpp"
+#include "Game/Component/Gimmick/GimmickManager.hpp"
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/CircleShadowModule.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
@@ -63,6 +64,28 @@ namespace Shredder
     //
 
 
+    void CTouchdown::OnAttach(void)
+    {
+        PlayerStatus::CTouchdown::OnAttach();
+
+        if (Character().GetStatusPrev() == PLAYERTYPES::STATUS_ATTACK_JUMP)
+        {
+            // original C090UltimateShredder::CAttackJumpTouchdownObserver -> "F3" slam + ONE Wind Press
+            Character().ChangeMotion("F3", true);
+
+            RwV3d vPos = Math::VECTOR3_ZERO;
+            Character().GetFootPosition(&vPos);
+            FireMagic(MAGICID::ID_WINDPRESS, &vPos, nullptr, m_pPlayerChr, 0.0f, 2.0f, 0);
+            BOSSLOG("Shredder JumpAttack touchdown F3 WindPress");
+        };
+    };
+
+
+    //
+    // *********************************************************************************
+    //
+
+
     void CAttackAABBC::OnAttach(void)
     {
         PlayerStatus::CAttackAABBC::OnAttach();
@@ -106,29 +129,35 @@ namespace Shredder
     void CAttackB::OnAttach(void)
     {
         PlayerStatus::CAttackB::OnAttach();
+        HideChargeAura(Character());
 
         m_nTimingCount = 0;
         m_bFired = false;
 
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 1; break;
-        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 2; break;
-        default:                            m_level = 0; break;
+        case PLAYERTYPES::CHARGEPHASE_1ST:  m_level = 1; break; // Thunder ("E")
+        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 2; break; // Elec Balls ("C")
+        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 3; break; // Tengu Sword Barrage ("AA")
+        default:                            m_level = 0; break; // Quick-tap melee ("AA", no magic)
         };
 
-        static const char* s_apszMotion[3] = { "AA", "C", "E" };
+        static const char* s_apszMotion[4] = { "AA", "E", "C", "AA" };
         Character().ChangeMotion(s_apszMotion[m_level], true);
 
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.10f);
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
 
-        BOSSLOG("Shredder D level=%d motion=%s", m_level + 1, s_apszMotion[m_level]);
+        BOSSLOG("Shredder D level=%d motion=%s len=%.2f chargePhase=%d",
+                m_level, s_apszMotion[m_level], Character().GetMotionEndTime(),
+                static_cast<int>(Character().GetChargePhase()));
     };
 
 
     void CAttackB::OnDetach(void)
     {
+        LogMotion("D end", *m_pPlayerChr);
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         PlayerStatus::CAttackB::OnDetach();
     };
@@ -136,23 +165,21 @@ namespace Shredder
 
     void CAttackB::OnRun(void)
     {
+        HideChargeAura(Character());
         const bool bTiming = Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
 
         switch (m_level)
         {
         case 0:
-            if (bTiming && !m_bFired)
-            {
-                m_bFired = true;
-                ShotTenguSword();
-            };
+            // Quick-tap D: heavy Tengu Sword melee cleave only (no charged magic)
             break;
 
-        case 1:
+        case 2:
             if (bTiming)
             {
                 ++m_nTimingCount;
-                BOSSLOG("Shredder elec timing #%d", m_nTimingCount);
+                BOSSLOG("Shredder D2 elec timing #%d at t=%.2f/%.2f",
+                        m_nTimingCount, Character().GetMotionTime(), Character().GetMotionEndTime());
 
                 // original CElecAttackObserver: timings 0 and 1 charge, timing 2 shoots the balls
                 if ((m_nTimingCount == 3) && !m_bFired)
@@ -163,18 +190,33 @@ namespace Shredder
             };
             break;
 
+        case 3:
+            if (bTiming && !m_bFired)
+            {
+                m_bFired = true;
+                BOSSLOG("Shredder D3 ShotTenguSword at t=%.2f/%.2f",
+                        Character().GetMotionTime(), Character().GetMotionEndTime());
+                ShotTenguSword();
+            };
+            break;
+
         default:
             break;
         };
 
         if (Character().IsMotionEnd())
         {
-            if (m_level == 2)
+            if ((m_level == 1) && !m_bFired)
+            {
+                m_bFired = true;
+                BOSSLOG("Shredder D1 ShotThunder at motion end t=%.2f/%.2f",
+                        Character().GetMotionTime(), Character().GetMotionEndTime());
                 ShotThunder();      // original: thunder strikes when the E motion ends
+            };
 
-            if ((m_level < 2) && !m_bFired)
+            if ((m_level >= 2) && !m_bFired)
                 BOSSLOG("Shredder D level=%d finished without reaching its timing marker (timings seen: %d)",
-                        m_level + 1, m_nTimingCount);
+                        m_level, m_nTimingCount);
 
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
         };
@@ -270,6 +312,59 @@ namespace Shredder
         for (int32 i = 0; i < nTarget; ++i)
             FireMagic(MAGICID::ID_THUNDER, &avTarget[i], nullptr, m_pPlayerChr, 0.0f, 0.0f, 0);
     };
+
+
+    //
+    // *********************************************************************************
+    //
+
+
+    DEFINE_ENABLED_STATUS_FOR(CConsole, { PLAYERTYPES::STATUS_IDLE,
+                                          PLAYERTYPES::STATUS_WALK,
+                                          PLAYERTYPES::STATUS_RUN,
+                                          PLAYERTYPES::STATUS_ATTACK_A,
+                                          PLAYERTYPES::STATUS_ATTACK_B });
+
+
+    void CConsole::OnAttach(void)
+    {
+        Character().ChangeMotion("C", true);
+        Character().ResetVelocity();
+        Character().ResetAcceleration();
+        Character().SetEnableBodyHitSelfToOther(false);
+
+        const CPlayerCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
+        if (pWallInfo && (pWallInfo->m_gimmickinfo.m_szGimmickObjName[0] != '\0'))
+        {
+            CGimmickManager::PostEvent(pWallInfo->m_gimmickinfo.m_szGimmickObjName,
+                                       Character().GetName(),
+                                       GIMMICKTYPES::EVENTTYPE_ACTIVATE);
+        };
+
+        m_fStartTimer = CGameProperty::GetTotalElapsedTime();
+        BOSSLOG("Shredder CConsole activated");
+    };
+
+
+    void CConsole::OnDetach(void)
+    {
+        Character().SetEnableBodyHitSelfToOther(true);
+
+        const CPlayerCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
+        if (pWallInfo && (pWallInfo->m_gimmickinfo.m_szGimmickObjName[0] != '\0'))
+        {
+            CGimmickManager::PostEvent(pWallInfo->m_gimmickinfo.m_szGimmickObjName,
+                                       Character().GetName(),
+                                       GIMMICKTYPES::EVENTTYPE_ACTIVATE);
+        };
+    };
+
+
+    void CConsole::OnRun(void)
+    {
+        if ((CGameProperty::GetTotalElapsedTime() - m_fStartTimer) >= 1.2f)
+            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+    };
 }; /* namespace Shredder */
 
 
@@ -305,9 +400,11 @@ CShredder::CShredder(GAMETYPES::COSTUME costume)
         { "B4",  0.0f, 0.00f, -1.0f },
     };
 
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_TOUCHDOWN,    new Shredder::CTouchdown);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new Shredder::CAttackJump);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new Shredder::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new Shredder::CAttackB);
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_CONSOLE,      new Shredder::CConsole);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE,
                                             new CBossChainAttack(s_aChargeChain, COUNT_OF(s_aChargeChain), "Shredder-R", 1.05f));
 

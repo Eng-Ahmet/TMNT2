@@ -7,6 +7,7 @@ class CPlayerCharacter;
 namespace PlayerUtil
 {
     bool IsPowerfullCharacter(const CPlayerCharacter* pPlayerChr);
+    bool IsConsoleCharacter(const CPlayerCharacter* pPlayerChr);
     void CallSEOfTouchdown(const CPlayerCharacter* pPlayerChr);
     void CallVoiceOfChargeAttack(const CPlayerCharacter* pPlayerChr);
     void CallVoiceOfPassive(const CPlayerCharacter* pPlayerChr);

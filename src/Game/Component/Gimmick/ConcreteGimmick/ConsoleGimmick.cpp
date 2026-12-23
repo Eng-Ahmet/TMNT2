@@ -7,6 +7,7 @@
 #include "Game/Component/Gimmick/GimmickManager.hpp"
 #include "Game/Component/Effect/EffectGeneric.hpp"
 #include "Game/Component/Player/PlayerCharacter.hpp"
+#include "Game/Component/Player/PlayerUtil.hpp"
 #include "Game/System/Character/Character.hpp"
 #include "Game/System/Hit/HitAttackData.hpp"
 #include "Game/System/Hit/HitCatchData.hpp"
@@ -212,7 +213,7 @@ void CConsoleGimmick::OnCatchAttack(CHitAttackData* pAttack)
             if (pCharacter->GetCharacterType() == CCharacter::TYPE_PLAYER)
             {
                 CPlayerCharacter* pPlayerCharacter = static_cast<CPlayerCharacter*>(pCharacter);
-                if (pPlayerCharacter->GetID() == PLAYERID::ID_SPL)
+                if (PlayerUtil::IsConsoleCharacter(pPlayerCharacter))
                     m_nHitNum = (HIT_NUM_FOR_ON - 1);
             };
             

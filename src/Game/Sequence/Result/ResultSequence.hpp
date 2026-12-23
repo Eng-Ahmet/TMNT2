@@ -25,4 +25,5 @@ private:
     CResultWorkPool*      m_pResultWorkPool;
     GAMETYPES::RESULTTYPE m_resultType;
     const char*           m_pszLvlUpCrystal;
+    RwTexture*            m_apCustomFaceTex[4];
 };

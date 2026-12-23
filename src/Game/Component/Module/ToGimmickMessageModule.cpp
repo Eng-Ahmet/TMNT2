@@ -3,6 +3,7 @@
 #include "Game/Component/Gimmick/ConcreteGimmick/ConsoleGimmick.hpp"
 #include "Game/Component/Gimmick/Gimmick.hpp"
 #include "Game/Component/Player/PlayerCharacter.hpp"
+#include "Game/Component/Player/PlayerUtil.hpp"
 #include "Game/Component/Gimmick/GimmickManager.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
 
@@ -31,18 +32,14 @@ static inline CConsoleGimmick* GetConsoleGimmick(const CCharacter::COLLISIONWALL
 /*static*/ CToGimmickMessageModule*
 CToGimmickMessageModule::New(CPlayerCharacter* pPlayerCharacter)
 {
-    switch (pPlayerCharacter->GetID())
-    {
-    case PLAYERID::ID_RAP:
-    case PLAYERID::ID_CAS:
+    if (PlayerUtil::IsPowerfullCharacter(pPlayerCharacter))
         return new CPowerfullCharacterToGimmickMessageModule(pPlayerCharacter);
 
-    case PLAYERID::ID_DON:
+    if (PlayerUtil::IsConsoleCharacter(pPlayerCharacter) &&
+        (pPlayerCharacter->GetID() != PLAYERID::ID_SPL))
         return new CConsoleCharacterToGimmickMessageModule(pPlayerCharacter);
 
-    default:
-        return new CDefaultCharacterToGimmickMessageModule(pPlayerCharacter);
-    };
+    return new CDefaultCharacterToGimmickMessageModule(pPlayerCharacter);
 };
 
 
@@ -340,7 +337,8 @@ bool CConsoleCharacterToGimmickMessageModule::DistanceCheck(void)
     Math::Vec3_Sub(&vDirToGimmick, &vPosGimmick, &vPosChara);
 
     float fDistToGimmick = Math::Vec3_Length(&vDirToGimmick);
-    if (fDistToGimmick >= 1.2f)
+    float fMaxDist = (m_pPlayerCharacter->GetID() >= PLAYERID::ID_HOMELANDER) ? 1.85f : 1.2f;
+    if (fDistToGimmick >= fMaxDist)
         return false;
 
     RwV3d vConsoleDir = Math::VECTOR3_ZERO;
