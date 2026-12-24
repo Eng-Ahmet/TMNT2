@@ -180,9 +180,10 @@ void CTutorialStagePause::Start(void* param)
     const wchar* pwszText = CGameText::GetText(GAMETEXT(m_aTutorialMessageInfo[tutorialNo].m_nTextID));
 
     m_pMsgWnd = new CMessageWindow(CMessageWindow::COLOR_TUTORIAL);
-    m_pMsgWnd->Set(0.0f, 0.0f, 480.0f, 180.0f);
+    m_pMsgWnd->Set(0.0f, 0.0f, 508.0f, 218.0f);
     m_pMsgWnd->SetOpenAction(true);
-    m_pMsgWnd->SetText(pwszText, 16.0f, { 0xFF, 0xFF, 0xFF, 0xFF });
+    m_pMsgWnd->SetTitle(CGameText::GetText(GAMETEXT_OP_DISP_HELP), 21.0f, { 112, 255, 201, 255 });
+    m_pMsgWnd->SetText(pwszText, 18.0f, { 243, 250, 255, 255 });
     m_pMsgWnd->Open();
 
     m_fTimer = 1.0f;

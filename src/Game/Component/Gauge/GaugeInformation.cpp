@@ -337,7 +337,7 @@ void CGaugeInformation_Container::PauseDrawSub(void)
     RENDERSTATE_PUSH(rwRENDERSTATESRCBLEND,     rwBLENDSRCALPHA);
     RENDERSTATE_PUSH(rwRENDERSTATEDESTBLEND,    rwBLENDONE);
 
-    CGameFont::SetRGBA(255, 170, 0, uAlphaBasis);
+    CGameFont::SetRGBA(93, 255, 195, 190 + uAlphaBasis / 4);
     CGameFont::Show(CGameText::GetText(GAMETEXT_GG_PAUSE), -220.0f, -100.0f);
     
     RENDERSTATE_PUSH(rwRENDERSTATEZWRITEENABLE, true);
@@ -364,7 +364,7 @@ void CGaugeInformation_Container::PauseDrawSub(void)
     CGameFont::SetHeightScaled(2.0f);
 #endif /* TMNT2_BUILD_EU */
 
-    m_sprite.Resize(float(CScreen::Width()), 16.0f);
+    m_sprite.Resize(CSprite::m_fVirtualScreenW, 12.0f);
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
     m_sprite.SetTexture(m_pTextureGGBar);
@@ -495,6 +495,17 @@ void CGaugeInformation_Container::PauseDrawSub(void)
         m_sprite.Move(0.0f, 45.0f);
         m_sprite.Draw();
 
+        // A persistent rail keeps focus visible even when the cursor rotates edge-on.
+        m_sprite.SetTextureEmpty();
+        m_sprite.Resize(460.f,23.f);
+        m_sprite.Move(0.f,m_nCursor*25.f-50.f);
+        m_sprite.SetRGBA(22,87,83,225);
+        m_sprite.Draw();
+        m_sprite.Resize(3.f,23.f);
+        m_sprite.Move(-230.f,m_nCursor*25.f-50.f);
+        m_sprite.SetRGBA(105,255,190,255);
+        m_sprite.Draw();
+        m_sprite.SetRGBA(255,255,255,255);
         m_sprite.SetTexture(m_pTextureGGIconSel1);
         m_sprite.SetOffset(0.0f, 0.0f);
         m_sprite.ResizeStrict(19.0f, 19.0f);
@@ -532,16 +543,16 @@ void CGaugeInformation_Container::PauseDrawSub(void)
             };
 
             if (m_nCursor == i)
-                CGameFont::SetRGBA(50, 200, 0, 255);
+                CGameFont::SetRGBA(130, 255, 207, 255);
             else
-                CGameFont::SetRGBA(255, 170, 0, 255);
+                CGameFont::SetRGBA(228, 237, 248, 255);
 
             CGameFont::SetHeightScaled(2.0f);
             CGameFont::Show(pwszText, -200.0f, i * 25.0f - 50.0f);
         };
 
         CGameFont::SetHeightScaled(1.65f);
-        CGameFont::SetRGBA(0, 128, 200, 255);
+        CGameFont::SetRGBA(164, 213, 244, 255);
 
         Rt2dBBox bbox;
         bbox.x = -220.0f;
@@ -679,7 +690,7 @@ void CGaugeInformation_Container::MissionInfoDrawSub(void)
 #endif /* TMNT2_BUILD_EU */
 
     CGameFont::SetHeightScaled(2.0f);
-    CGameFont::SetRGBA(202, 0, 103, 255);
+    CGameFont::SetRGBA(110, 255, 199, 255);
     float fObjectivePosY = -80.0f;
 #ifdef TMNT2_BUILD_EU    
     fObjectivePosY = -70.0f;
@@ -691,7 +702,7 @@ void CGaugeInformation_Container::MissionInfoDrawSub(void)
 #else /* TMNT2_BUILD_EU */
     CGameFont::SetHeightScaled(2.0f);
 #endif /* TMNT2_BUILD_EU */
-    CGameFont::SetRGBA(202, 0, 103, 255);
+    CGameFont::SetRGBA(110, 255, 199, 255);
 
     Rt2dBBox bbox;
     bbox.x = -220.0f;
@@ -1115,7 +1126,7 @@ void CGaugeInformation_Container::InfoDispBase(bool bFullScreen)
 
     m_sprite.SetTextureEmpty();
     m_sprite.SetOffset(0.5f, 0.5f);
-    m_sprite.SetRGBA(0, 0, 0, 200);
+    m_sprite.SetRGBA(6, 17, 32, 222);
     m_sprite.Move(0.0f, 0.0f);
     
     RENDERSTATE_PUSH(rwRENDERSTATETEXTURERASTER, 0);

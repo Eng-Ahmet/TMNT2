@@ -66,9 +66,9 @@ void CDialog::DrawInWindow(const Rt2dBBox& bbox) const
 
     const wchar* pwszYes = CGameText::GetText(GAMETEXT_YES);
     if (m_status == STATUS_YES)
-        CGameFont::SetRGBA(0, 255, 0, 255);
+        CGameFont::SetRGBA(114, 255, 196, 255);
     else
-        CGameFont::SetRGBA(255, 180, 0, 255);
+        CGameFont::SetRGBA(227, 236, 252, 255);
 
     CGameFont::Show(pwszYes,
                     m_bboxDraw.x - m_bboxDraw.w * 0.15f,
@@ -76,9 +76,9 @@ void CDialog::DrawInWindow(const Rt2dBBox& bbox) const
     
     const wchar* pwszNo = CGameText::GetText(GAMETEXT_NO);
     if (m_status == STATUS_NO)
-        CGameFont::SetRGBA(0, 255, 0, 255);
+        CGameFont::SetRGBA(114, 255, 196, 255);
     else
-        CGameFont::SetRGBA(255, 180, 0, 255);
+        CGameFont::SetRGBA(227, 236, 252, 255);
 
     CGameFont::Show(pwszNo,
                     m_bboxDraw.w * 0.15f + m_bboxDraw.x,

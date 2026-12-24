@@ -59,9 +59,23 @@ void CWindowObject::CMessageText::Draw(const Rt2dBBox& bbox) const
     {
         Rt2dBBox bboxDraw = bbox;
 
-        CGameFont::SetHeight(m_fHeight);
+        if (bbox.w<1 || bbox.h<1) return;
+        const float oldHeight=CGameFont::GetHeight();
+        float size=m_fHeight;
+        CGameFont::SetHeight(size);
+        while (size>14.f && CGameFont::CountFlowLine(m_pwszText,bbox.w)*size>bbox.h)
+        {
+            size-=1.f;
+            CGameFont::SetHeight(size);
+        }
+        Rt2dBBox shade=bboxDraw;
+        shade.x+=.7f;
+        shade.y-=1.f;
+        CGameFont::SetRGBA(4,12,23,uint8(m_Color.alpha*3/4));
+        CGameFont::Flow(m_pwszText,&shade);
         CGameFont::SetRGBA(m_Color);
         CGameFont::Flow(m_pwszText, &bboxDraw);
+        CGameFont::SetHeight(oldHeight);
     };
 };
 
