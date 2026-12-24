@@ -60,7 +60,11 @@ $script:offline=$true
 if (Invoke-GameUpdate) {throw 'Expected offline base installation'}
 $script:offline=$false
 Assert-ActiveVersion 'v1.0.0'
-Assert-ActiveVersion 'v1.0.0'
+& {
+    # A launcher started from cmd.exe may not have PowerShell's hash helper.
+    function Get-FileHash {throw 'Get-FileHash unavailable'}
+    if (!(Invoke-GameUpdate)) {throw 'Cannot select the installed release from a minimal shell'}
+}
 if ($script:downloads -ne 1 -or $script:requests -ne 3) {throw 'Unnecessary download or missing startup check'}
 $script:version='v1.1.0'
 $script:hash='0'*64

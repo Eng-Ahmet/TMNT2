@@ -12,6 +12,17 @@ $allowed=@('run_tmnt2.bat','run_tmnt2_lan.bat','run_tmnt2_online.bat','scripts/a
            'build/kora-target/release/tmnt-session.exe','build/kora-target/release/vcruntime140.dll')
 $limit=128MB
 
+# Starting powershell.exe through a batch file can inherit a PowerShell 7
+# module path which omits the Windows PowerShell Get-FileHash function.
+function Get-ReleaseHash([string]$Path) {
+    $stream=[IO.File]::OpenRead($Path)
+    try {
+        $sha=[Security.Cryptography.SHA256]::Create()
+        try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function Read-ReleaseInfo {
     $request=[Net.HttpWebRequest]::Create("https://api.github.com/repos/$repository/releases/latest")
     $request.UserAgent='TMNT2-Windows-Launcher'
@@ -90,7 +101,7 @@ function Expand-Release([string]$ZipFile,[string]$Destination,[string]$Tag,[stri
                 $file=[IO.File]::Open($path,'CreateNew','Write','None')
                 try { Copy-BoundedStream $source $file $entry.Length } finally { $file.Dispose() }
             } finally { $source.Dispose() }
-            $manifest+=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+            $manifest+=Get-ReleaseHash $path
         }
         [IO.File]::WriteAllLines((Join-Path $Destination 'release.txt'),[string[]]$manifest,[Text.Encoding]::ASCII)
     } finally { $archive.Dispose() }
@@ -103,7 +114,7 @@ function Read-InstalledRelease([string]$Path) {
             $lines[1] -notmatch '^[a-f0-9]{64}$') {return}
         for ($i=0;$i -lt $allowed.Count;$i++) {
             $file=Join-Path $Path $allowed[$i]
-            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $lines[$i+2]) {return}
+            if ((Get-ReleaseHash $file) -ne $lines[$i+2]) {return}
         }
         return [pscustomobject]@{Version=[version]$lines[0].Substring(1);Digest=$lines[1]}
     } catch {return}
@@ -156,7 +167,7 @@ function Invoke-GameUpdate {
             $download=Join-Path $store "$id.zip"
             [void][IO.Directory]::CreateDirectory($stage)
             Save-ReleaseAsset $url $download $assets[0].size
-            if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $digest) {throw 'SHA-256 mismatch'}
+            if ((Get-ReleaseHash $download) -ne $digest) {throw 'SHA-256 mismatch'}
             Expand-Release $download $stage $tag $digest
             if (!(Read-InstalledRelease $stage)) {throw 'Staged update failed verification'}
             if ([IO.Directory]::Exists($current)) {

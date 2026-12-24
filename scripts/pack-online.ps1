@@ -81,4 +81,4 @@ $hashes=Get-FileHash -LiteralPath ($installers+@($package))
 $hashes | Format-List Path,Hash
 $publicHashes=$hashes | Where-Object { (Split-Path -Parent $_.Path) -eq $pub } |
     ForEach-Object { $_.Hash+'  '+(Split-Path -Leaf $_.Path) }
-[IO.File]::WriteAllLines("$pub\SHA256SUMS.txt",[string[]]$publicHashes,[Text.Encoding]::ASCII)
+[IO.File]::WriteAllText("$pub\SHA256SUMS.txt",($publicHashes -join "`n")+"`n",[Text.Encoding]::ASCII)
