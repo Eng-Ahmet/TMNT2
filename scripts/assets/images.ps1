@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path + '\'
 $bundle = $root + 'archives\runtime-images.zip'
-$pattern = '^(assets/(hd|portraits|materials)/([\w-]+/)*[\w-]+\.png(\.rgba)?|assets/hd/manifest\.json|data/portraits/[\w-]+\.jpg)$'
+$pattern = '^(assets/(hd|portraits|materials|training)/([\w-]+/)*[\w-]+\.png(\.rgba)?|assets/hd/manifest\.json|data/portraits/[\w-]+\.jpg)$'
 
 function Read-EntryHash($entry) {
     $stream = $entry.Open()
@@ -44,7 +44,11 @@ if ($Mode -eq 'Pack') {
                 }
             }
         } finally { $zip.Dispose() }
-        if ([IO.File]::Exists($bundle)) { [IO.File]::Replace($temp,$bundle,"$bundle.bak") }
+        if ([IO.File]::Exists($bundle)) {
+            $backup = "$bundle.bak"
+            if ([IO.File]::Exists($backup)) { $backup = "$bundle.$([guid]::NewGuid()).bak" }
+            [IO.File]::Replace($temp,$bundle,$backup)
+        }
         else { [IO.File]::Move($temp,$bundle) }
     } finally { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } }
     Write-Output "Packed and verified $($files.Count) files."

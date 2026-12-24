@@ -1,3 +1,4 @@
+#include "Game/Component/GameMain/Training.hpp"
 #include "CharacterAttackCalculator.hpp"
 #include "Character.hpp"
 
@@ -325,7 +326,11 @@ void CCharacterAttackCalculator::CheckAttackType(void)
         {
             CCharacter* pAttackerChr = static_cast<CCharacter*>(pAttacker);
             
-            if (pAttackerChr->GetAttackCharacterType() != m_rCharacter.GetAttackCharacterType() ||
+            if ((Training::Active() && pAttackerChr != &m_rCharacter &&
+                 pAttackerChr->GetCharacterType() == CCharacter::TYPE_PLAYER &&
+                 m_rCharacter.GetCharacterType() == CCharacter::TYPE_PLAYER &&
+                 m_rAttack.GetStatus() != CHitAttackData::STATUS_THROW) ||
+                pAttackerChr->GetAttackCharacterType() != m_rCharacter.GetAttackCharacterType() ||
                 pAttackerChr->GetAttackCharacterType() == CCharacter::TYPE_ENEMY)
             {
                 m_attacktype = CheckDamageAttackType();

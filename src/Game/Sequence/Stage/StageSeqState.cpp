@@ -1,3 +1,15 @@
+#include "System/PC/PCLan.hpp"
+#include "System/PC/PCOnline.hpp"
+#include "Game/Component/Player/PlayerCharacter.hpp"
+#include "Game/Component/Player/ConcretePlayerCharacter/TrainingEntity.hpp"
+#include "Game/System/MotionParameter/MotionParameterController.hpp"
+#include "Game/Component/GameMain/Training.hpp"
+#include "System/Common/TrainingQA.hpp"
+#include "Game/Component/Player/ConcretePlayerCharacter/ExpansionCombatSystem.hpp"
+#ifdef TARGET_PC
+#include "System/PC/PCPhysicalController.hpp"
+#include "System/PC/PCPhysicalControllerKey.hpp"
+#endif
 #include "StageSeqState.hpp"
 #include "StageBaseSequence.hpp"
 
@@ -12,6 +24,7 @@
 #include "Game/System/DataLoader/DataLoader.hpp"
 #include "Game/System/Sound/GameSound.hpp"
 #include "Game/System/Map/MapCamera.hpp"
+#include "Game/System/Map/WorldMap.hpp"
 #include "Game/System/Misc/ScreenFade.hpp"
 #include "System/Common/Controller.hpp"
 
@@ -214,10 +227,43 @@ bool CIntroStageSeqState::OnMove(CStageBaseSequence* pSeq)
 //
 
 
+static void RefillTrainingFighter(int i)
+{
+    ExpansionCombat::State(i) = {100.f, 3};
+    auto* player = CGameProperty::Player(i);
+    if (CStageInfo::IsRideStage(CGameData::PlayParam().GetStage()))
+    {
+        RwV3d start = { i ? 1.5f : -1.5f, 0.f, 0.f };
+        const float floor = CWorldMap::GetMapHeight(&start);
+        if (floor != CWorldMap::INVALID_MAP_HEIGHT)
+        {
+            start.y = floor + 0.02f;
+            player->Relocation(&start, i ? -1.57f : 1.57f, false);
+        }
+    }
+    player->AddShurikenNum(player->GetShurikenMax());
+}
+
+#ifdef TARGET_PC
+#include "TrainingStrikeQA.inl"
+#endif
+
 void CPlayStageSeqState::OnAttach(CStageBaseSequence* pSeq, const void* pParam)
 {
     pSeq->Stage().AddGauge();
     pSeq->Stage().AddPlayers();
+    if (TrainingQA::Coop()) OUTPUT("[OnlineQA] story ready players=%d\n", CGameProperty::GetPlayerNum());
+    if (Training::Active())
+    {
+        for (int i = 0; i < 2; ++i) RefillTrainingFighter(i);
+        if (TrainingQA::Entities()) TrainingQA::Replay()=0;
+        if (TrainingQA::MapSweep())
+        {
+            TrainingQA::State().frames = 0;
+            TrainingQA::State().captured = false;
+        }
+        OUTPUT("[Training] ready players=%d\n", CGameProperty::GetPlayerNum());
+    }
 
     CMapCamera* pMapCamera = pSeq->Stage().GetMapCamera();
     ASSERT(pMapCamera);
@@ -247,6 +293,145 @@ bool CPlayStageSeqState::OnMove(CStageBaseSequence* pSeq)
     case STEP_PLAYING:
         {
             CGameStage& stage = pSeq->Stage();
+            if (Lan::Active())
+            {
+                // Check both simulations regularly. Exclude render and audio state.
+                unsigned check = unsigned(CGameProperty::GetPlayerNum());
+                auto mix = [&](int v) { check = (check ^ unsigned(v)) * 16777619u; };
+                for (int p = 0; p < CGameProperty::GetPlayerNum(); ++p)
+                {
+                    auto* player = CGameProperty::Player(p);
+                    if (!player) continue;
+                    RwV3d pos;
+                    player->GetPosition(&pos);
+                    mix(int(pos.x*100)); mix(int(pos.y*100)); mix(int(pos.z*100));
+                    mix(player->GetStatus()); mix(player->GetHP());
+                }
+                mix(Training::Current().hp[0]); mix(Training::Current().hp[1]);
+                Lan::State(check);
+                if (TrainingQA::Coop() && (Lan::Frame()==600 || Lan::Frame()==705))
+                {
+                    // In the isolated QA save, simulate the first area reward.
+                    auto& area=CGameData::Record().Area();
+                    area.SetAreaCleared(AREAID::ID_AREA01,CAreaRecord::CLEAR_ROOT_A);
+                    area.RegistNewArea();
+                    Lan::SaveStory();
+                }
+            }
+#ifdef TARGET_PC
+            if (Training::Active())
+            {
+                auto& t = Training::Current();
+                const float dt=CGameProperty::GetElapsedTime();
+                t.elapsed+=dt;
+                if (TrainingQA::Strikes()) { ExerciseTechniques();break; }
+                auto tap=CPCPhysicalController::IsKeyTrigger;
+                if (t.preview)
+                {
+                    auto* actor=CGameProperty::Player(t.view)->GetCurrentCharacter();
+                    auto* clips=actor?actor->GetMotionParameterController():nullptr;
+                    const int count=clips?clips->GetMotionNum():0;
+                    if (count>0)
+                    {
+                        t.motionCount=count;
+                        if (tap(DIK_F)) t.zoom=Max(.5f,t.zoom-.15f);
+                        if (tap(DIK_D)) t.zoom=Min(2.f,t.zoom+.15f);
+                        const int delta=tap(DIK_RIGHT)?1:tap(DIK_LEFT)?-1:tap(DIK_DOWN)?5:tap(DIK_UP)?-5:0;
+                        if (t.motion<0 || delta)
+                        {
+                            t.motion=t.motion<0?0:(t.motion+count*5+delta)%count;
+                            std::snprintf(t.playingClip,sizeof(t.playingClip),"%s",clips->GetMotionName(t.motion));
+                            OUTPUT("[Roster] preview %s %s\n",actor->GetName(),t.playingClip);
+                        }
+                    }
+                }
+                else if (!t.gauntlet && !t.Finished())
+                {
+                    if (t.cpu && tap(DIK_F1)) {t.behavior=(t.behavior+1)%7;t.attackDelay=0;}
+                    if (tap(DIK_F2)) t.unlimitedHP=!t.unlimitedHP;
+                    if (tap(DIK_NUMPAD8)) t.unlimitedEnergy=!t.unlimitedEnergy;
+                    if (tap(DIK_NUMPAD2)) t.showTiming=!t.showTiming;
+                    if (tap(DIK_NUMPAD4)) t.showBounds=!t.showBounds;
+                    if (tap(DIK_NUMPAD6)) t.tools=!t.tools;
+                    for (int i=0;i<2;++i)
+                    {
+                        t.sinceHit[i]+=dt;
+                        if (t.unlimitedEnergy) RefillTrainingFighter(i);
+                        if (tap(i?DIK_F4:DIK_F3) && !Lan::Active() && !RemotePlay::Hosting())
+                        {
+                            CGimmickManager::SetPlayerStartPosition(i,false);
+                            t.hp[i]=Training::MaxHP;
+                            t.combo[1-i]=t.hits[1-i]=t.lastDamage[1-i]=0;
+                            RefillTrainingFighter(i);
+                        }
+                    }
+                }
+                if (TrainingQA::Gauntlet() && t.gauntlet && !t.Finished() && t.elapsed>1.1f)
+                {
+                    OUTPUT("[Roster] challenge wave %d opponent %s\n",t.wave,Training::Name(t.rival));
+                    t.ApplyDamage(1,Training::MaxHP);
+                }
+                if (TrainingQA::Catalog() && !TrainingQA::Gauntlet() && !t.preview && SceneQA::Frame()==263)
+                    t.ApplyDamage(1,Training::MaxHP);
+                if (t.Finished())
+                {
+                    if (t.finishTime==0)
+                    {
+                        for (int i=0;i<2;++i)
+                        {
+                            auto* c=CGameProperty::Player(i)->GetCurrentCharacter();
+                            if (!c) continue;
+                            c->ResetVelocity();
+                            if (!Training::Entry(t.Pick(i))) c->ChangeStatus(t.hp[i]?PLAYERTYPES::STATUS_IDLE:PLAYERTYPES::STATUS_DOWN_FRONT);
+                        }
+                        OUTPUT("[Training] victory P%d\n",t.hp[0]?1:2);
+                    }
+                    t.finishTime+=dt;
+                    if (t.gauntlet && t.hp[0] && t.finishTime>=2.8f)
+                    {
+                        t.advance=true;
+                        m_step=STEP_FADEOUT;
+                        stage.BeginDemo();
+                        break;
+                    }
+                }
+                if (TrainingQA::MapSweep() && TrainingQA::State().frames == 99)
+                {
+                    for (int p = 0; p < 2; ++p)
+                    {
+                        RwV3d pos;
+                        CGameProperty::Player(p)->GetPosition(&pos);
+                        OUTPUT("[Arena] %d P%d pos %.2f %.2f %.2f floor %.2f death %.2f status %d\n",
+                               t.arena,p,pos.x,pos.y,pos.z,CWorldMap::GetMapHeight(&pos),
+                               CWorldMap::GetCharacterDeathHeight(),CGameProperty::Player(p)->GetStatus());
+                    }
+                }
+                if (stage.CheckPauseMenu() || stage.GetResult() ||
+                    (TrainingQA::MapSweep() && TrainingQA::State().captured))
+                {
+                    m_step = TrainingQA::MapSweep() ? STEP_END : STEP_FADEOUT;
+                    stage.BeginDemo();
+                }
+                else if (!t.preview && (!t.gauntlet || !t.hp[0]) && (tap(DIK_F5) || (t.Finished() && tap(DIK_RETURN))))
+                {
+                    t.ResetRound();
+                    for (int i=0; i<2; ++i)
+                    {
+                        CGimmickManager::SetPlayerStartPosition(i,false);
+                        RefillTrainingFighter(i);
+                        auto* c=CGameProperty::Player(i)->GetCurrentCharacter();
+                        if (c)
+                        {
+                            c->ResetVelocity();
+                            c->ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+                            if (!Training::Entry(t.Pick(i))) c->ChangeMotion("Idle",true);
+                        }
+                    }
+                    OUTPUT("[Training] reset\n");
+                }
+                break;
+            }
+#endif
 
 			if (!stage.IsPaused())
 			{

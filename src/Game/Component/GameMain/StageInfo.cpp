@@ -1,3 +1,4 @@
+#include "Game/Component/GameMain/Training.hpp"
 #include "StageInfo.hpp"
 
 
@@ -193,6 +194,7 @@ static const STAGEINFO& StageInfo(STAGEID::VALUE idStage)
 
 /*static*/ GAMETYPES::STAGEMODE CStageInfo::GetMode(STAGEID::VALUE idStage)
 {
+    if (Training::Active()) return GAMETYPES::STAGEMODE_NORMAL;
     return StageInfo(idStage).m_mode;
 };
 
@@ -208,6 +210,7 @@ static const STAGEINFO& StageInfo(STAGEID::VALUE idStage)
 
 /*static*/ CStageInfo::CAMERAUPDATE CStageInfo::GetCameraUpdateType(STAGEID::VALUE idStage)
 {
+    if (Training::Active()) return CAMERAUPDATE_NORMAL;
     return StageInfo(idStage).m_cameraupdate;
 };
 

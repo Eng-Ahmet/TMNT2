@@ -548,6 +548,16 @@ void CDataLoaderFromBinary::Eval(void* pBufferOrg, uint32 sizeBuffer, const void
                 }
                 else if (eType == READERTYPE::EFFECT)
                 {
+                    // Retail PC stores these in the stage LPAC. Loading the development
+                    // .list paths instead fails on a clean game installation.
+                    static const char* const combatEffects[]={
+                        "laser_beam_fed","laser_fire_fed","laser_hit_fed","laser_beam_tri","laser_fire_tri","laser_hit_tri",
+                        "laser_beam_all","laser_fire_all","laser_hit_all","gunball","gunball_fire","fire_arrowshot",
+                        "sleep_arrowshot","fire_arrow","sleep_arrow","spidernet","spidersmoke","tbshot","tbshot_mark",
+                        "spsm_tbshot","spsm_yodar2","spsm_kabecrash","spsm_runsmoke","warp_out","hpsteal_light",
+                        "sickle_warp","sla_barrier","sla_shadow","hpsteal","slaball","slaball_end","rod_flash",
+                        "drkball_start","drkball","drkball_end","drk_pillar","rod_beam","rod_beam_hit"
+                    };
                     bShouldEval = (std::strncmp(pszName, "tengsword", 16) == 0)
                                || (std::strncmp(pszName, "shrd_elec", 16) == 0)
                                || (std::strncmp(pszName, "thunder", 16) == 0)
@@ -560,6 +570,8 @@ void CDataLoaderFromBinary::Eval(void* pBufferOrg, uint32 sizeBuffer, const void
                                || (std::strncmp(pszName, "windwarp_start", 16) == 0)
                                || (std::strncmp(pszName, "windwarp_out", 16) == 0)
                                || (std::strncmp(pszName, "ulnin_enmaku", 16) == 0);
+                    for (auto* effect:combatEffects)
+                        if (!std::strncmp(pszName,effect,16)) { bShouldEval=true; break; }
                 }
                 else
                 {

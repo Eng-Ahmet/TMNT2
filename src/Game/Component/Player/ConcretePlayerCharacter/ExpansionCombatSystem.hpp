@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/Component/GameMain/Training.hpp"
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/AreaID.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
@@ -40,7 +41,8 @@ namespace ExpansionCombat
             { 35.0f, 0 }, { 35.0f, 0 }, { 35.0f, 0 }, { 35.0f, 0 },
         };
         const int32 slot = ((nPlayerNo >= 0) && (nPlayerNo < GAMETYPES::PLAYERS_MAX)) ? nPlayerNo : 0;
-        return s_aState[slot];
+        static PLAYER_ENERGY_STATE practice[GAMETYPES::PLAYERS_MAX] = {};
+        return Training::Active() ? practice[slot] : s_aState[slot];
     };
 
     inline bool IsExpansionCharacter(PLAYERID::VALUE idPlayer)

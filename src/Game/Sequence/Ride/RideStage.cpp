@@ -1,4 +1,5 @@
 #include "RideStage.hpp"
+#include "Game/Component/GameMain/Training.hpp"
 #include "RideCharacter.hpp"
 #include "RideGamePlayer.hpp"
 #include "Ride2D.hpp"
@@ -143,7 +144,7 @@ void CRideStageContainer::Period(void)
 {
     m_fTime += CGameProperty::GetElapsedTime();
     MoveBasisPoint();
-    m_message.Period();
+    if (Training::Current().step!=Training::Racing) m_message.Period();
 
     if (IsEnd())
     {

@@ -1,4 +1,6 @@
 #include "GameLoader.hpp"
+#include "Training.hpp"
+#include "StageInfo.hpp"
 
 #include "Game/Component/Enemy/Enemy.hpp"
 #include "Game/System/DataLoader/DataLoader.hpp"
@@ -69,6 +71,17 @@ void CGameLoader::loadObjectRecursive(CGameObjLoadInfo& rInfo, int32 nDepth)
 
 /*static*/ void CGameLoader::LoadPlayer(PLAYERID::VALUE idPlayer, GAMETYPES::COSTUME costume)
 {
+    const int pick=Training::Current().EntitySlot(int(idPlayer));
+    if (const auto* entity=Training::Entry(pick))
+    {
+        static const STAGEID::VALUE source[]={
+#include "EntityStages.inl"
+        };
+        static_assert(COUNT_OF(source)==Training::EntityCount,"Update roster sources");
+        CDataLoader::RegistEntityOnly(CStageInfo::GetFileID(source[pick-Training::FighterCount]),entity->rig);
+        OUTPUT("[Roster] registered %s from %s\n",entity->rig,entity->stage);
+        return;
+    }
     switch (idPlayer)
     {
     case PLAYERID::ID_HOMELANDER:

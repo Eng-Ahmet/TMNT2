@@ -375,7 +375,7 @@ namespace Shredder
         Character().GetFootPosition(&vFoot);
 
         RwV3d vEnemy = Math::VECTOR3_ZERO;
-        if (FindNearestEnemy(&vFoot, &vEnemy, 12.0f))
+        if (FindNearestEnemy(&vFoot, &vEnemy, 12.0f, Character().GetPlayerNo()))
         {
             vEnemy.y += 0.3f;
             Math::Vec3_Sub(&vDir, &vEnemy, &vSword);
@@ -403,7 +403,7 @@ namespace Shredder
         Character().GetFootPosition(&vFoot);
 
         RwV3d avTarget[3];
-        int32 nTarget = FindNearestEnemies(&vFoot, avTarget, 3, 14.0f);
+        int32 nTarget = FindNearestEnemies(&vFoot, avTarget, 3, 14.0f, Character().GetPlayerNo());
 
         if (nTarget == 0)
         {

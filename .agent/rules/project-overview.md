@@ -66,9 +66,29 @@ Double-click or run:
 ```powershell
 .\run_tmnt2.bat
 ```
-This automatically copies `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2_HD.exe` and launches the game in windowed mode with live debug logging (`-wnd -noeval -dbg`, written to `game\tmnt2_debug.log`).
+This automatically copies `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2_HD.exe` and launches the game in windowed mode with live debug logging (`-wnd -noeval -dbg -qhd -msaa4 -detail2x`, written to `game\tmnt2_debug.log`).
 
 ---
+
+## Windows Training
+
+Choose **Training** at the title screen. Pick your fighter, CPU or Player 2, a different rival, then the arena. Use Left and Right for fighters and Up and Down for pages. Press F or Enter to confirm and Esc to go back. Holding left Shift when entering Training opens the previous arcade ring mode.
+
+Player 1 keeps the game bindings. On the shared keyboard Player 2 uses I/J/K/L to move, U and O to attack, H to jump, Y to guard, N to dash and P for the shot or special. Press F5 to reset, Enter for a rematch after a knockout, or Esc to return to the arena picker. Esc steps back through the selections to the title.
+
+The session in `src/Game/Component/GameMain/Training.hpp` uses the real character selection art and the normal stage loader. It exposes 12 player slots and 75 additional rigs in free practice. Press D at either character step to switch catalogs, R to filter and E to inspect live motions. See [training controls](../skills/tmnt-maintenance/references/TRAINING_MODE_ALL_ENTITIES.md) for abilities, practice options and search. S at the offline fighter screen toggles [Champions](../skills/tmnt-maintenance/references/BOSS_UNLOCK_SYSTEM.md). S at the offline CPU arena picker opens [the Ember Court](../skills/tmnt-maintenance/references/SECRET_GAUNTLET_STAGE.md) after area 02. Health and expansion energy stay separate from campaign progress. Each fighter starts and resets at 1,000 HP. Campaign HP and attack power are unchanged. Use Left and Right for the next arena or Up and Down to jump eight entries. The [training catalog](../../src/Game/Component/GameMain/TrainingMaps.hpp) covers 68 distinct maps. The 40 tournament scripts share one Battle Nexus arena. Display names describe the preview scenes.
+
+The five ride maps use coin races with the eight original riders. Choose Player 2 for a race together or CPU for a solo run. Local keyboard Player 2 steers with I/J/K/L, jumps with H, shoots with U and turns with N/Y.
+
+For two to four complete game installations use [direct LAN play](lan.md). For a browser guest use the [streaming launcher and controls](online.md). The first three entries retain their original selection order.
+
+| Menu name | Stage |
+|---|---|
+| Warehouse | ST01T |
+| Rooftop | ST02NB |
+| Courtyard | ST52FB |
+
+See the [Windows replay checks](windows.md#training-replay) before changing input or combat.
 
 ## Image recovery and maintenance
 

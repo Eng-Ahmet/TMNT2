@@ -1,10 +1,11 @@
 #include "RidePlayerLoadInfo.hpp"
+#include "Game/Sequence/Ride/RideTypes.hpp"
 
 #include "Game/Sequence/Ride/RideStage.hpp"
 
 
 CRidePlayerLoadInfo::CRidePlayerLoadInfo(PLAYERID::VALUE idPlayer, GAMETYPES::COSTUME costume)
-: m_idPlayer(idPlayer)
+: m_idPlayer(RIDETYPES::RideModel(idPlayer))
 , m_costume(costume)
 {
     ;
@@ -57,13 +58,6 @@ FNAME CRidePlayerLoadInfo::GetFileID(void) const
             fileID = FPATH("Common/Ride/Splinter/Splinter_Ship.lpac");
             break;
 
-        case PLAYERID::ID_HOMELANDER:
-        case PLAYERID::ID_USAGI:
-        case PLAYERID::ID_ELITE_GUARD:
-        case PLAYERID::ID_HUN:
-            fileID = FPATH("Common/Ride/Leonardo/Leonardo_Ship.lpac");
-            break;
-            
         default:
             ASSERT(false);
             break;
@@ -179,13 +173,6 @@ FNAME CRidePlayerLoadInfo::GetFileID(void) const
 
         case PLAYERID::ID_SPL:
             fileID = FPATH("Common/Ride/Splinter/Splinter.lpac");
-            break;
-
-        case PLAYERID::ID_HOMELANDER:
-        case PLAYERID::ID_USAGI:
-        case PLAYERID::ID_ELITE_GUARD:
-        case PLAYERID::ID_HUN:
-            fileID = FPATH("Common/Ride/Leonardo/Leonardo.lpac");
             break;
 
         default:

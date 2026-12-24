@@ -22,4 +22,7 @@ private:
     CMovie* m_pMovie;
     bool    m_bOwner;
     bool    m_bLoadEndFlag;
+#ifdef TARGET_PC
+    float   m_introWait = 0.f;
+#endif
 };

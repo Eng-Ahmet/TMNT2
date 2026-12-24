@@ -1,4 +1,6 @@
 #include "Character.hpp"
+#include "System/Common/TrainingQA.hpp"
+#include "Game/Component/GameMain/Training.hpp"
 #include "CharacterManager.hpp"
 #include "CharacterAttackCalculator.hpp"
 #include "Game/Component/Enemy/CharacterCompositor.hpp"
@@ -314,6 +316,19 @@ void CCharacter::CheckCollisionForWall(RwV3d& rvVelocityPerFrame, bool bPeriod)
     RwV3d vBodyCheckPosition = Math::VECTOR3_ZERO;    
     Math::Vec3_Add(&vBodyCheckPosition, &m_vPosition, &vBonePosition);
 
+    if (Training::Current().gauntlet && GetCharacterType()==TYPE_PLAYER)
+    {
+        Math::Vec3_Add(&vPosition,&m_vPosition,&rvVelocityPerFrame);
+        const float radius=std::sqrt(vPosition.x*vPosition.x+vPosition.z*vPosition.z);
+        if (radius>Training::CourtRadius)
+        {
+            vPosition.x*=Training::CourtRadius/radius;
+            vPosition.z*=Training::CourtRadius/radius;
+        }
+        SetPosition(&vPosition);
+        m_collisionWallInfo.m_bHit=m_collisionWallInfo.m_bJumpWallHit=false;
+        return;
+    }
     CWorldMap::MOVE_HIT_FLAG hitFlag = CWorldMap::MOVE_HIT_FLAG_NONE;
     RwV3d vReplacePosition = Math::VECTOR3_ZERO;
     bool bCollision = CWorldMap::CheckCollisionCharacterMove(&vBodyCheckPosition,
@@ -371,6 +386,25 @@ void CCharacter::CheckCollisionForGround(void)
     RwV3d vGroundCheckPosition = Math::VECTOR3_ZERO;
     Math::Vec3_Add(&vGroundCheckPosition, &m_vPosition, &vBonePosition);
     
+    if (Training::Current().gauntlet && GetCharacterType()==TYPE_PLAYER)
+    {
+        fFieldHeight=Training::CourtHeight;
+        m_collisionGroundInfo.m_attribute=MAPTYPES::ATTRIBUTE_UNKNOWN;
+        m_collisionGroundInfo.m_Color={246,241,255,255};
+        m_collisionGroundInfo.m_hittype=MAPTYPES::HITTYPE_MAP;
+        const bool landed=vGroundCheckPosition.y<=fFieldHeight+.02f && m_vVelocity.y<=0.f;
+        m_collisionGroundInfo.m_bHit=landed;
+        if (landed)
+        {
+            CGameObjectManager::SendMessage(this,CHARACTERTYPES::MESSAGEID_TOUCHDOWN,&fFieldHeight);
+            m_vVelocity.y=m_vAcceleration.y=0.f;
+            RwV3d position=m_vPosition;
+            position.y=fFieldHeight-vBonePosition.y;
+            SetPosition(&position);
+        }
+        else CGameObjectManager::SendMessage(this,CHARACTERTYPES::MESSAGEID_AERIAL,&fFieldHeight);
+        return;
+    }
     float fDirection = m_fDirection;
     RwV3d vClosestMapPosition = Math::VECTOR3_ZERO;
     bool bCollision = CWorldMap::CheckCollisionCharacterHeight(&vGroundCheckPosition,
@@ -481,11 +515,14 @@ void CCharacter::UpdateCollisionParameterForCatch(void)
 
         int32 nBoneID = m_pMotionParameterController->GetHitCatchBoneID(i);
         RwSphere sphere = *m_pMotionParameterController->GetHitCatchSphere(i);
+        sphere.radius*=m_pModel->UniformScale();
 
         GetBonePosition(&sphere.center, nBoneID, &sphere.center);
 
         Math::Vec3_Add(&sphere.center, &sphere.center, &m_vPosition);
 
+        if (GetCharacterType()==TYPE_PLAYER && Training::Active())
+            Training::Current().Record(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius,false);
         Catch.SetSphere(&sphere);
         
         CHitAttackManager::RegistCatch(&Catch);
@@ -508,7 +545,7 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
     if (GetCharacterType()==TYPE_PLAYER)
     {
         auto* player=static_cast<CPlayerCharacter*>(this);
-        if (player->GetID()>=PLAYERID::ID_HOMELANDER)
+        if (player->GetID()>=PLAYERID::ID_HOMELANDER && Training::Current().EntitySlot(int(player->GetID()))<0)
         {
             switch (player->GetStatus())
             {
@@ -530,6 +567,7 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
 
         int32 nBoneID = m_pMotionParameterController->GetHitAttackBoneID(i);
         RwSphere sphere = *m_pMotionParameterController->GetHitAttackSphere(i);
+        sphere.radius*=m_pModel->UniformScale();
 
         GetBonePosition(&sphere.center, nBoneID, &sphere.center);
 
@@ -537,6 +575,11 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
         
         Attack.SetSphere(&sphere);
         CalcAttackPower(Attack);
+        if (TrainingQA::Sample().active && GetCharacterType()==TYPE_PLAYER &&
+            static_cast<CPlayerCharacter*>(this)->GetPlayerNo()==0 && Attack.GetTarget()!=CHitAttackData::TARGET_NONE)
+            ++TrainingQA::Sample().frames;
+        if (GetCharacterType()==TYPE_PLAYER && Training::Active() && Attack.GetTarget()!=CHitAttackData::TARGET_NONE)
+            Training::Current().Record(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius,true);
         if (GetCharacterType() == TYPE_ENEMY)
         {
             CCharacterCompositor* pComp = static_cast<CCharacterCompositor*>(this);
@@ -567,7 +610,7 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
     if ((nNumAttack == 0) && (GetCharacterType() == TYPE_PLAYER))
     {
         CPlayerCharacter* pPlr = static_cast<CPlayerCharacter*>(this);
-        if (pPlr->GetID() >= PLAYERID::ID_HOMELANDER)
+        if (pPlr->GetID() >= PLAYERID::ID_HOMELANDER && Training::Current().EntitySlot(int(pPlr->GetID()))<0)
         {
             const PLAYERTYPES::STATUS status = pPlr->GetStatus();
             const bool bGroundMelee = ((status >= PLAYERTYPES::STATUS_ATTACK_A) && (status <= PLAYERTYPES::STATUS_ATTACK_AABBC))
@@ -850,12 +893,16 @@ void CCharacter::Initialize(PARAMETER* pParameter)
     m_pModel->SetLightingEnable(true);
 #endif /* defined(TMNT2_RWDRV_OPENGL) */
     
+    // Keep the giant's skeleton and all three collision volumes at the same
+    // scale on ordinary training maps. The campaign boss retains its full size.
+    if (Training::Active() && GetCharacterType()==TYPE_PLAYER && !std::strcmp(pParameter->m_pszModelName,"enemy081"))
+        m_pModel->SetUniformScale(.12f);
     m_pMotionController = new CMotionController(m_pModel);
 
     m_pMotionParameterController = new CMotionParameterController(pParameter->m_pszModelName, m_pModel->GetPartsNum());
 
-    m_collision = { m_pMotionParameterController->GetCollisionParameter()->m_fRadius,
-                    m_pMotionParameterController->GetCollisionParameter()->m_fHeight };
+    m_collision = { m_pMotionParameterController->GetCollisionParameter()->m_fRadius*m_pModel->UniformScale(),
+                    m_pMotionParameterController->GetCollisionParameter()->m_fHeight*m_pModel->UniformScale() };
 
     CMotionManager::SetCurrentMotionSet(pParameter->m_pszMotionSetName);
     
@@ -886,7 +933,7 @@ void CCharacter::Initialize(PARAMETER* pParameter)
             CBodyHitData* pBodyHitData = CBodyHitManager::AllocData();
             ASSERT(pBodyHitData);
 
-            pBodyHitData->InitData(&sphere.center, sphere.radius);
+            pBodyHitData->InitData(&sphere.center, sphere.radius*m_pModel->UniformScale());
             pBodyHitData->SetHitID(GetHandle());
 
             m_apBodyHitData[i] = pBodyHitData;
@@ -1090,7 +1137,11 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
     ASSERT(m_pMotionParameterController);
 
     // Remap player motion names for playable Ultimate Shredder ("enemy090")
-    if (std::strcmp(GetName(), "shredder") == 0)
+    if (Training::Current().preview && pszMotionName==Training::Current().playingClip)
+    {
+        // The viewer already selected a raw motion from this exact controller.
+    }
+    else if (std::strcmp(GetName(), "shredder") == 0)
     {
         if (std::strcmp(pszMotionName, "Run") == 0)                 pszMotionName = "Walk";
         else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";

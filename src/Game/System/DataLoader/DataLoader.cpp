@@ -1,3 +1,4 @@
+#include "System/PC/PCLan.hpp"
 #include "DataLoader.hpp"
 #include "DataLoaderImpl.hpp"
 
@@ -338,7 +339,7 @@ static inline CDataLoaderContainer& DataLoaderContainer(void)
 
 /*static*/ bool CDataLoader::IsLoadEnd(void)
 {
-    return DataLoaderContainer().IsLoadEnd();
+    return Lan::Together(1, DataLoaderContainer().IsLoadEnd());
 };
 
 

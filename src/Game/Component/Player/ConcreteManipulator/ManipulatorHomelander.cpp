@@ -1,3 +1,4 @@
+#include "Game/Component/GameMain/Training.hpp"
 #include "ManipulatorHomelander.hpp"
 
 #include "Game/Component/Player/PlayerCharacter.hpp"
@@ -100,7 +101,7 @@ void CHomelanderManipulator::Run(void)
 
 #ifdef TARGET_PC
     // F9 toggles live ELITE_GUARD-grade AI Autopilot on/off for the active expansion character
-    if (CPCSpecific::IsKeyTrigger(DIK_F9))
+    if (!Training::Active() && CPCSpecific::IsKeyTrigger(DIK_F9))
     {
         SetAIEnabled(!m_bAIEnabled);
         CGameSound::PlaySE(SDCODE_SE(4118));
@@ -109,7 +110,7 @@ void CHomelanderManipulator::Run(void)
 
     // When AI is enabled, drive the character intelligently unless a human on a real pad actively overrides
     const bool bIsCpuSlot = (m_nControllerNo >= IGamepad::Max());
-    if (m_bAIEnabled && (bIsCpuSlot || !HasManualHumanInput()))
+    if (!Training::Active() && m_bAIEnabled && (bIsCpuSlot || !HasManualHumanInput()))
     {
         ExpansionAI::AI_ACTION action = {};
         m_ai.ThinkAndDecide(*m_pPlayerChr, action);

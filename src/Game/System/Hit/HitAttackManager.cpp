@@ -1,3 +1,6 @@
+#include "Game/Component/GameMain/Training.hpp"
+#include "System/Common/TrainingQA.hpp"
+#include "Game/Component/Player/PlayerCharacter.hpp"
 #include "HitAttackManager.hpp"
 #include "HitAttackData.hpp"
 #include "HitCatchData.hpp"
@@ -662,6 +665,10 @@ void CHitAttackContainer::Dispatch(CHitAttackData* pAttack, CHitCatchData* pCatc
     hitCatch.SetAttack(&hitAttack);
     hitCatch.SetFlagHitPosCalculated(false);
 
+    if (TrainingQA::Sample().active && hitCatch.GetObject()->GetType()==GAMEOBJECTTYPE::CHARACTER &&
+        static_cast<CCharacter*>(hitCatch.GetObject())->GetCharacterType()==CCharacter::TYPE_PLAYER &&
+        static_cast<CPlayerCharacter*>(hitCatch.GetObject())->GetPlayerNo()==1)
+        ++TrainingQA::Sample().contact;
     CGameObjectManager::SendMessage(hitCatch.GetObject(),
                                     GAMEOBJECTTYPES::MESSAGEID_CATCHATTACK,
                                     &hitAttack);
@@ -723,6 +730,31 @@ bool CHitAttackContainer::IsHitTarget(const CHitAttackData* pAttack, const CHitC
     ASSERT(pCatch);
     ASSERT(pAttack->GetObject());
     ASSERT(pCatch->GetObject());
+
+    if (Training::Active() && pCatch->GetObjectType() == GAMEOBJECTTYPE::CHARACTER &&
+        static_cast<CCharacter*>(pCatch->GetObject())->GetCharacterType() == CCharacter::TYPE_PLAYER)
+    {
+        if (Training::Current().Finished() ||
+            !(pAttack->GetTarget() & (CHitAttackData::TARGET_ENEMY | CHitAttackData::TARGET_PLAYER)))
+            return false;
+
+        // Follow projectiles back to their owner. Keep the attack's actual
+        // contact geometry, timing, power and guard checks in the normal pipeline.
+        CGameObject* owner = pAttack->GetObject();
+        if (owner->GetType() == GAMEOBJECTTYPE::SHOT)
+            owner = CGameObjectManager::GetObject(static_cast<CShot*>(owner)->GetParentHandle());
+        else if (owner->GetType() == GAMEOBJECTTYPE::EFFECT)
+            owner = CGameObjectManager::GetObject(static_cast<CMagic*>(owner)->GetParent());
+        if (owner && owner->GetType() == GAMEOBJECTTYPE::CHARACTER &&
+            static_cast<CCharacter*>(owner)->GetCharacterType() == CCharacter::TYPE_PLAYER)
+            return owner != pCatch->GetObject();
+        if (owner && owner->GetType() == GAMEOBJECTTYPE::CHARACTER &&
+            static_cast<CCharacter*>(owner)->GetCharacterType() == CCharacter::TYPE_ENEMY &&
+            static_cast<CCharacterCompositor*>(owner)->EnemyChr().IsFriendlyAlly())
+            return static_cast<CPlayerCharacter*>(pCatch->GetObject())->GetID() != PLAYERID::ID_ELITE_GUARD;
+        // A stage hazard or orphaned effect cannot score for either fighter.
+        return false;
+    }
 
     if (pAttack->GetObjectHandle() == pCatch->GetObjectHandle())
         return ((pAttack->GetTarget() & CHitAttackData::TARGET_SELF) != 0);

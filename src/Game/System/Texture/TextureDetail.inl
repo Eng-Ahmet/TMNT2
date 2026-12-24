@@ -4,6 +4,7 @@
 #include "MaterialDetail.inl"
 #include "SkinDetail.inl"
 #include "Presentation.inl"
+#include "SurfaceLighting.inl"
 #ifndef TMNT_PREVIEW
 #include "System/Common/Configure.hpp"
 #include "System/Common/SceneQA.hpp"
@@ -14,7 +15,10 @@ namespace TextureDetail
     static RwRaster* enhanced[8192];
     static int count = 0;
     static int pixels = 0;
-    static constexpr int maxPixels=32*1024*1024;
+    // Budget for replacement RGBA rasters in the 32-bit process. Leave
+    // headroom for fighters, effects and HUD when large maps load first.
+    static constexpr int maxPixels=56*1024*1024;
+    static constexpr int worldPixels=42*1024*1024;
     static bool OriginalSkins()
     {
 #ifdef TMNT_PREVIEW
@@ -112,7 +116,21 @@ namespace TextureDetail
         if (!src || count == 8192 || RwRasterGetNumLevels(src) > 1) return;
         const int w = RwRasterGetWidth(src), h = RwRasterGetHeight(src);
         const auto kind=DetailFor(set);
-        if (kind==DetailKind::Original) return;
+        if (kind==DetailKind::Original)
+        {
+            if (Index(src)>=0 || pixels+256>maxPixels ||
+                !SurfaceLighting::IsRamp(set,RwTextureGetName(texture),w,h)) return;
+            RwRaster* ramp=SurfaceLighting::Ramp(src);
+            if (ramp && RwTextureSetRaster(texture,ramp))
+            {
+                enhanced[count++]=ramp;
+                pixels+=256;
+                RwRasterDestroy(src);
+                OUTPUT("[DBG][Lighting] %s light ramp 16 -> 256\n",RwTextureGetName(texture));
+            }
+            else if (ramp) RwRasterDestroy(ramp);
+            return;
+        }
         if (kind==DetailKind::Fixed)
         {
             if (Index(src)>=0 || w<=0 || h<=0 || w>1024 || h>1024 || pixels+w*h>maxPixels) return;
@@ -165,8 +183,7 @@ namespace TextureDetail
             if (card) RwImageDestroy(card);
             return;
         }
-        // Keep small ramps, masks, and oversized resources intact. Limit resident
-        // replacement rasters to 128 MiB of RGBA in the 32-bit process.
+        // Keep small ramps, masks, and oversized resources intact.
         if (w < 8 || h < 8 || w > 1024 || h > 1024 ||
             pixels + 4*w*h > maxPixels || Index(src) >= 0) return;
         const char* label=RwTextureGetName(texture);
@@ -259,7 +276,9 @@ namespace TextureDetail
             }
             if (style!=Style::None) Presentation::Fixed(out,style);
             int scale=2;
-            if ((skin || portrait || trim || (layer.painted && layer.page && w==256 && h==256) ||
+            const bool solid=world && !skin && layer.finish!=Finish::None && layer.world;
+            const bool fineWorld=solid && w<=256 && h<=256 && pixels+16*w*h<=worldPixels;
+            if ((fineWorld || skin || portrait || trim || (layer.painted && layer.page && w==256 && h==256) ||
                 ((glyph || style==Style::Ink || style==Style::Panel) && w<=256 && h<=256)) && w<=512 && h<=512 && pixels+16*w*h<=maxPixels)
             {
                 RwImage* fine=RwImageCreate(4*w,4*h,32);
@@ -344,24 +363,26 @@ namespace TextureDetail
                     }
                 }
             }
+            if (skin || solid) SurfaceLighting::Relief(out,scale,tier,layer.finish);
             // The archive mixes tiles and atlases. Do not wrap distinct islands into
             // each other. Preserve source perimeter samples and ease in the new detail.
-            if (!std::strcmp(set,"maptex") && scale==2)
+            if (!std::strcmp(set,"maptex"))
             {
-                for (int y=0;y<2*h;++y)
+                const int width=scale*w,height=scale*h,fade=2*scale;
+                for (int y=0;y<height;++y)
                 {
-                    const int dy=y<2*h-1-y ? y : 2*h-1-y;
-                    auto* d=reinterpret_cast<RwRGBA*>(RwImageGetPixels(out)+y*RwImageGetStride(out));
-                    for (int x=0;x<2*w;++x)
+                    const int dy=y<height-1-y ? y : height-1-y;
+                    auto* d=SkinDetail::Line(out,y);
+                    for (int x=0;x<width;++x)
                     {
-                        if (dy>=4 && x==4) x=2*w-4;
-                        const int dx=x<2*w-1-x ? x : 2*w-1-x;
+                        if (dy>=fade && x==fade) x=width-fade;
+                        const int dx=x<width-1-x ? x : width-1-x;
                         const int edge=dx<dy ? dx : dy;
-                        if (!edge) d[x]=row(y/2)[x/2];
-                        else if (d[x].alpha==255 && row(y/2)[x/2].alpha==255)
+                        if (!edge) d[x]=row(y/scale)[x/scale];
+                        else if (d[x].alpha==255 && row(y/scale)[x/scale].alpha==255)
                         {
-                            const auto& a=row(y/2)[x/2];
-                            auto mix=[edge](int p,int q){return RwUInt8((p*(4-edge)+q*edge+2)/4);};
+                            const auto& a=row(y/scale)[x/scale];
+                            auto mix=[edge,fade](int p,int q){return RwUInt8((p*(fade-edge)+q*edge+fade/2)/fade);};
                             d[x].red=mix(a.red,d[x].red);
                             d[x].green=mix(a.green,d[x].green);
                             d[x].blue=mix(a.blue,d[x].blue);

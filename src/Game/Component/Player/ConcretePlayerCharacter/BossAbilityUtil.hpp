@@ -87,7 +87,7 @@ namespace BossAbilityUtil
 namespace BossAbilityUtil
 {
     // Distinct living, non-ally enemies sorted by distance on the XZ plane (nearest first).
-    inline int32 FindNearestEnemies(const RwV3d* pvFrom, RwV3d* pvOut, int32 nMaxOut, float fMaxDist, const RwV3d* facing = nullptr)
+    inline int32 FindNearestEnemies(const RwV3d* pvFrom, RwV3d* pvOut, int32 nMaxOut, float fMaxDist, int32 owner, const RwV3d* facing = nullptr)
     {
         float afDistSq[8];
         RwV3d avPos[8];
@@ -97,6 +97,22 @@ namespace BossAbilityUtil
             nMaxOut = 8;
 
         const float fMaxSq = fMaxDist * fMaxDist;
+
+        if (Training::Active() && owner>=0 && owner<2 && nMaxOut>0 && CGameProperty::GetPlayerNum()==2)
+        {
+            RwV3d target;
+            CGameProperty::Player(1-owner)->GetPosition(&target);
+            const float dx=target.x-pvFrom->x, dz=target.z-pvFrom->z;
+            const float d2=dx*dx+dz*dz;
+            if (d2>fMaxSq || (facing && !CombatTiming::RushTarget(d2,dx*facing->x+dz*facing->z,target.y-pvFrom->y)))
+                return 0;
+            RwV3d from=*pvFrom,to=target;
+            from.y+=.8f;
+            to.y+=.8f;
+            if (CWorldMap::CheckCollisionLine(&from,&to)) return 0;
+            pvOut[0]=target;
+            return 1;
+        }
 
         const int32 nEnemyMax = CGameProperty::GetEnemyMax();
         for (int32 i = 0; i < nEnemyMax; ++i)
@@ -158,9 +174,9 @@ namespace BossAbilityUtil
     };
 
 
-    inline bool FindNearestEnemy(const RwV3d* pvFrom, RwV3d* pvOut, float fMaxDist)
+    inline bool FindNearestEnemy(const RwV3d* pvFrom, RwV3d* pvOut, float fMaxDist, int32 owner)
     {
-        return (FindNearestEnemies(pvFrom, pvOut, 1, fMaxDist) == 1);
+        return (FindNearestEnemies(pvFrom, pvOut, 1, fMaxDist, owner) == 1);
     };
 
 
@@ -325,7 +341,7 @@ namespace BossAbilityUtil
                 RwV3d vEnemy = Math::VECTOR3_ZERO;
                 RwV3d facing = Math::VECTOR3_ZERO;
                 Character().RotateVectorByDirection(&facing, &Math::VECTOR3_AXIS_Z);
-                if (FindNearestEnemies(&vMe, &vEnemy, 1, 12.0f, &facing))
+                if (FindNearestEnemies(&vMe, &vEnemy, 1, 12.0f, Character().GetPlayerNo(), &facing))
                 {
                     const float dx = vEnemy.x - vMe.x;
                     const float dz = vEnemy.z - vMe.z;

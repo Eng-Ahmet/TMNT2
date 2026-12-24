@@ -7,6 +7,10 @@ Read [project rules](.agent/rules/project-rules.md) before changes. Run commands
 | Task | Read |
 |---|---|
 | Repository layout, launch, image recovery or archive maintenance | [Project overview](.agent/rules/project-overview.md) |
+| Complete portable ZIP, Setup.exe, runtime dependencies or clean install checks | [Windows package](.agent/rules/portable.md) |
+| In-game Multiplayer, LAN / Wi-Fi discovery, 2-4 PCs, co-op Story saves, coin races, Tab or the update bundle | [Direct LAN](.agent/rules/lan.md) |
+| One rendered game, browser gamepad, Kora build and streaming | [Remote play](.agent/rules/online.md) |
+| Change the Training menu, CPU, local controls or arenas | [Windows Training](.agent/rules/project-overview.md#windows-training) and [isolated replay](.agent/rules/windows.md#training-replay) |
 | Configure the retail asset region | [NA and EU differences](.agent/rules/regions.md) |
 | Build, deploy or diagnose Windows | [Windows and cache checks](.agent/rules/windows.md) and [debug logs and portraits](.agent/rules/build-debug-and-else.md) |
 | Build or serve the browser version | [Web](.agent/rules/web.md) and [CRI filesystem limitations](.agent/rules/web-cri.md) |
@@ -33,6 +37,23 @@ Use the [maintenance skill](.agent/skills/tmnt-maintenance/SKILL.md) for gamepla
 | What is inspected, tested or verified? | [Progress and generated coverage](.agent/skills/tmnt-maintenance/references/remaster-progress.md) |
 | What still needs reproduction or visual review? | [Known issues](.agent/skills/tmnt-maintenance/references/remaster-known-issues.md) |
 | Which build, measurements and rollback evidence support the change? | [Quality report](.agent/skills/tmnt-maintenance/references/remaster-quality-report.md) |
+
+## Training, campaign awards and network challenges
+
+- [Stable IDs, motion counts, packages and native AI families](.agent/skills/tmnt-maintenance/references/COMPLETE_ENTITY_REGISTRY.md)
+- [Playable forms and attack lists](.agent/skills/tmnt-maintenance/references/ALL_CHARACTER_ROSTER.md)
+- [Character families, shadow variants and seat reservations](.agent/skills/tmnt-maintenance/references/CHARACTER_VARIANTS_REPORT.md)
+- [Campaign clear conditions, Champions and save compatibility](.agent/skills/tmnt-maintenance/references/BOSS_UNLOCK_SYSTEM.md)
+- [Training controls, motion viewer and practice tools](.agent/skills/tmnt-maintenance/references/TRAINING_MODE_ALL_ENTITIES.md)
+- [Cross-stage loading, water restrictions and giant scaling](.agent/skills/tmnt-maintenance/references/STAGE_SPECIFIC_ENTITY_EXTRACTION.md)
+- [Artwork generation and victory animations](.agent/skills/tmnt-maintenance/references/CHARACTER_ARTWORK_AND_ANIMATION_REPORT.md)
+- [Ember Court geometry, lineup, unlock gate and reward](.agent/skills/tmnt-maintenance/references/SECRET_GAUNTLET_STAGE.md)
+- [Selection, filter, LAN guest and room UI](.agent/skills/tmnt-maintenance/references/TRAINING_UI_REPORT.md)
+- [Controller mapping, volumes and CPU logic](.agent/skills/tmnt-maintenance/references/ENTITY_CONTROL_IMPLEMENTATION.md)
+- [Per-actor smoke tests and contact evidence](.agent/skills/tmnt-maintenance/references/ENTITY_TEST_RESULTS.md)
+- [QHD visual checks and local screenshot paths](.agent/skills/tmnt-maintenance/references/2560x1440_UI_VALIDATION.md)
+- [Build, package and network evidence](.agent/skills/tmnt-maintenance/references/NEXT_EDITION_PROGRESS.md)
+- [Outstanding training and boss parity work](.agent/skills/tmnt-maintenance/references/KNOWN_ISSUES.md)
 
 ## Verify and document
 

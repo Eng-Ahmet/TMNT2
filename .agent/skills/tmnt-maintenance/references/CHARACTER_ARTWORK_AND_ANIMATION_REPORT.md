@@ -1,0 +1,7 @@
+# Artwork and motion sources
+
+The first twelve slots retain the project's existing art. [roster-sheet.ps1](../../../../scripts/assets/roster-sheet.ps1) reads 75 QHD actor renders, locates each visible subject against the isolated black background, preserves aspect ratio, rejects blank and edge-clipped captures, and writes the 3840 × 3584 portrait atlas in ten columns. Each tile is 384 × 448. The cards use the local game models and material sets. No unrelated character images are used.
+
+The 75 additional rigs expose 2,034 indexed motion names, including transitions, stuns and reactions. The viewer drives the current loaded model, with the selected clip and elapsed pose, rather than scrolling a still texture. The match camera moves to the winning fighter. Additional actors use Tojo when present, then an alternate idle, guard or existing technique as available. Native heroes enter, hold and release their guard as a salute before returning to idle. The viewer reads the actual loaded motion controller for every fighter. The defeated adapter uses the mapped down or damage clip. These are celebration fallbacks. There is no claim of a unique authored victory routine for every rig.
+
+Regenerate portraits from `build/roster-results` and inspect the contact sheet before updating the image archive. The first 75 renders were checked for empty and clipped output. The live viewer replays advanced through A, AA and AAA for Foot Ninja Sword and A, AA and AAB for Leonardo. The remaining clips need visual review in motion.

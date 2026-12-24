@@ -1,9 +1,21 @@
+#include "System/PC/PCLan.hpp"
+#include "Game/Component/GameMain/Training.hpp"
+#include "System/PC/PCOnline.hpp"
+#include "System/Common/TrainingQA.hpp"
+#include "Game/System/2d/GameFont.hpp"
+#include "System/Common/System2D.hpp"
+#include "System/Common/Screen.hpp"
+#include "System/Common/RenderState.hpp"
+#include <cstdio>
 #include "GameStage.hpp"
+#include "TrainingArtwork.hpp"
 #include "GameStageCameraUpdater.hpp"
 #include "GameStageGauge.hpp"
 #include "GameStagePause.hpp"
 #include "GameProperty.hpp"
 #include "GamePlayer.hpp"
+#include "Game/Component/Player/PlayerCharacter.hpp"
+#include "Game/System/Model/Model.hpp"
 #include "GameRadar.hpp"
 #include "GameToon.hpp"
 #include "AutoHpCtrlObj.hpp"
@@ -142,6 +154,8 @@ void CGameStage::Terminate(void)
     CDebugShape::Terminate();
 #endif /* _DEBUG */
     
+    if (m_challengers) RwTextureDestroy(m_challengers);
+    m_challengers=nullptr;
     m_pCurrent = nullptr;
 
     m_pPauseHandler->Stop();
@@ -168,6 +182,7 @@ void CGameStage::Terminate(void)
 void CGameStage::Start(void)
 {
     CWorldMap::OnLoaded();
+    if (Training::Current().gauntlet) m_challengers=Training::Portraits();
 
     RpWorld* pWorld = CWorldMap::GetWorld();
     createCamera(pWorld);
@@ -219,7 +234,9 @@ void CGameStage::Period(void)
 	}
 	else
 	{
-		m_pCameraUpdater->Update(m_pMapCamera);
+		if (Training::Active() && (Training::Current().Finished() || Training::Current().preview))
+            CDefaultCameraUpdater::Instance()->Update(m_pMapCamera);
+        else m_pCameraUpdater->Update(m_pMapCamera);
 
 		if (m_bPlayStarted && (m_systemstate == SYSTEMSTATE_NORMAL))
             m_fTimer += dt;
@@ -253,6 +270,11 @@ void CGameStage::Period(void)
 };
 
 
+#include <cmath>
+#include "TrainingHUD.inl"
+#include "TrainingCourt.inl"
+
+
 void CGameStage::Draw(void) const
 {
     if (m_systemstate == SYSTEMSTATE_NONE)
@@ -267,13 +289,38 @@ void CGameStage::Draw(void) const
     if (m_pMapCamera->BeginScene())
     {
         CRenderStateManager::SetDefault();
-        CWorldMap::Draw(CWorldMap::DRAWTYPE_NORMAL);
-		CGimmickManager::Draw(CGimmickInfo::DRAWPRI_PRECHARA);
-        CCharacterManager::Draw();
-        CGimmickManager::Draw(CGimmickInfo::DRAWPRI_POSTCHARA);
-        CWorldMap::Draw(CWorldMap::DRAWTYPE_AFTER);
-        CShotManager::Draw();
-        CGimmickManager::Draw(CGimmickInfo::DRAWPRI_POSTALPHAMAP);
+        const bool preview=Training::Active() && Training::Current().preview;
+        const auto& t=Training::Current();
+        const bool victory=t.Active() && !t.gauntlet && t.Finished() && t.finishTime>.35f;
+        if ((preview || victory || TrainingQA::Photo()>=0) && CGameProperty::GetPlayerNum()==2)
+        {
+            if (preview || victory) Training::DrawMedallion();
+            auto* p=CGameProperty::Player(preview?t.view:victory?(t.hp[0]?0:1):TrainingQA::Photo())->GetCurrentCharacter();
+            if (p && p->GetModel()) {p->GetModel()->SetDrawEnable(true);p->Draw();}
+            m_pMapCamera->EndScene();
+            if ((preview || victory) && m_bPlayStarted && CSystem2D::BeginScene())
+            {
+                Training::DrawHUD();
+                CSystem2D::EndScene();
+            }
+            return;
+        }
+        if (Training::Current().gauntlet)
+        {
+            Training::Court::Draw(m_challengers);
+            CCharacterManager::Draw();
+            CShotManager::Draw();
+        }
+        else
+        {
+            CWorldMap::Draw(CWorldMap::DRAWTYPE_NORMAL);
+            CGimmickManager::Draw(CGimmickInfo::DRAWPRI_PRECHARA);
+            CCharacterManager::Draw();
+            CGimmickManager::Draw(CGimmickInfo::DRAWPRI_POSTCHARA);
+            CWorldMap::Draw(CWorldMap::DRAWTYPE_AFTER);
+            CShotManager::Draw();
+            CGimmickManager::Draw(CGimmickInfo::DRAWPRI_POSTALPHAMAP);
+        }
 
 #ifdef _DEBUG
         CDebugShape::Draw3D();
@@ -281,10 +328,11 @@ void CGameStage::Draw(void) const
         
         CEffectManager::Draw(CCamera::CameraCurrent());        
         
-        if (m_bCreatedRadar)
+        Training::DrawVolumes();
+        if (m_bCreatedRadar && !Training::Active())
             CGameRadar::Draw();
 
-        if (m_bCreatedGauge)
+        if (m_bCreatedGauge && !Training::Active())
             CGaugeManager::Draw();
 
         m_pMapCamera->EndScene();
@@ -309,6 +357,11 @@ void CGameStage::Draw(void) const
 
     CGaugeInformation::MissionInfoDraw();
     CGaugeInformation::DispBattleNexusInfo();
+    if (Training::Active() && !TrainingQA::MapSweep() && m_bPlayStarted && CSystem2D::BeginScene())
+    {
+        Training::DrawHUD();
+        CSystem2D::EndScene();
+    }
 };
 
 
@@ -362,6 +415,7 @@ void CGameStage::AddPlayers(bool bBlink)
         pGameplayer->LoadContext(playerCtx);
     };
 
+    if (Training::Active()) return;
     if (CGameData::Record().Secret().IsUnlockedSecret(SECRETID::ID_CHEATCODE_SELFRECOVERY))
     {
         m_pRecoveryObj = new CAutoHpCtrlObj(CAutoHpCtrlObj::MODE_RECOVER);

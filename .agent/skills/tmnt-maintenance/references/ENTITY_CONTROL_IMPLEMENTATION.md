@@ -1,0 +1,7 @@
+# Control adapter
+
+[TrainingEntity.cpp](../../../../src/Game/Component/Player/ConcretePlayerCharacter/TrainingEntity.cpp) is a training-only CPlayerCharacter implementation. The session maps each extra pick onto an unused temporary player slot for loading. Activity, animation set and model use the selected enemy ID. The retail save arrays retain their original sizes. A selected native expansion fighter keeps its normal slot. [Training.cpp](../../../../tests/Training.cpp) iterates every ordered pair and checks slot separation and duplicate rejection.
+
+Movement supports ground locomotion, airborne steering and rooted attacks. Attacks select clips from the current rig. The light chain checks AA and AAA. Moving and jumping can select authored attacks. Guard plus attack cycles indexed techniques. Ranged adapters use shot or magic IDs and a timing event or a fraction of clip duration. The training adapter skips the pre-existing expansion fallback melee sphere. Strike and catch wireframes use the collision spheres that reach the engine tests. The display excludes projectile geometry and the separate body push volumes.
+
+The CPU uses distance, elapsed time and deterministic choices for local and network consistency. The mixed mode varies its actions by time. It does not duplicate each actor's story AI. Special sequences involving throws, summons, armor, environmental objects, boss phases, cutscene scripts or additional weapons need separate behavioral checks. The HUD timer is clip time, not a measured frame-advantage readout.

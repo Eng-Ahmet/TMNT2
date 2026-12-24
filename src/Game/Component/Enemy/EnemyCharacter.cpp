@@ -1,3 +1,5 @@
+#include "Game/Component/GameMain/Training.hpp"
+#include "Game/Component/Player/PlayerCharacter.hpp"
 #include "EnemyCharacter.hpp"
 #include "AllyMelee.hpp"
 #include "Game/System/Map/WorldMap.hpp"
@@ -406,6 +408,8 @@ void CEnemyCharacter::Run(void)
     {
         float dt = CGameProperty::GetElapsedTime();
         m_fAllyLifeTimer -= dt;
+        if (Training::Active() && (Training::Current().Finished() || Training::Current().elapsed <= dt))
+            m_fAllyLifeTimer = 0.f;
         if (m_fAllyAttackCooldown > 0.0f)
             m_fAllyAttackCooldown -= dt;
 
@@ -451,7 +455,8 @@ void CEnemyCharacter::Run(void)
                        !std::strcmp(motion, "B")) && !Compositor().IsMotionEnd())
             return; // Finish the committed strike before evading or selecting a new victim.
 
-        CEnemyCharacter* pBestTarget = nullptr;
+        CCharacter* pBestTarget = nullptr;
+        bool targetAttacking = false;
         float fBestScore   = 999999.0f;
         float fBestDistSq  = 999999.0f;
         int32 nMyCloneOrdinal = 0;
@@ -507,14 +512,38 @@ void CEnemyCharacter::Run(void)
                     continue;
                 fBestScore  = fScore;
                 fBestDistSq = d2;
-                pBestTarget = pCand;
+                pBestTarget = &pCand->Compositor();
+                targetAttacking = bCandAttacking;
             };
         };
+
+        // Only Elite Guard creates these allies. The picks are distinct, so
+        // his opponent is the one participant a split shadow may pursue.
+        if (Training::Active() && CGameProperty::GetPlayerNum() == 2)
+        {
+            int rival = Training::Current().fighter == PLAYERID::ID_ELITE_GUARD ? 1 : 0;
+            auto* target = CGameProperty::Player(rival)->GetCurrentCharacter();
+            if (target)
+            {
+                RwV3d to, from = vMyPos;
+                target->GetPosition(&to);
+                from.y += 0.8f;
+                to.y += 0.8f;
+                if (!CWorldMap::CheckCollisionLine(&from, &to))
+                {
+                    float dx = to.x - from.x, dz = to.z - from.z;
+                    fBestDistSq = dx * dx + dz * dz;
+                    pBestTarget = target;
+                    targetAttacking = target->GetStatus() >= PLAYERTYPES::STATUS_ATTACK_A &&
+                                      target->GetStatus() <= PLAYERTYPES::STATUS_ATTACK_KNIFE_JUMP;
+                }
+            }
+        }
 
         if (pBestTarget)
         {
             RwV3d vTarPos = Math::VECTOR3_ZERO;
-            pBestTarget->Compositor().GetPosition(&vTarPos);
+            pBestTarget->GetPosition(&vTarPos);
             float dx = vTarPos.x - vMyPos.x;
             float dz = vTarPos.z - vMyPos.z;
             float fTargetDir = Math::ATan2(dx, dz);
@@ -534,9 +563,7 @@ void CEnemyCharacter::Run(void)
             const float dy = vTarPos.y - vMyPos.y;
             const float vy = Compositor().GetVelocity().y;
             // Sidestep only during recovery, after the previous clip has finished.
-            const auto targetStatus = pBestTarget->GetStatus();
-            if (m_fAllyAttackCooldown > 0.15f && fBestDistSq <= 3.2f * 3.2f &&
-                targetStatus >= ENEMYTYPES::STATUS_ATTACK_A && targetStatus <= ENEMYTYPES::STATUS_JUMP_ATTACK)
+            if (m_fAllyAttackCooldown > 0.15f && fBestDistSq <= 3.2f * 3.2f && targetAttacking)
             {
                 const float side = (nMyCloneOrdinal & 1) ? -1.0f : 1.0f;
                 const float angle = fTargetDir + side * MATH_PI * 0.55f;
@@ -568,7 +595,7 @@ void CEnemyCharacter::Run(void)
                 m_fAllyAttackCooldown = 0.62f;
                 OUTPUT("[DBG][AllyStrike] %s dist=%.2f dy=%.2f turn=%.2f actor=%u target=%u\n",
                        move, std::sqrt(fBestDistSq), dy, remaining, Compositor().GetHandle(),
-                       pBestTarget->Compositor().GetHandle());
+                       pBestTarget->GetHandle());
                 return;
             }
         }

@@ -1,4 +1,19 @@
 #include "AreaPlaySequence.hpp"
+#include "Game/Component/GameMain/TrainingProgress.hpp"
+#include "Game/Component/GameMain/TrainingArtwork.hpp"
+#include "Game/System/2d/GameFont.hpp"
+#include "System/Common/Sprite.hpp"
+#include "System/Common/System2D.hpp"
+
+static unsigned EarnedForms()
+{
+    unsigned mask=0;
+    static_assert(96-70<32,"Increase the boss mask");
+    for (int id=70;id<=96;++id)
+        if (Training::Earned(Training::FindEnemy(id))) mask|=1u<<(id-70);
+    return mask;
+}
+#include "System/PC/PCLan.hpp"
 #if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
 #include "System/Common/EnemyQA.hpp"
 #endif
@@ -45,6 +60,8 @@ bool CAreaPlaySequence::OnAttach(const void* pParam)
     CTimeoutProcess::Start(this);
 #endif /* TMNT2_TRIAL */
     
+    m_priorForms=EarnedForms();
+    m_awardCount=0;
     CGameData::OnBeginArea();
 
 #ifdef _DEBUG
@@ -57,7 +74,8 @@ bool CAreaPlaySequence::OnAttach(const void* pParam)
 
 void CAreaPlaySequence::OnDetach(void)
 {
-    ;
+    if (m_portraits) RwTextureDestroy(m_portraits);
+    m_portraits=nullptr;
 };
 
 
@@ -168,7 +186,17 @@ void CAreaPlaySequence::OnMove(bool bRet, const void* pReturnValue)
             if (m_substep)
             {
                 CGameData::OnPostResult();
-                changeStep(STEP_ENBU);
+                const unsigned awards=EarnedForms() & ~m_priorForms;
+                for (int id=70;id<=96 && m_awardCount<4;++id)
+                    if (awards & (1u<<(id-70))) m_awards[m_awardCount++]=Training::FindEnemy(id);
+                if (m_awardCount)
+                {
+                    m_portraits=Training::Portraits();
+                    OUTPUT("[Roster] awarded %d campaign forms, first %s\n",m_awardCount,Training::Name(m_awards[0]));
+                    CScreenFade::BlackIn(0.f);
+                    changeStep(STEP_CHAMPION);
+                }
+                else changeStep(STEP_ENBU);
             }
             else
             {
@@ -177,6 +205,17 @@ void CAreaPlaySequence::OnMove(bool bRet, const void* pReturnValue)
                 callResultSequence();
                 ++m_substep;
             };
+        }
+        break;
+
+    case STEP_CHAMPION:
+        if (++m_substep>=150)
+        {
+            if (m_portraits) RwTextureDestroy(m_portraits);
+            m_portraits=nullptr;
+            m_awardCount=0;
+            CScreenFade::BlackOut(0.f);
+            changeStep(STEP_ENBU);
         }
         break;
 
@@ -237,7 +276,12 @@ void CAreaPlaySequence::OnMove(bool bRet, const void* pReturnValue)
             }
             else
             {
-                if (!CGameData::PlayResult().IsEnding())
+                if (Lan::Active())
+                {
+                    if (CGameData::PlayResult().GetAreaResult()==CGamePlayResult::AREARESULT_GAMECLEAR)
+                        Lan::SaveStory();
+                }
+                else if (!CGameData::PlayResult().IsEnding())
                 {
                     if (CGameData::Option().Play().IsAutosaveEnabled())
                         Call(PROCLABEL_SEQ_SAVELOADAUTO);
@@ -261,7 +305,43 @@ void CAreaPlaySequence::OnMove(bool bRet, const void* pReturnValue)
 
 void CAreaPlaySequence::OnDraw(void) const
 {
-    ;
+    if (m_step!=STEP_CHAMPION || !m_awardCount || !CGameFont::IsOpen() || !CSystem2D::BeginScene()) return;
+    CSprite::PushRenderStates();
+    const float old=CGameFont::GetHeight();
+    auto label=[](const char* line,float x,float y,float h,float maxWidth)
+    {
+        float w=CGameFont::GetStringWidth(line,h);
+        if (w>maxWidth) { h*=maxWidth/w;w=maxWidth; }
+        CGameFont::SetHeight(h);
+        CGameFont::Show(line,x-w*.5f,y);
+    };
+    CGameFont::SetRGBA(255,215,56,255);
+    label(m_awardCount>1?"CHAMPIONS UNLOCKED":"CHAMPION UNLOCKED",0,-142,27,520);
+    CGameFont::SetRGBA(255,255,255,255);
+    const float spacing=Min(207.f,574.f/m_awardCount);
+    for (int i=0;i<m_awardCount;++i)
+    {
+        const float x=(i-(m_awardCount-1)*.5f)*spacing;
+        if (m_portraits)
+        {
+            const int tile=m_awards[i]-Training::FighterCount;
+            const float u=float((tile%10)*384),v=float((tile/10)*448);
+            CSprite card;
+            card.SetOffset(.5f,.5f);
+            card.SetTexture(m_portraits);
+            card.SetUV((u+1)/3840,(v+1)/3584,(u+383)/3840,(v+447)/3584);
+            card.SetRGBA(255,255,255,255);
+            const float width=Min(182.f,spacing-6)*Min(1.f,.7f+.015f*m_substep);
+            card.Move(x,-15);
+            card.Resize(width,width*448/384);
+            card.Draw();
+        }
+        label(Training::Name(m_awards[i]),x,117,18,spacing-10);
+    }
+    label("TRAINING    /    S    CHAMPIONS",0,160,14,442);
+    CGameFont::SetHeight(old);
+    CSprite::PopRenderStates();
+    CSystem2D::EndScene();
 };
 
 

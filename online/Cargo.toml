@@ -1,0 +1,21 @@
+[package]
+name = "tmnt-session"
+version = "0.1.0"
+edition = "2024"
+publish = false
+default-run = "tmnt-session"
+
+[[bin]]
+name = "tmnt-lan"
+path = "src/lan.rs"
+
+[dependencies]
+kora-realtime = { path = "../build/kora-framework/crates/kora-realtime" }
+axum = { version = "0.7", features = ["ws"] }
+tokio = { version = "1", features = ["full"] }
+jpeg-encoder = "0.6"
+rand = "0.8"
+futures-util = "0.3"
+
+[profile.release]
+opt-level = 2

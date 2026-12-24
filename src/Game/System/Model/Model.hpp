@@ -55,6 +55,9 @@ public:
     void ForAllAtomicCallback(IAtomicCallbackFunctor* pFunctor);
     void ForAllMaterialCallback(IMaterialCallbackFunctor* pFunctor);
 
+    void SetUniformScale(float scale) { m_uniformScale=scale; }
+    float UniformScale() const { return m_uniformScale; }
+
     inline void SetPosition(const RwV3d& rPos) { m_vPosition = rPos; };
     inline void SetPosition(const RwV3d* pPos) { m_vPosition = *pPos; };
     inline void GetPosition(RwV3d* pvPosition) const{ *pvPosition = m_vPosition; };
@@ -84,6 +87,7 @@ protected:
     static RpAtomic* CallbackAtomicForMaterialCallback(RpAtomic* atomic, void* data);
 
 protected:
+    float m_uniformScale=1.f;
     RwV3d m_vPosition;
     RwV3d m_vRotation;
     RwRGBA m_MaterialColor;

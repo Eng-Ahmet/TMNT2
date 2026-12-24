@@ -1,0 +1,9 @@
+# Training release limits
+
+- Player input drives real rigs through shared movement and action logic. Story-only boss phases, edge-case projectiles, stun rules, throws, summoning, invulnerability and stage scripts have not all been reconstructed. Compare each technique to its own encounter before approving it.
+- Fugitoid has no authored attack set. Rooted plants stay rooted. The placeholder enemy000 has no independently playable art. See the [registry](COMPLETE_ENTITY_REGISTRY.md).
+- Water techniques on Leather Head depend on the Drainage arena selection. Water depth transitions and exact boss AI are separate work. The giant uses reduced dimensions for ordinary arenas. Check indoor clipping, weapon reach and effects per stage.
+- Some victories use an existing entrance, defensive stance or idle pose. New dedicated victory clips are not present for every character. The viewer covers both the player and extra rigs. Base heroes retain their original selection cards.
+- The Ember Court draws its own architecture but shares stage services with Battle Nexus. Only two actors fight at a time. The opening formation consists of portraits. The chosen challenge reward lasts until the training session ends. The new arena's edge, camera, balance and projectiles still need playtesting.
+- Champion awards use existing area and round records. The story party is unchanged. Every natural boss-clear route, popup, save reload and tournament round has yet to be verified.
+- Some motion previews extend under the footer on the closest view. D backs the camera away in the viewer. Search uses English keyboard letters offline. Network tests used local processes. Two independent computers, Wi-Fi latency and alternate controllers still need manual playtesting. No new GPU super-resolution integration was added.

@@ -1,3 +1,5 @@
+#include "System/PC/PCLan.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "PCSystem.hpp"
 #include "PCFramework.hpp"
 #include "PCSpecific.hpp"
@@ -18,14 +20,23 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
         }
         break;
    
+    case WM_KEYDOWN:
+        // Handle short room-menu taps even when the key is up by the next frame.
+        if (Lan::Lobby() && !(lParam & (1L << 30)))
+            Lan::LobbyKey(static_cast<unsigned>(wParam));
+        return DefWindowProc(hWnd, uMsg, wParam, lParam);
+
     case WM_PAINT:
         {
             PAINTSTRUCT ps;            
             HDC hDc = BeginPaint(hWnd, &ps);
             if (hDc != NULL)
             {
-                CPCSystem::Instance().Framework().Render();
-                CPCSystem::Instance().Framework().FlipNoSync();
+                if (!Lan::Active())
+                {
+                    CPCSystem::Instance().Framework().Render();
+                    CPCSystem::Instance().Framework().FlipNoSync();
+                }
                 EndPaint(hWnd, &ps);
             };            
         }
@@ -184,9 +195,14 @@ bool CPCSystem::Run(void)
             DispatchMessage(&msg);
         };
     }
-    else if (m_bFocused)
+    else if (Lan::Failed()) return false;
+    else if (m_bFocused || Lan::Active() || TrainingQA::Entities())
     {
-        Framework().Move();
+        if (TrainingQA::Strikes() && TrainingQA::Replay()>=0)
+        {
+            for (int tick=0;tick<10 && !TrainingQA::Sample().done;++tick) Framework().Move();
+        }
+        else Framework().Move();
         Framework().Render();
         Framework().Flip();
     }
@@ -404,7 +420,7 @@ bool CPCSystem::WindowCreate(void)
 
 #if defined(TMNT2_SINGLE_INSTANCE)
     hWndResult = FindWindow(WND_CLASS, WND_NAME);
-    if (hWndResult != NULL)
+    if (hWndResult != NULL && !(TrainingQA::Enabled() && CConfigure::CheckArg("lanqa")))
     {
         SetForegroundWindow(hWndResult);
         return false;

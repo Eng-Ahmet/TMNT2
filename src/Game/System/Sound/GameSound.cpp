@@ -1,3 +1,4 @@
+#include "System/PC/PCLan.hpp"
 #include "GameSound.hpp"
 #include "Sound.hpp"
 
@@ -1262,7 +1263,7 @@ static void SdSetAttackEnemy(const SE_ATTACK_PARAM* pParam)
 
 /*static*/ bool CGameSound::IsLoadEnd(void)
 {
-    return (SoundGetLoadInfo() == 0);
+    return Lan::Together(2, SoundGetLoadInfo() == 0);
 };
 
 

@@ -1,3 +1,4 @@
+#include "System/PC/PCLan.hpp"
 #include "PCSaveLoadManager.hpp"
 #include "PCSaveLoadFlow.hpp"
 
@@ -358,7 +359,7 @@ bool CPCLoadManager::Proc(void)
     case STEP_READ:
         {
             m_step = STEP_DISP_CHECK;
-            if (CheckFileExist())
+            if (Lan::Active() || CheckFileExist())
             {
                 CSaveLoadFlow::m_bNewSave = false;
                 if (FileLoad())
@@ -468,6 +469,7 @@ bool CPCLoadManager::Proc(void)
 
 bool CPCLoadManager::FileLoad(void) const
 {
+    if (Lan::Active()) return Lan::LoadStory(&CPCSaveLoadManager::Data());
     bool bResult = false;
 
     char szFilepath[MAX_PATH];
@@ -589,6 +591,7 @@ bool CPCSaveManager::Proc(void)
 
 bool CPCSaveManager::FileSave(void) const
 {
+    if (Lan::Active()) return Lan::SaveStory();
     char szFilepath[MAX_PATH];
     szFilepath[0] = '\0';
 

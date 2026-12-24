@@ -1,9 +1,11 @@
+#include "System/PC/PCLan.hpp"
 #include "MovieSequence.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/System/Movie/MovieManager.hpp"
 #include "System/Common/Movie.hpp"
 #include "System/Common/Controller.hpp"
+#include "System/Common/Screen.hpp"
 
 
 /*static*/ CProcess* CMovieSequence::Instance(void)
@@ -33,6 +35,10 @@ bool CMovieSequence::OnAttach(const void* pParam)
     
     m_bOwner = false;
     m_bLoadEndFlag = false;
+#ifdef TARGET_PC
+    m_introWait = 0.f;
+#endif
+    if (Lan::Active()) return true;
     m_pMovie = CMovieManager::GetMovieInstance();
 
     if (!m_pMovie)
@@ -59,6 +65,7 @@ void CMovieSequence::OnDetach(void)
 
 void CMovieSequence::OnMove(bool bRet, const void* pReturnValue)
 {
+    if (Lan::Active()) { Ret(); return; }
     if (!m_bLoadEndFlag)
     {
         if (!CMovieManager::IsCreateSuccess())
@@ -77,11 +84,25 @@ void CMovieSequence::OnMove(bool bRet, const void* pReturnValue)
         Ret();
 
     CMovieManager::Update();
+#ifdef TARGET_PC
+    // GameMain preloads the opening movie. An incomplete PC archive can
+    // leave the decoder waiting forever. Do not time out story cutscenes.
+    if (!m_bOwner && m_pMovie)
+    {
+        if (m_pMovie->FrameObj().bufadr)
+            m_introWait = 0.f;
+        else if ((m_introWait += CScreen::TimerStride()) >= 5.f)
+        {
+            OUTPUT("[Video] Opening movie produced no frames for 5s, continuing to title.\n");
+            Ret();
+        }
+    }
+#endif
 };
 
 
 void CMovieSequence::OnDraw(void) const
 {
-    CMovieManager::Draw();
+    if (!Lan::Active()) CMovieManager::Draw();
 };
 

@@ -1,4 +1,11 @@
+#include "Game/Component/GameMain/Training.hpp"
+#include "Game/Component/GameMain/GamePlayer.hpp"
+#ifdef TARGET_PC
+#include "System/PC/PCPhysicalController.hpp"
+#include "System/PC/PCPhysicalControllerKey.hpp"
+#endif
 #include "Manipulator.hpp"
+#include "ConcretePlayerCharacter/TrainingEntity.hpp"
 #include "CarryConfig.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
 #include "PlayerCharacter.hpp"
@@ -20,6 +27,8 @@
 
 /*static*/ CManipulator* CManipulator::New(CPlayerCharacter* pPlayerChr, int32 nControllerNo)
 {
+    if (Training::Current().EntitySlot(int(pPlayerChr->GetID()))>=0)
+        return CTrainingEntity::Controller(pPlayerChr,nControllerNo);
     switch (pPlayerChr->GetID())
     {
     case PLAYERID::ID_LEO:
@@ -628,12 +637,79 @@ void CManipulator::AnalyzeInputDevice(void)
 {
     ClearInput();
 
-    m_padstream.GetPadData(m_nControllerNo);
+#ifdef TARGET_PC
+    auto& t = Training::Current();
+    if (t.Active() && (t.preview || t.Finished())) return;
+    const bool opponent = t.Active() && m_pPlayerChr->GetPlayerNo() == 1;
+    if (opponent && t.cpu)
+    {
+        if (t.elapsed < 1.f || CGameProperty::GetPlayerNum() != 2) return;
+        RwV3d me, target;
+        m_pPlayerChr->GetPosition(&me);
+        CGameProperty::Player(0)->GetPosition(&target);
+        const float dx = target.x-me.x, dz = target.z-me.z;
+        const float dist2 = dx*dx + dz*dz;
+        m_input.m_fDirection = Math::ATan2(dx,dz);
+        t.attackDelay -= CGameProperty::GetElapsedTime();
+        // The two body spheres can stop a walk at about 1.35 units.
+        // Begin a real attack before collision pushes the opponent away.
+        const int mode=t.gauntlet?(t.wave>5?5:0):t.behavior;
+        if (mode==1 || mode==6) return;
+        if (mode==3)
+        {
+            m_pPlayerChr->SetDirection(m_input.m_fDirection);
+            m_input.m_guard=GUARD_ON;
+            return;
+        }
+        const auto* enemy=Training::Entry(t.rival);
+        const float reach=enemy && enemy->ranged?6.f:enemy && enemy->enemy==81?3.2f:1.55f;
+        if (dist2>reach*reach)
+            m_input.m_move = dist2 > 5.f ? MOVE_RUN : MOVE_WALK;
+        else
+        {
+            const auto status = m_pPlayerChr->GetStatus();
+            if (status == PLAYERTYPES::STATUS_IDLE || status == PLAYERTYPES::STATUS_WALK ||
+                status == PLAYERTYPES::STATUS_RUN)
+                m_pPlayerChr->SetDirection(m_input.m_fDirection);
+            if (mode==2) return;
+            if (t.attackDelay <= 0.f)
+            {
+                m_input.m_attack = (int(t.elapsed*2)%5 == 0) ? ATTACK_B : ATTACK_A;
+                if (mode==4 || (mode==5 && int(t.elapsed*3)%4==0))
+                {
+                    m_input.m_attack=ATTACK_OFF;
+                    m_input.m_knife=KNIFE_ON;
+                }
+                else if (mode==5 && int(t.elapsed*3)%3==0)
+                    m_input.m_attack=ATTACK_B;
+                t.attackDelay = t.gauntlet?.58f-.03f*t.wave:.38f;
+            }
+            else if (int(t.elapsed) % 5 == 4)
+                m_input.m_guard = GUARD_ON;
+        }
+        return;
+    }
+#endif
+    // A keyboard-only session may have just one registered controller.
+    const bool readPad = !Training::Active() ||
+        (m_nControllerNo >= 0 && m_nControllerNo < CController::Max() &&
+         CController::GetState(m_nControllerNo) == CController::STATE_CONNECT);
+    if (readPad) m_padstream.GetPadData(m_nControllerNo);
 
     RwV3d vInputVector = Math::VECTOR3_ZERO;
     float fInputVectorLen = 0.0f;
 
-    AnalyzeInputVector(vInputVector, fInputVectorLen);
+    if (readPad) AnalyzeInputVector(vInputVector, fInputVectorLen);
+#ifdef TARGET_PC
+    auto down = CPCPhysicalController::IsKeyDown;
+    auto tap = CPCPhysicalController::IsKeyTrigger;
+    if (opponent && (down(DIK_I) || down(DIK_J) || down(DIK_K) || down(DIK_L)))
+    {
+        vInputVector.x = float(down(DIK_L)-down(DIK_J));
+        vInputVector.z = float(down(DIK_K)-down(DIK_I));
+        fInputVectorLen = Math::Vec3_Length(&vInputVector);
+    }
+#endif
 
     float fInputVecScale = 1.0f;
 #ifdef TARGET_WEB
@@ -669,8 +745,8 @@ void CManipulator::AnalyzeInputDevice(void)
         m_input.m_fDirection = Math::ATan2(-vecTarget.x, -vecTarget.z);
     };
 
-    uint32 uDigital = m_padstream.GetDigital(m_nControllerNo);
-    uint32 uDigitalTrigger = m_padstream.GetDigitalTrigger(m_nControllerNo);
+    uint32 uDigital = readPad ? m_padstream.GetDigital(m_nControllerNo) : 0;
+    uint32 uDigitalTrigger = readPad ? m_padstream.GetDigitalTrigger(m_nControllerNo) : 0;
 
     if (IGamepad::CheckFunction(uDigitalTrigger, IGamepad::FUNCTION_DASH))
         m_input.m_dash = DASH_ON;
@@ -717,7 +793,30 @@ void CManipulator::AnalyzeInputDevice(void)
         IGamepad::CheckFunction(uDigitalTrigger, IGamepad::FUNCTION_JUMP))
         m_input.m_passive = PASSIVE_ON;
 
-    m_padstream.GetInput(&m_input, sizeof(m_input));
+#ifdef TARGET_PC
+    if (opponent)
+    {
+        if (tap(DIK_U) && tap(DIK_O)) m_input.m_attack = ATTACK_C;
+        else if (tap(DIK_U)) m_input.m_attack = ATTACK_A;
+        else if (tap(DIK_O)) m_input.m_attack = ATTACK_B;
+        if (tap(DIK_O) && down(DIK_Y)) m_input.m_lift = LIFT_ON;
+        if (down(DIK_O)) m_input.m_attackCharge = ATTACK_CHARGE_ON;
+        if (tap(DIK_P)) m_input.m_knife = KNIFE_ON;
+        if (tap(DIK_H)) m_input.m_jump = JUMP_ON;
+        if (down(DIK_Y)) m_input.m_guard = GUARD_ON;
+        if (tap(DIK_N)) m_input.m_dash = DASH_ON;
+        if (tap(DIK_U) || tap(DIK_O) || tap(DIK_H)) { m_input.m_passive = PASSIVE_ON; m_input.m_recover = RECOVER_ON; }
+    }
+#endif
+    if (Training::Active() && m_input.m_move == MOVE_IDLE &&
+        m_pPlayerChr->GetStatus() == PLAYERTYPES::STATUS_IDLE && CGameProperty::GetPlayerNum() == 2)
+    {
+        RwV3d me,other;
+        m_pPlayerChr->GetPosition(&me);
+        CGameProperty::Player(1-m_pPlayerChr->GetPlayerNo())->GetPosition(&other);
+        m_pPlayerChr->SetDirection(Math::ATan2(other.x-me.x,other.z-me.z));
+    }
+    if (readPad) m_padstream.GetInput(&m_input, sizeof(m_input));
 };
 
 

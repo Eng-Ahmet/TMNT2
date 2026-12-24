@@ -1,4 +1,10 @@
 #include "RideCharacter.hpp"
+#ifdef TARGET_PC
+#include "System/PC/PCPhysicalController.hpp"
+#include "System/PC/PCPhysicalControllerKey.hpp"
+#include "System/PC/PCOnline.hpp"
+#endif
+#include "Game/Component/GameMain/Training.hpp"
 #include "RideCharacterTracer.hpp"
 #include "RidePlayerStatus.hpp"
 #include "RideStage.hpp"
@@ -39,7 +45,7 @@ static inline float DampFactor(float f)
     char szPlayerName[GAMEOBJECTTYPES::GO_NAME_MAX];
     szPlayerName[0] = '\0';
 
-    std::strcpy(szPlayerName, PLAYERID::GetName(idChr));
+    std::strcpy(szPlayerName, PLAYERID::GetName(RIDETYPES::RideModel(idChr)));
     std::strcat(szPlayerName, "_r");
 
     CRideCharacter* pRideChr = new CRideCharacter(szPlayerName, idChr, pRidePlayer, costume);
@@ -67,8 +73,8 @@ CRideCharacter::CRideCharacter(const char* pszName, PLAYERID::VALUE idPlayer, CR
 
     CPlayerCharacter::PARAMETER parameter = {};
     parameter.m_chrparameter.m_bToon = true;
-    parameter.m_chrparameter.m_pszModelName = PLAYERID::GetName(idPlayer);
-    parameter.m_chrparameter.m_pszMotionSetName = PLAYERID::GetName(idPlayer);
+    parameter.m_chrparameter.m_pszModelName = PLAYERID::GetName(RIDETYPES::RideModel(idPlayer));
+    parameter.m_chrparameter.m_pszMotionSetName = PLAYERID::GetName(RIDETYPES::RideModel(idPlayer));
     parameter.m_pStateMachine = new CPlayerStateMachine(this, PLAYERTYPES::RIDEMAX);
     ASSERT(parameter.m_pStateMachine);
 
@@ -153,7 +159,7 @@ void CRideCharacter::Run(void)
     RwV3d vPosition = Math::VECTOR3_ZERO;
     GetPosition(&vPosition);
     if ((vPosition.y > -6.0f) && (vPosition.y < -6.0f))
-        CMessageManager::Request(SEGROUPID::VALUE(162), GetID());
+        CMessageManager::Request(SEGROUPID::VALUE(162), RIDETYPES::RideModel(GetID()));
     
     Shot();
 
@@ -209,7 +215,7 @@ void CRideCharacter::CheckCollisionForBody(RwV3d& rvVelocityPerFrame, bool bPeri
     if (!Math::Vec3_FEqual(&vVelocityPerFrameSave, &rvVelocityPerFrame))
     {
         if ((CGameProperty::GetElapsedTime() * 0.1f) > Math::RandFloat())
-            CMessageManager::Request(SEGROUPID::VALUE(165), GetID());
+            CMessageManager::Request(SEGROUPID::VALUE(165), RIDETYPES::RideModel(GetID()));
     };
 };
 
@@ -331,7 +337,7 @@ void CRideCharacter::OnMessageShotEol(void)
 
 void CRideCharacter::OnMessageShotHit(void)
 {
-    CMessageManager::Request(SEGROUPID::VALUE(164), GetID());
+    CMessageManager::Request(SEGROUPID::VALUE(164), RIDETYPES::RideModel(GetID()));
     CGameEvent::SetPlayerRideAction(GetPlayerNo(), GAMETYPES::RIDEACT_KILL);
 };
 
@@ -368,7 +374,7 @@ void CRideCharacter::OnMessageScoreAdd(void* param)
     int32 scoreTotal = (scoreGold + scoreSilver);
     if (scoreTotal == 1)
     {
-        switch (GetID())
+        switch (RIDETYPES::RideModel(GetID()))
         {
         case PLAYERID::ID_LEO:
             CMessageManager::DirectCall(SDCODE_VOICE(20705));
@@ -407,11 +413,13 @@ void CRideCharacter::OnMessageScoreAdd(void* param)
             break;
         };
 
-        CMessageManager::OnlyTextRequest(SEGROUPID::VALUE(163));
+        // The story explains its prize thresholds after the first medal.
+        if (Training::Current().step!=Training::Racing)
+            CMessageManager::OnlyTextRequest(SEGROUPID::VALUE(163));
     }
     else if (Math::RandFloat() < 0.3f)
     {
-        switch (GetID())
+        switch (RIDETYPES::RideModel(GetID()))
         {
         case PLAYERID::ID_LEO:
             CMessageManager::DirectCall(SDCODE_VOICE(20713));
@@ -506,6 +514,25 @@ void CRideCharacter::MakePadInfo(void)
     std::memset(&m_padinfo, 0x00, sizeof(m_padinfo));
     m_padinfo.pad = GetPadID();
 
+#ifdef TARGET_PC
+    if (Training::Current().step==Training::Racing && !RemotePlay::Hosting() && m_padinfo.pad==1)
+    {
+        const auto down=CPCPhysicalController::IsKeyDown;
+        const auto tap=CPCPhysicalController::IsKeyTrigger;
+        if (m_padinfo.pad>=CController::Max() || CController::GetState(1)!=CController::STATE_CONNECT ||
+            down(DIK_I) || down(DIK_J) || down(DIK_K) || down(DIK_L) ||
+            tap(DIK_U) || tap(DIK_H) || tap(DIK_N) || tap(DIK_Y))
+        {
+            m_padinfo.fStickX=float(down(DIK_L)-down(DIK_J));
+            m_padinfo.fStickY=float(down(DIK_I)-down(DIK_K));
+            m_padinfo.bShot=tap(DIK_U);
+            m_padinfo.bJump=tap(DIK_H);
+            m_padinfo.bLeftTurn=tap(DIK_N);
+            m_padinfo.bRightTurn=tap(DIK_Y);
+            return;
+        }
+    }
+#endif
     float x = static_cast<float>(IGamepad::GetAnalog(m_padinfo.pad, IGamepad::ANALOG_LSTICK_X));
     float y = static_cast<float>(IGamepad::GetAnalog(m_padinfo.pad, IGamepad::ANALOG_LSTICK_Y));
 

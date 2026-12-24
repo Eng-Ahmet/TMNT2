@@ -113,6 +113,7 @@ private:
     RESULT m_result;
     int32 m_resultParam;
     bool m_bMultipleBoss;
+    RwTexture* m_challengers=nullptr;
     RpWorld* m_pWorld;
     CMapCamera* m_pMapCamera;
     CGameObject* m_pRecoveryObj;

@@ -1,3 +1,6 @@
+#include "System/PC/PCLan.hpp"
+#include "System/PC/PCOnline.hpp"
+#include "Game/Component/GameMain/Training.hpp"
 #include "TitleSequence.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
@@ -14,6 +17,7 @@
 #include "Game/ProcessList.hpp"
 #include "System/Common/Camera.hpp"
 #include "System/Common/Configure.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "System/Common/ContinueQA.hpp"
 #include "System/Common/Controller.hpp"
 #include "System/Common/RenderState.hpp"
@@ -36,6 +40,7 @@
     { MENUITEMID_GAME_NEW,		GAMETEXT_MENU_NEWGAME,	CTitleSequence::NEXT_SEQUENCE_GAME_NEW,			true,	true,	},
     { MENUITEMID_GAME_CONTINUE,	GAMETEXT_MENU_CONTINUE,	CTitleSequence::NEXT_SEQUENCE_GAME_CONTINUE,	true,	true,	},
     { MENUITEMID_RING, GAMETEXT_MENU_NEWGAME, CTitleSequence::NEXT_SEQUENCE_NONE, false, false },
+    { MENUITEMID_LAN, GAMETEXT_MENU_NEWGAME, CTitleSequence::NEXT_SEQUENCE_NONE, false, false },
     { MENUITEMID_OPTIONS,		GAMETEXT_MENU_OPT,		CTitleSequence::NEXT_SEQUENCE_OPTIONS, 			true,	true,	},
     { MENUITEMID_QUIT,			GAMETEXT_MENU_QUIT,		CTitleSequence::NEXT_SEQUENCE_QUIT,				true,	true,	},
     { MENUITEMID_ARCADE,		GAMETEXT_MENU_ARCADE,	CTitleSequence::NEXT_SEQUENCE_ARCADE,			false,	false,	},
@@ -73,6 +78,7 @@ bool CTitleSequence::OnAttach(const void* pParam)
 {
 	m_nextSeq = NEXT_SEQUENCE_QUIT;
     m_ring = Ring::Match{};
+    Training::Current() = Training::Session{};
 	m_phase = PHASE_NONE;
 	m_iCurrentSelect = 0;
 	m_fTimer = 0.0f;
@@ -298,19 +304,21 @@ void CTitleSequence::OnDraw(void) const
         const wchar* labels[COUNT_OF(m_aMenuItemInfoTable)] = {};
         float widths[COUNT_OF(m_aMenuItemInfoTable)] = {};
         wchar ringLabel[40]={};
-        CGameFont::ConvertToUnicode(ringLabel,"WRESTLING / TRAINING");
+        CGameFont::ConvertToUnicode(ringLabel,Lan::Players()>2 ? "COIN RACE" : Lan::Active() ? "CHALLENGE" : "TRAINING");
+        wchar lanLabel[40]={};
+        CGameFont::ConvertToUnicode(lanLabel,"MULTIPLAYER");
         float widest = 0.0f;
         for (int32 i = 0; i < COUNT_OF(m_aMenuItemInfoTable); ++i)
         {
             if (!m_aMenuItemInfoTable[i].m_bVisible)
                 continue;
-            labels[i] = i==MENUITEMID_RING ? ringLabel : CGameText::GetText(m_aMenuItemInfoTable[i].m_textId);
+            labels[i] = i==MENUITEMID_RING ? ringLabel : i==MENUITEMID_LAN ? lanLabel : CGameText::GetText(m_aMenuItemInfoTable[i].m_textId);
             widths[i] = CGameFont::GetStringWidth(labels[i], 22.0f);
             widest = Max(widest, widths[i]);
         }
         const float fit = widest > width * 0.7f ? width * 0.7f / widest : 1.0f;
         const float halfWidth = 0.5f * widest * fit * sx + 38.0f * unit;
-        float y = m_aMenuItemInfoTable[MENUITEMID_RING].m_bVisible ? 62.0f : 82.0f;
+        float y = m_aMenuItemInfoTable[MENUITEMID_LAN].m_bVisible ? 48.f : m_aMenuItemInfoTable[MENUITEMID_RING].m_bVisible ? 62.0f : 82.0f;
 
         for (int32 i = 0; i < COUNT_OF(m_aMenuItemInfoTable); ++i)
         {
@@ -448,6 +456,14 @@ void CTitleSequence::UpdateNewGameWarning(void)
 void CTitleSequence::UpdateMenu(void)
 {
 	int32 iController = CGameData::Attribute().GetVirtualPad();
+    if (TrainingQA::Enabled())
+    {
+        auto& run = TrainingQA::State();
+        if (run.menu < 0) run.menu = SceneQA::Frame();
+        run.selected = m_iCurrentSelect == (CConfigure::CheckArg("lanentryqa") ? MENUITEMID_LAN : MENUITEMID_RING);
+        if (!run.selected && CController::GetDigitalTrigger(iController,CController::DIGITAL_OK))
+            return;
+    }
     if (ContinueQA::Enabled())
     {
         auto& run=ContinueQA::State();
@@ -481,11 +497,34 @@ void CTitleSequence::UpdateMenu(void)
 		CMenuSound::PlaySE(CMenuSound::SOUND_ID_OK);
 		m_fTimer = 0.0f;
 
-        if (m_iCurrentSelect == MENUITEMID_RING)
+#ifdef TARGET_PC
+        if (m_iCurrentSelect == MENUITEMID_LAN)
         {
-            m_ring.phase=Ring::Select;
+            OUTPUT("[LAN] Multiplayer selected from title\n");
+            Lan::Request(42);
             return;
         }
+        if (m_iCurrentSelect == MENUITEMID_RING)
+        {
+            // Keep the original arcade minigame accessible with Shift.
+            if (CPCPhysicalController::IsKeyDown(DIK_LSHIFT))
+                m_ring.phase=Ring::Select;
+            else
+            {
+                auto& challenge=Training::Current();
+                challenge=Training::Session{};
+                if (Lan::Players()>2)
+                {
+                    challenge.seats=int(Lan::Players());
+                    challenge.cpu=false;
+                }
+                challenge.step=Training::Fighter;
+                m_nextSeq = NEXT_SEQUENCE_TRAINING;
+                BeginFadeOut();
+            }
+            return;
+        }
+#endif
         if (m_iCurrentSelect == MENUITEMID_GAME_NEW						&&
 			m_aMenuItemInfoTable[MENUITEMID_GAME_CONTINUE].m_bVisible	&&
 			m_aMenuItemInfoTable[MENUITEMID_GAME_CONTINUE].m_bEnabled)
@@ -568,6 +607,8 @@ int32 CTitleSequence::GetSelectByItemIndex(int32 iItemIndex) const
 void CTitleSequence::SetMenuItem(void)
 {
 #if defined(TARGET_PC)
+    m_aMenuItemInfoTable[MENUITEMID_LAN].m_bVisible =
+        m_aMenuItemInfoTable[MENUITEMID_LAN].m_bEnabled = CConfigure::CheckArg("lanavailable") && !RemotePlay::Hosting();
     m_aMenuItemInfoTable[MENUITEMID_RING].m_bVisible=true;
     m_aMenuItemInfoTable[MENUITEMID_RING].m_bEnabled=true;
     m_aMenuItemInfoTable[MENUITEMID_QUIT].m_bEnabled = true;
@@ -593,7 +634,11 @@ void CTitleSequence::Branch(void)
 {
 	switch (m_nextSeq)
 	{
-	case NEXT_SEQUENCE_GAME_NEW:
+	case NEXT_SEQUENCE_TRAINING:
+        Ret();
+        break;
+
+    case NEXT_SEQUENCE_GAME_NEW:
 		CGameData::OnNewGame();
 		Ret();
 		break;

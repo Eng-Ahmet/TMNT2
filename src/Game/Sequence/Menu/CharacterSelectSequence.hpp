@@ -21,4 +21,5 @@ public:
 
 private:
     CPlayerSelectWorkPool* m_pWorkPool;
+    bool m_trainingCancelled = false;
 };

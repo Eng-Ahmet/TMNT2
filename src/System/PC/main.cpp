@@ -1,3 +1,4 @@
+#include "System/PC/PCLan.hpp"
 #include "PCTypedefs.hpp"
 #include "PCDebug.hpp"
 #include "PCSpecific.hpp"
@@ -6,6 +7,13 @@
 
 #include "System/Common/Configure.hpp"
 
+
+// Ask hybrid GPU drivers to select their high performance adapter.
+extern "C"
+{
+    __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
+    __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
 
 //#define VLDCHECK
 
@@ -58,5 +66,6 @@ _tWinMain(
     else
         CDebug::Fatal = nullptr;
 
+    if (Lan::ExitCode()) return Lan::ExitCode();
     return (bResult ? EXIT_SUCCESS : EXIT_FAILURE);
 };

@@ -1,3 +1,5 @@
+#include "System/PC/PCLan.hpp"
+#include "System/PC/PCOnline.hpp"
 #include "PCGraphicsDevice.hpp"
 #include "PCFrameTimer.hpp"
 #include "PCSpecific.hpp"
@@ -11,6 +13,9 @@
 
 #include "System/Common/Configure.hpp"
 #include "System/Common/Screen.hpp"
+#if defined(TMNT2_RWDRV_D3D9)
+#include "SharpPass.inl"
+#endif
 
 
 #if defined(TMNT2_RWDRV_OPENGL)
@@ -236,6 +241,10 @@ bool CPCGraphicsDevice::Initialize(void)
 
 void CPCGraphicsDevice::Terminate(void)
 {
+    RemotePlay::Stop();
+#if defined(TMNT2_RWDRV_D3D9)
+    SharpPass::Release();
+#endif
     Cleanup();
     
     if (m_pFrameTimer)
@@ -263,6 +272,18 @@ bool CPCGraphicsDevice::Start(void)
 #if defined(TMNT2_RWDRV_D3D9)
     auto* device = static_cast<IDirect3DDevice9*>(RwD3D9GetCurrentD3DDevice());
     IDirect3DSurface9* back = nullptr;
+    if (device)
+    {
+        IDirect3D9* api=nullptr;
+        D3DDEVICE_CREATION_PARAMETERS p={};
+        if (SUCCEEDED(device->GetCreationParameters(&p)) && SUCCEEDED(device->GetDirect3D(&api)))
+        {
+            D3DADAPTER_IDENTIFIER9 adapter={};
+            if (SUCCEEDED(api->GetAdapterIdentifier(p.AdapterOrdinal,0,&adapter)))
+                OUTPUT("[Video] Rendering adapter %s\n",adapter.Description);
+            api->Release();
+        }
+    }
     if (device && SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back)))
     {
         D3DSURFACE_DESC info = {};
@@ -283,7 +304,17 @@ void CPCGraphicsDevice::Flip(void)
 
     m_pFrameTimer->Update();
 #if defined(TMNT2_RWDRV_D3D9)
-    if (SceneQA::Enabled()) MeasureScene();
+    SharpPass::Run();
+    if (Lan::Lobby() && TrainingQA::Enabled())
+    {
+        const auto& room=Lan::Rooms();
+        static unsigned captured=0;
+        int n=(room.phase==0 && room.cursor) ? 1 : room.phase==1 ? 2 :
+            (room.phase==3 && room.ready==(1u<<room.players)-1) ? 3 : 0;
+        if (n && !(captured & (1u<<n)) && CaptureScene(7,n)) captured|=1u<<n;
+    }
+    else if (SceneQA::Enabled()) MeasureScene();
+    if (RemotePlay::Hosting()) RemotePlay::Present();
 #endif
     CGraphicsDevice::Flip();
     m_pFrameTimer->Sync();

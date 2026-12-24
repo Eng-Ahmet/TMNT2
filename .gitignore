@@ -15,6 +15,7 @@
 *.idb
 *.bt
 *.json
+!/remaster/entities.json
 *.log
 # Local audit captures, build intermediates and backup archives
 /UltraAudit/*

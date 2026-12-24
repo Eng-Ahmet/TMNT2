@@ -1,3 +1,4 @@
+#include "Game/Component/GameMain/Training.hpp"
 #include "GimmickData.hpp"
 #include "GimmickManager.hpp"
 
@@ -47,6 +48,10 @@ void CGimmickData::CreateGimmicks(void)
         GIMMICKDATA* pGimmickData = GetGimmickData(i);
         GIMMICKID::VALUE id = static_cast<GIMMICKID::VALUE>(pGimmickData->m_id);
 
+        // Retain spawn, recovery and camera volumes without campaign events or spawners.
+        if (Training::Active() && id != GIMMICKID::ID_S_RESET &&
+            id != GIMMICKID::ID_S_FALLPT && id != GIMMICKID::ID_S_CAMERA)
+            continue;
         CGimmickManager::Create(id, pGimmickData->m_subid, pGimmickData);
     };
 };

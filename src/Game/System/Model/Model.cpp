@@ -546,7 +546,8 @@ void CModel::UpdateFrame(RpClump* pClump)
     ASSERT(pClump);
 
     RwMatrix matrix;    
-    Math::Matrix_AffineTransformation(&matrix, nullptr, &m_vRotation, &m_vPosition);
+    const RwV3d scale={m_uniformScale,m_uniformScale,m_uniformScale};
+    Math::Matrix_AffineTransformation(&matrix, m_uniformScale==1.f?nullptr:&scale, &m_vRotation, &m_vPosition);
 
     RwFrame* pFrame = RpClumpGetFrame(pClump);
     ASSERT(pFrame);

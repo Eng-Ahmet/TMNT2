@@ -212,7 +212,7 @@ RwTexDictionary* CTextureContainer::CTextureSet::ReadRwTexDictionary(void* pBuff
             {
                 SceneQA::Loaded(m_szName);
                 const int before = TextureDetail::count;
-                const bool enhance = DetailFor(m_szName)!=DetailKind::Original &&
+                const bool enhance = (DetailFor(m_szName)!=DetailKind::Original || !std::strcmp(m_szName,"toonPC")) &&
                                      !CConfigure::CheckArg("native");
                 RwTexDictionaryForAllTextures(pResult, SetLinearFilterCallback, enhance ? this : nullptr);
                 OUTPUT("[DBG][Texture] %s enhanced=%d resident=%d KiB\n", m_szName,

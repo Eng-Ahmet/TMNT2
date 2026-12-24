@@ -1,4 +1,5 @@
 #include "PCSetting.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "PCSpecific.hpp"
 #include "PCGraphicsDevice.hpp"
 
@@ -20,12 +21,15 @@
 #endif    
 
     Load();
+    if (CConfigure::CheckArg("qhd"))
+        m_videomode = {2560,1440,32};
+    else if (TrainingQA::MapSweep()) m_videomode = {1280,720,32};
 };
 
 
 /*static*/ void CPCSetting::Terminate(void)
 {
-    Save();
+    if (!CConfigure::CheckArg("qhd") && !TrainingQA::MapSweep()) Save();
 };
 
 

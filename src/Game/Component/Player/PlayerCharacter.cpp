@@ -1,4 +1,5 @@
 #include "PlayerCharacter.hpp"
+#include "ConcretePlayerCharacter/TrainingEntity.hpp"
 #include "PlayerStateMachine.hpp"
 #include "PlayerTracer.hpp"
 #include "Player.hpp"
@@ -108,6 +109,8 @@ static const char* CorrectNameFromDuplicate(const char* pszName)
 
 /*static*/ CPlayerCharacter* CPlayerCharacter::New(PLAYERID::VALUE idChr, GAMETYPES::COSTUME costume)
 {
+    if (auto* e=Training::Entry(Training::Current().EntitySlot(int(idChr))))
+        return new CTrainingEntity(idChr,*e);
     switch (idChr)
     {
     case PLAYERID::ID_LEO:
@@ -194,6 +197,32 @@ CPlayerCharacter::~CPlayerCharacter(void)
 
 void CPlayerCharacter::Run(void)
 {
+    const auto& training=Training::Current();
+    if (training.Active() && (training.preview || training.Finished()) &&
+        m_nPlayerNo>=0 && m_nPlayerNo<2 && !Training::Entry(training.Pick(m_nPlayerNo)))
+    {
+        // Use the native rig's guard entrance, hold and release as a victory salute.
+        // During the viewer and finish, the combat state must not restart its idle.
+        const char* pose="Idle";
+        if (training.preview)
+        {
+            if (m_nPlayerNo==training.view && *training.playingClip) pose=training.playingClip;
+        }
+        else if (!training.hp[m_nPlayerNo]) pose="YFrontFuttobi3";
+        else if (training.finishTime<.32f) pose="G1";
+        else if (training.finishTime<1.6f) pose="G2";
+        else if (training.finishTime<1.96f) pose="G3";
+        ResetVelocity();
+        const bool changed=std::strcmp(GetMotionName(),pose)!=0;
+        if (changed || (IsMotionEnd() && (training.preview || training.hp[m_nPlayerNo])))
+        {
+            if (changed) OUTPUT("[Roster] presentation P%d %s\n",m_nPlayerNo+1,pose);
+            ChangeMotion(pose,true);
+            PlayMotion();
+        }
+        CCharacter::Run();
+        return;
+    }
     const auto movement = GetStatus();
     if (movement == PLAYERTYPES::STATUS_WALK || movement == PLAYERTYPES::STATUS_RUN)
     {

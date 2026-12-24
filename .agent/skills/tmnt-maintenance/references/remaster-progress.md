@@ -9,6 +9,25 @@ Phase one is IN PROGRESS. INSPECTED covers data and mapping only. NOT INSPECTED 
 | Visual review | IN PROGRESS | Start with ST02NB, then Elite Guard and Splinter encounters |
 | Small images | NEEDS IMPROVEMENT | Classify usage and inspect in context |
 
+## Cooperative Story and coin races on Windows
+
+[LAN guide](../../../rules/lan.md) and [package verification](../../../rules/portable.md). The QHD release supports two to four local renderers. The host provides the story record and each PC stores its own checkpoint under `game/coop`. Four isolated game processes completed two successive checkpoint writes and repeated them after restart. The test simulated a cleared first area in the first playable stage. Fresh portable and installed copies also exchanged host roles and continued the saved campaign. The ordinary two-player fight replay passed.
+
+All five ride tracks launched with their own board or ship logic. A full two-player Tunnel Run reached the finish with seven medals per player, showed a tie and returned to the title. Timed finishes on the other four courses included wins and ties. The selection atlas uses actual race views for cells 8, 13, 24, 35 and 50. The 63 other cells retained their pixels. The package check covered 23 files and 99 recovered image resources.
+
+These are loopback observations. Physical Ethernet and Wi-Fi, all campaign outcomes, expansion characters on ride stages and full-length runs on the other four tracks still need playtesting.
+
+## Windows QHD lighting and material pass
+
+Release executable SHA-256 `EBABD0B19D69E78F49D2DE809A3077932E16748711B17FE1F5A25E2C053E5C86`. The [surface lighting code](../../../../src/Game/System/Texture/SurfaceLighting.inl) expands the four PC shading ramps from 16 to 256 samples. It preserves the flat silhouette lookup. The lighting follows the existing animated normals. A bounded texture filter adds local relief to character and solid surface materials at load time. Geometry, rigs, UVs and animations are unchanged. Use `run_tmnt2.bat native` to skip this texture pass and GPU sharpening.
+
+The [texture loader](../../../../src/Game/System/Texture/TextureDetail.inl) now allows 4× dimensions on eligible solid map textures up to 256×256, subject to a 168 MiB threshold for this promotion and a 224 MiB overall replacement raster budget. Larger surfaces, masks, effects and display art have separate paths. The original source pixels still limit detail. This is a stylized remaster.
+
+- Three QHD training replays completed and returned to the title. They covered Shredder and Hun, Leonardo and Raphael, Elite Guard and Usagi. The same warehouse camera before and after the change showed 20 of 36 enhanced map images promoted to 4×. Logged replacement storage at map load rose from 89,728 to 136,004 KiB. These numbers exclude other CPU and GPU allocations.
+- The [12-sheet check](../../../../scripts/qa/roster-textures.ps1) read the local archive using inventory offsets and exercised the [offline raster test](../../../../tests/OfflineTextures.cpp). All twelve base sheets reached 1024×1024. The tests also check transparent edges, silhouette exclusion, monotone lighting, tile borders at both scales and memory fallback.
+- All three in-engine character camera runs completed four fighters each, with game, body, front and angled views. The 12 full-body frames were reviewed. Those frames show the original silhouettes and low-polygon meshes. The checks do not cover every costume, attack, camera angle or lighting setup.
+- The installed package produced 68 distinct 2560×1440 map captures and 136 valid spawn samples. The log showed 1,211 4× and 819 2× map surface loads including repeated resources. Peak logged replacement storage was 165,292 KiB. Map capture suppresses fighter bodies and the HUD. Inspect gameplay separately. Local logs and selected PNGs live under `build/visual-pass`.
+
 The audit regenerates the following table from source. Record gameplay results above it. [Quality](remaster-quality-report.md) · [Issues and follow-up](remaster-known-issues.md)
 
 <!-- generated audit -->

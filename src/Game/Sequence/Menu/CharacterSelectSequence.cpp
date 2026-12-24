@@ -1,9 +1,19 @@
+#include "System/PC/PCLan.hpp"
+#include "System/PC/PCOnline.hpp"
+#include "Game/Component/GameMain/TrainingMaps.hpp"
+#include "Game/Component/GameMain/TrainingProgress.hpp"
+#include "Game/Component/GameMain/StageInfo.hpp"
+#ifdef TARGET_PC
+#include "System/PC/PCPhysicalController.hpp"
+#include "System/PC/PCPhysicalControllerKey.hpp"
+#endif
 #include "CharacterSelectSequence.hpp"
 #include "ShredderPortraitData.hpp"
 #include "PortraitFrame.hpp"
 #include "CustomCharSelectData.hpp"
-#include "rtpng.h"
+#include "Game/Component/GameMain/TrainingArtwork.hpp"
 #include "System/Common/SceneQA.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "System/Common/ContinueQA.hpp"
 #include <vector>
 #include <cstdio>
@@ -260,6 +270,8 @@ private:
     RwTexture*          m_pTextureWaku;
     RwTexture*          m_pTextureBg[5];
     RwTexture*          m_pTextureChr[PLAYERID::ID_MAX];
+    RwTexture*          m_trainingMaps = nullptr;
+    RwTexture*          m_entitySheet = nullptr;
     RwTexture*          m_fullSheets[COUNT_OF(SelectionArt::sheets)] = {};
     RwTexture*          m_pTextureIconSelect;
     RwTexture*          m_pTextureIcon[4];
@@ -301,7 +313,7 @@ CPlayerSelectWorkPool::CPlayerSelectWorkPool(void)
         m_aCharacterInfo[i].m_bLocked = false;
         // The isolated face replay must also exercise secret characters on a
         // fresh test save. Do not write to the save or change normal unlocks.
-        m_aCharacterInfo[i].m_bEnable = SceneQA::Faces()
+        m_aCharacterInfo[i].m_bEnable = (Training::Current().Selecting() || SceneQA::Faces())
             ? PLAYERID::IsImplemented(PLAYERID::VALUE(i))
             : PLAYERID::IsEnabled(PLAYERID::VALUE(i));
         m_aCharacterInfo[i].m_iLockPlayer = -1;
@@ -348,6 +360,10 @@ void CPlayerSelectWorkPool::Attach(void)
 
 void CPlayerSelectWorkPool::Detach(void)
 {
+    if (m_trainingMaps) RwTextureDestroy(m_trainingMaps);
+    if (m_entitySheet) RwTextureDestroy(m_entitySheet);
+    m_entitySheet=nullptr;
+    m_trainingMaps = nullptr;
     for (auto& sheet:m_fullSheets)
     {
         if (sheet) RwTextureDestroy(sheet);
@@ -418,6 +434,7 @@ void CPlayerSelectWorkPool::Move(void)
             if (!m_bDecideCheck && PushStackCharacter(i))
             {
                 UnselectCharacterSearch(i);
+                if (TrainingQA::Coop()) OUTPUT("[OnlineQA] P%d selected %d\n", i+1, pPlayerInfo->m_iCharacterNum);
                 CGameSound::PlaySE(SDCODE_SE(4098));
             };
         }
@@ -519,6 +536,243 @@ void CPlayerSelectWorkPool::Draw(void)
 
     CSprite::PushRenderStates();
 
+    const auto& t = Training::Current();
+    if (t.step != Training::Off)
+    {
+        const bool picking = t.step == Training::Fighter || t.step == Training::Rival;
+        const int cursor = t.step == Training::Fighter ? t.fighter : t.rival;
+        const float oldHeight = CGameFont::GetHeight();
+        auto text = [](const char* str, float x, float y, float h, float limit, bool gold)
+        {
+            float width = CGameFont::GetStringWidth(str, h);
+            if (width > limit) { h *= limit / width; width = limit; }
+            CGameFont::SetHeight(h);
+            CGameFont::SetRGBA(12, 9, 18, 245);
+            CGameFont::Show(str, x-width/2+1.5f, y+2.f);
+            CGameFont::SetRGBA(255, gold ? 219 : 255, gold ? 63 : 255, 255);
+            CGameFont::Show(str, x-width/2, y);
+        };
+        auto banner = [&](float y, float height)
+        {
+            m_sprite.ResetUV();
+            m_sprite.SetTexture(m_pTextureWindow);
+            m_sprite.SetOffset(.5f,.5f);
+            m_sprite.SetRGBA(255,255,255,255);
+            m_sprite.Move(0,y);
+            m_sprite.Resize(CSprite::m_fVirtualScreenW,height);
+            m_sprite.Draw();
+        };
+        auto card=[&](int id,float x,float y,float width,float height,bool selected)
+        {
+            const int tile=id-Training::FighterCount;
+            if (tile<0 || tile>=Training::EntityCount) return;
+            m_sprite.SetOffset(.5f,.5f);
+            m_sprite.ResetUV();
+            m_sprite.SetTexture(m_pTextureWindow);
+            m_sprite.Move(x,y);
+            m_sprite.SetRGBA(255,selected?225:255,selected?93:255,255);
+            m_sprite.Resize(width+9,height+9);
+            m_sprite.Draw();
+            if (m_entitySheet)
+            {
+                const float u=float((tile%10)*384),v=float((tile/10)*448);
+                m_sprite.SetTexture(m_entitySheet);
+                m_sprite.SetUV((u+1)/3840,(v+1)/3584,(u+383)/3840,(v+447)/3584);
+                m_sprite.SetRGBA(255,255,255,255);
+                m_sprite.Resize(width,height);
+                m_sprite.Draw();
+                m_sprite.ResetUV();
+            }
+            else text(Training::Name(id),x,y,15,width,false);
+        };
+        if (t.formation || t.reward)
+        {
+            banner(-170,80);
+            text(t.reward?"CHALLENGE CLEARED":"THE EMBER COURT",0,-167,26,480,true);
+            banner(-8,232);
+            if (t.reward)
+            {
+                for (int i=0;i<3;++i)
+                {
+                    auto choice=t;
+                    choice.rewardIndex=i;
+                    const float x=(i-1)*164.f;
+                    card(choice.RewardPick(),x,-24,128,149,i==t.rewardIndex);
+                    text(Training::Name(choice.RewardPick()),x,83,15,145,i==t.rewardIndex);
+                }
+                text("CHOOSE A CHAMPION FOR THIS TRAINING SESSION",0,139,14,496,true);
+            }
+            else
+            {
+                for (int i=0;i<12;++i)
+                {
+                    const int id=Training::FindEnemy(Training::Lineup[i]);
+                    const float x=(i%6-2.5f)*87.f,y=i<6?-68.f:44.f;
+                    card(id,x,y,69,80,i==0);
+                    char wave[12];
+                    std::snprintf(wave,sizeof(wave),"%02d",i+1);
+                    text(Training::Family(id)==Training::Family(t.fighter)?"SKIP":wave,x,y+54,11,67,false);
+                }
+                text("12 WAVES     /     WIN A CHAMPION",0,139,16,480,true);
+            }
+            banner(184,52);
+            text(t.reward?"LEFT / RIGHT    SELECT      F   CLAIM":"F   START GAUNTLET      ESC   BACK",0,190,14,505,false);
+            CGameFont::SetHeight(oldHeight);
+            CGameFont::SetRGBA(255,255,255,255);
+            CSprite::PopRenderStates();
+            return;
+        }
+        const auto* entity=picking?Training::Entry(cursor):nullptr;
+        if (entity)
+        {
+            int rank=0,total=0;
+            for (int id=Training::FighterCount;id<Training::Total;++id)
+                if (t.Filtered(id)) {++total;if (id==cursor) rank=total;}
+            banner(-15,216);
+            card(cursor,-149,-17,168,196,true);
+            char line[116];
+            std::snprintf(line,sizeof(line),"%s    /    %02d OF %02d",Training::Group(t.group),rank,total);
+            text(line,112,-89,14,260,false);
+            text(entity->name,112,-57,25,284,true);
+            std::snprintf(line,sizeof(line),"%s     /     %s     /     %s",entity->group,entity->style,entity->stage);
+            text(line,112,-31,13,280,false);
+            if (*entity->light)
+                std::snprintf(line,sizeof(line),"F   %s       D   %s       R   %s",entity->light,entity->heavy,entity->special);
+            else std::snprintf(line,sizeof(line),"ESCORT   /   EVASION ONLY");
+            text(line,112,-3,15,277,true);
+            text("E   VIEW MOTIONS",112,24,14,266,false);
+            const bool boss=Training::Matches(cursor,1) || Training::Matches(cursor,6);
+            const bool earned=Training::Earned(cursor) || cursor==t.prize;
+            text(earned?"CHAMPION UNLOCKED":boss?"FREE TRAINING   /   CHAMPION LOCKED":"FREE TRAINING",112,57,14,265,earned);
+            const int radius=Min(4,(total-1)/2);
+            auto copy=t;
+            if (radius) copy.Browse(-radius);
+            for (int i=-radius;i<=radius;++i)
+            {
+                card(copy.Cursor(),i*57.f,126,i?44.f:52.f,i?51.f:61.f,!i);
+                copy.Browse(1);
+            }
+        }
+        else
+        for (int i=0; i<4; ++i)
+        {
+            if (!picking && (i==1 || i==2)) continue;
+            const int id = picking ? cursor/4*4+i : (i==0 ? t.fighter : t.rival);
+            if (Training::Entry(id))
+            {
+                const float x=i?223.f:-223.f;
+                card(id,x,-4,148,174,false);
+                text(Training::Name(id),x,112,17,150,true);
+                continue;
+            }
+            auto& info = m_aPlayerInfo[i];
+            info.m_state = PLAYERINFO::STATE_ACTIVE;
+            info.m_iCursor = info.m_iCursorDisplay = id%4;
+            info.m_iPage = id/4;
+            m_panels[i] = PortraitFrame::Column(15,i);
+            DrawBg(i,false);
+            DrawChr(i);
+            DrawWaku(i);
+            if (picking && cursor==id) DrawIcon(i);
+            text(Training::Name(id),m_panels[i].x,148,17,118,picking && cursor==id);
+        }
+        banner(-172,86);
+        const char* heading = t.step==Training::Fighter ? "1 / 4    YOUR FIGHTER" :
+            t.step==Training::Control ? "2 / 4    OPPONENT" :
+            t.step==Training::Rival ? (t.cpu ? "3 / 4    CPU FIGHTER" : "3 / 4    PLAYER 2 FIGHTER") :
+            "4 / 4    TRAINING ARENA";
+        const bool race=t.step==Training::Arena && CStageInfo::IsRideStage(Training::Map(t.arena).stage);
+        char raceTitle[48];
+        if (race) heading=t.cpu && !Lan::Active() ? "SOLO COIN RUN" : "COIN RACE";
+        if (t.seats>2 && picking)
+        {
+            std::snprintf(raceTitle,sizeof(raceTitle),"COIN RACE    /    PLAYER %d",t.step==Training::Fighter?1:t.choosing+1);
+            heading=raceTitle;
+        }
+        if (t.champions && t.step==Training::Fighter) heading="CHAMPIONS    /    EARNED FORMS";
+        if (t.seats==2 && t.step==Training::Fighter && !Lan::Active() && !RemotePlay::Hosting())
+            text(t.champions?"S   FREE PLAY":"S   CHAMPIONS",235,-164,12,134,false);
+        text(heading,0,-163,21,322,true);
+        if (!picking)
+        {
+            if (t.step==Training::Control)
+            {
+                text(t.cpu ? "- CPU -" : "CPU",0,-28,24,222,t.cpu);
+                text(Lan::Active() ? "LAN P2" : RemotePlay::Hosting() ? "ONLINE P2" : t.cpu ? "PLAYER 2" : "- PLAYER 2 -",0,23,24,230,!t.cpu);
+                text(t.cpu ? "COMPUTER" : Lan::Active() ? "LAN MATCH" : RemotePlay::Hosting() ? "REMOTE MATCH" : "LOCAL MATCH",0,72,15,230,false);
+            }
+            else
+            {
+                char page[40];
+                if (t.seats>2)
+                {
+                    int number=0,total=0;
+                    for (int i=0;i<Training::ArenaCount;++i)
+                        if (CStageInfo::IsRideStage(Training::Map(i).stage))
+                        {
+                            ++total;
+                            if (i==t.arena) number=total;
+                        }
+                    std::snprintf(page,sizeof(page),"TRACK   %02d / %02d",number,total);
+                    // The outside panels show P1 and the last rider.
+                    for (int i=1;i<t.seats-1;++i)
+                    {
+                        char middle[32];
+                        std::snprintf(middle,sizeof(middle),"P%d   %s",i+1,Training::Name(t.riders[i]));
+                        text(middle,(i-(t.seats-1)*.5f)*140.f,148,13,127,true);
+                    }
+                }
+                else std::snprintf(page, sizeof(page), "MAP   %02d / %02d", t.arena+1, Training::ArenaCount);
+                text(page, 0, -89.f, 15.f, 198.f, false);
+                if (m_trainingMaps)
+                {
+                    m_sprite.ResetUV();
+                    m_sprite.SetTexture(m_pTextureWindow);
+                    m_sprite.SetRGBA(255,255,255,255);
+                    m_sprite.SetOffset(.5f,.5f);
+                    m_sprite.Move(0,-5);
+                    m_sprite.Resize(232,134);
+                    m_sprite.Draw();
+                    const float u = (t.arena%8)*384.f, v = (t.arena/8)*216.f;
+                    m_sprite.SetTexture(m_trainingMaps);
+                    m_sprite.SetUV((u+1)/3072.f, (v+1)/1944.f, (u+383)/3072.f, (v+215)/1944.f);
+                    m_sprite.Resize(224,126);
+                    m_sprite.Draw();
+                    m_sprite.ResetUV();
+                }
+                text(Training::Map(t.arena).name, 0, 93.f, 20.f, 225.f, true);
+            }
+        }
+        banner(184,52);
+        const char* help = picking ? "LEFT / RIGHT   FIGHTER     UP / DOWN   PAGE     F   OK     ESC   BACK" :
+            t.step==Training::Control ? "ARROWS   SELECT      F   OK      ESC   BACK" :
+            "LEFT / RIGHT   MAP    UP / DOWN   PAGE    F   START    ESC   BACK";
+        if (picking && t.seats==2) help=entity?
+            "D  HEROES     R  FILTER     ARROWS  BROWSE     F  OK     ESC  BACK":
+            "D  ALL ENTITIES    E  VIEW MOTIONS    ARROWS  BROWSE    F  OK    ESC  BACK";
+        if (entity && !Lan::Active() && !RemotePlay::Hosting())
+            text("/  SEARCH",-241,-164,13,121,false);
+        if (race) help="MOST COINS WINS     LEFT / RIGHT   TRACK     F   START     ESC   BACK";
+        if (race && Lan::Active() && t.cpu) help="CHOOSE LAN P2 FOR A NETWORK RACE     ESC   BACK";
+        else if (race && (t.fighter>=8 || (!t.cpu && t.rival>=8))) help="SELECT ORIGINAL RIDERS ON PAGES 1 OR 2     ESC   BACK";
+        if (t.step==Training::Rival && t.Taken(cursor)) help="ALREADY SELECTED     CHOOSE ANOTHER FIGHTER";
+        if (t.step==Training::Fighter && t.champions && !Training::Earned(t.fighter) && t.fighter!=t.prize)
+            help="LOCKED     CHOOSE AN EARNED FORM OR PRESS S FOR FREE PLAY";
+        if (t.step==Training::Arena && t.cpu && !Lan::Active() && !RemotePlay::Hosting() && Training::ChallengeOpen())
+            text("S   SECRET GAUNTLET",0,135,15,212,true);
+        char search[86];
+        if (t.searching)
+        {
+            std::snprintf(search,sizeof(search),"FIND  %s_     ENTER  DONE    ESC  CLEAR",t.query);
+            help=search;
+        }
+        text(help,0,190,14,566,false);
+        CGameFont::SetHeight(oldHeight);
+        CGameFont::SetRGBA(255,255,255,255);
+        CSprite::PopRenderStates();
+        return;
+    }
+
     static_assert(GAMETYPES::PLAYERS_MAX==4,"Check the bamboo column layout");
     unsigned active=0;
     if (!OriginalCards())
@@ -616,7 +870,7 @@ void CPlayerSelectWorkPool::DrawBg(int32 iPlayerNo, bool bCheckLock)
     {
         if (bCheckLock)
         {
-            if (!m_aCharacterInfo[pPlayerInfo->m_iCursor].m_bLocked)
+            if (!m_aCharacterInfo[GetRealCursor(iPlayerNo)].m_bLocked)
                 return;
 
             m_sprite.SetTexture(m_pTextureBg[0]);
@@ -748,8 +1002,8 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
         m_sprite.SetTexture(m_pTextureIcon[iIconTex]);
         m_sprite.SetOffset(0.5f, 0.5f);
 
-        // StackCharacter reserves a column across pages. Availability belongs to the slot.
-        if (m_aCharacterInfo[i].m_bLocked)
+        // A costume shares its fighter identity across local and network seats.
+        if (m_aCharacterInfo[i+4*m_aPlayerInfo[iPlayerNo].m_iPage].m_bLocked)
             m_sprite.SetRGBA(255, 166, 89, 255);
         else
             m_sprite.SetRGBA(255, 255, 255, 255);
@@ -1003,7 +1257,7 @@ void CPlayerSelectWorkPool::DrawIconEx(int32 iPlayerNo)
 {
     const float badgeY=OriginalCards()?-14.f:PortraitFrame::nameY-13.f;
 
-    if (m_aCharacterInfo[m_aPlayerInfo[iPlayerNo].m_iCursor].m_bLocked)
+    if (m_aCharacterInfo[GetRealCursor(iPlayerNo)].m_bLocked)
         return;
 
     if (GetRealCursor(iPlayerNo) >= 4)
@@ -1145,6 +1399,13 @@ void CPlayerSelectWorkPool::Setting(void)
     
     CTextureManager::SetCurrentTextureSet("charselect");
     
+    if (Training::Current().Selecting())
+    {
+        if (!m_trainingMaps) m_trainingMaps=Training::ReadSheet("../assets/training/maps.png",3072,1944);
+        if (!m_entitySheet) m_entitySheet=Training::Portraits();
+        OUTPUT("[Training] preview sheet loaded=%d\n",int(m_trainingMaps!=nullptr));
+        OUTPUT("[Training] roster sheet loaded=%d\n",int(m_entitySheet!=nullptr));
+    }
     m_pTextureWaku          = CTextureManager::GetRwTexture("chsel_waku");
     m_pTextureBg[0]         = CTextureManager::GetRwTexture("chsel_chbg_none");
     m_pTextureBg[1]         = CTextureManager::GetRwTexture("chsel_chbg_leo");
@@ -1319,7 +1580,9 @@ bool CPlayerSelectWorkPool::PushStackCharacter(int32 iPlayerNo)
     PLAYERINFO* pPlayerInfo = &m_aPlayerInfo[iPlayerNo];
     int32 iCursor = pPlayerInfo->m_iCursor;
 
-    if (m_aCharacterInfo[iCursor].m_bLocked)
+    const int slot = GetRealCursor(iPlayerNo);
+    if (slot < 0 || slot >= PLAYERID::ID_MAX || !m_aCharacterInfo[slot].m_bEnable ||
+        m_aCharacterInfo[slot].m_bLocked)
         return false;
 
     if (pPlayerInfo->m_iCharacterNum >= pPlayerInfo->m_iCharacterMax)
@@ -1334,8 +1597,8 @@ bool CPlayerSelectWorkPool::PushStackCharacter(int32 iPlayerNo)
         };
     };
 
-    m_aCharacterInfo[iCursor].m_iLockPlayer = iPlayerNo;
-    m_aCharacterInfo[iCursor].m_bLocked = true;
+    m_aCharacterInfo[slot].m_iLockPlayer = iPlayerNo;
+    m_aCharacterInfo[slot].m_bLocked = true;
 
     if (IsCostumeTaken(iCursor, m_aCostumeSelect[iPlayerNo]) && (pPlayerInfo->m_iPage == 0))
         pPlayerInfo->m_aStackCostume[pPlayerInfo->m_iCharacterNum] = m_aCostumeSelect[iPlayerNo];
@@ -1364,9 +1627,6 @@ bool CPlayerSelectWorkPool::PopStackCharacter(int32 iPlayerNo)
         pPlayerInfo->m_aStackPlayerID[pPlayerInfo->m_iCharacterNum] = PLAYERID::ID_MAX;
         pPlayerInfo->m_aStackCostume[pPlayerInfo->m_iCharacterNum] = GAMETYPES::COSTUME_NONE;
         
-        if (iChrIndex >= 4)
-            iChrIndex %= 4;
-
         if(iChrIndex >= 0)
         {
             m_aCharacterInfo[iChrIndex].m_bLocked = false;
@@ -1401,7 +1661,7 @@ void CPlayerSelectWorkPool::UnselectCharacterSearch(int32 iPlayerNo)
 
         int32 iReal = GetRealCursor(iPlayerNo);
         bool bEnable = (iReal < PLAYERID::ID_MAX) && m_aCharacterInfo[iReal].m_bEnable;
-        bool bLocked = m_aCharacterInfo[pPlayerInfo->m_iCursor].m_bLocked;
+        bool bLocked = !bEnable || m_aCharacterInfo[iReal].m_bLocked;
 
         if (bEnable && !bLocked)
             break;
@@ -1411,6 +1671,14 @@ void CPlayerSelectWorkPool::UnselectCharacterSearch(int32 iPlayerNo)
 
 bool CPlayerSelectWorkPool::Decide(void)
 {
+    bool taken[PLAYERID::ID_MAX]={};
+    for (const auto& seat:m_aPlayerInfo)
+        for (int j=0;j<seat.m_iCharacterNum;++j)
+        {
+            const int id=seat.m_aStackPlayerID[j];
+            if (id<0 || id>=PLAYERID::ID_MAX || taken[id]) return false;
+            taken[id]=true;
+        }
     CGameData::PlayParam().ClearPlayer();
 
     for (int32 i = 0; i < COUNT_OF(m_aPlayerInfo); ++i)
@@ -1557,7 +1825,10 @@ bool CPlayerSelectWorkPool::DecideCheck(void) const
     for (int32 i = 0; i < COUNT_OF(m_aPlayerInfo); ++i)
         iTotalCharacterNum += m_aPlayerInfo[i].m_iCharacterNum;
 
-    return (iTotalCharacterNum >= m_nChrMax ? true : false);
+    if (Lan::Active())
+        for (unsigned i=0;i<Lan::Players();++i)
+            if (!m_aPlayerInfo[i].m_iCharacterNum) return false;
+    return (iTotalCharacterNum >= m_nChrMax);
 };
 
 
@@ -1705,6 +1976,8 @@ bool CCharacterSelectSequence::OnAttach(const void* pParam)
 {
     CSystem2D::SetLayerDepth(1.01f);
 
+    m_trainingCancelled = false;
+    RemotePlay::AllowInput(!Training::Current().Selecting());
     m_pWorkPool = new CPlayerSelectWorkPool;
     m_pWorkPool->Attach();
 
@@ -1716,6 +1989,9 @@ bool CCharacterSelectSequence::OnAttach(const void* pParam)
     CGameData::Attribute().SetInteractive(true);
     
     UnlockAllControllers();
+    if (Training::Current().Selecting()) CController::Lock(0);
+    else if (Lan::Active())
+        for(unsigned i=0; i<Lan::Players(); ++i) CController::Lock(i);
     m_pWorkPool->LimitCheck();
     
 #ifdef TMNT2_BUILD_EU
@@ -1729,6 +2005,7 @@ bool CCharacterSelectSequence::OnAttach(const void* pParam)
 
 void CCharacterSelectSequence::OnDetach(void)
 {
+    RemotePlay::AllowInput(false);
     CAnim2DSequence::OnDetach();
     
     CGameData::Attribute().SetInteractive(false);
@@ -1750,7 +2027,7 @@ void CCharacterSelectSequence::OnMove(bool bRet, const void* pReturnValue)
     {
     case ANIMSTEP_FADEIN:
         {
-            m_pWorkPool->Move();
+            if (!Training::Current().Selecting()) m_pWorkPool->Move();
             
             if (!CScreenFade::IsFading())
                 CGameSound::PlayBGM(SDCODE_BGM(12321));
@@ -1759,6 +2036,106 @@ void CCharacterSelectSequence::OnMove(bool bRet, const void* pReturnValue)
     
     case ANIMSTEP_DRAW:
         {
+#ifdef TARGET_PC
+            auto& t = Training::Current();
+            if (t.Selecting())
+            {
+                auto tap = CPCPhysicalController::IsKeyTrigger;
+                auto key = [](int mask) { return CController::GetDigitalTrigger(0,mask); };
+                const bool picking=t.step==Training::Fighter || t.step==Training::Rival;
+                const bool catalog=picking && Training::Entry(t.Cursor());
+                const bool local=!Lan::Active() && !RemotePlay::Hosting();
+                if (TrainingQA::Gauntlet() && !Training::ChallengeOpen())
+                    CGameData::Record().Area().SetAreaCleared(Training::GauntletGate,CAreaRecord::CLEAR_ROOT_A);
+                const bool canPlay=!t.champions || Training::Earned(t.fighter) || t.fighter==t.prize;
+                auto launch=[&](){
+                    CGameData::Attribute().SetVirtualPad(CController::CONTROLLER_LOCKED_ON_VIRTUAL);
+                    CGameSound::FadeOut(CGameSound::FADESPEED_SLOW);
+                    BeginFadeOut();
+                };
+                if (t.reward)
+                {
+                    if (tap(DIK_LEFT)) t.rewardIndex=(t.rewardIndex+2)%3;
+                    if (tap(DIK_RIGHT)) t.rewardIndex=(t.rewardIndex+1)%3;
+                    if (tap(DIK_RETURN) || key(CController::DIGITAL_OK))
+                    {
+                        t.prize=t.RewardPick();
+                        t.fighter=t.prize;
+                        t.champions=true;
+                        t.reward=false;
+                        t.step=Training::Fighter;
+                        t.group=0;
+                        t.ClearSearch();
+                    }
+                }
+                else if (t.formation)
+                {
+                    if (tap(DIK_ESCAPE) || key(CController::DIGITAL_CANCEL)) t.formation=false;
+                    else if (tap(DIK_RETURN) || key(CController::DIGITAL_OK)) { t.StartChallenge();launch(); }
+                }
+                else if (t.searching && catalog)
+                {
+                    if (tap(DIK_ESCAPE)) t.ClearSearch();
+                    else if (tap(DIK_RETURN)) t.searching=false;
+                    else if (tap(DIK_BACK)) t.Search(0);
+                    else
+                    {
+                        const int letters[]={DIK_A,DIK_B,DIK_C,DIK_D,DIK_E,DIK_F,DIK_G,DIK_H,DIK_I,
+                            DIK_J,DIK_K,DIK_L,DIK_M,DIK_N,DIK_O,DIK_P,DIK_Q,DIK_R,DIK_S,DIK_T,
+                            DIK_U,DIK_V,DIK_W,DIK_X,DIK_Y,DIK_Z,DIK_SPACE};
+                        for(int i=0;i<27;++i) if(tap(letters[i])) t.Search(i==26?' ':char('A'+i));
+                    }
+                }
+                else if (picking && t.seats==2 && tap(DIK_D)) t.ToggleCatalog();
+                else if (catalog && tap(DIK_R))
+                {
+                    t.ClearSearch(); t.group=(t.group+1)%8;
+                    if (!Training::Matches(t.Cursor(),t.group)) t.Browse(1);
+                }
+                else if (catalog && local && tap(DIK_SLASH))
+                {
+                    t.group=0;t.ClearSearch();t.searching=true;
+                }
+                else if (picking && t.seats==2 && tap(DIK_E)) {t.Preview();launch();}
+                else if (local && t.step==Training::Fighter && tap(DIK_S)) t.champions=!t.champions;
+                else if (local && t.step==Training::Arena && t.cpu && tap(DIK_S) && Training::ChallengeOpen() && canPlay)
+                {
+                    t.formation=true;
+                }
+                else if (tap(DIK_ESCAPE) || key(CController::DIGITAL_CANCEL))
+                {
+                    t.Back();
+                    if (t.step==Training::Off) { m_trainingCancelled=true; BeginFadeOut(); }
+                    CGameSound::PlaySE(SDCODE_SE(4097));
+                }
+                else if (tap(DIK_RETURN) || key(CController::DIGITAL_OK))
+                {
+                    CGameSound::PlaySE(SDCODE_SE(4098));
+                    if (t.step==Training::Arena && CStageInfo::IsRideStage(Training::Map(t.arena).stage) &&
+                        ((Lan::Active() && t.cpu) || t.fighter>=8 || (!t.cpu && t.rival>=8))) break;
+                    if (t.step==Training::Fighter && !canPlay) break;
+                    const bool start=t.Confirm();
+                    if (t.seats>2 && t.step==Training::Arena)
+                        while (!CStageInfo::IsRideStage(Training::Map(t.arena).stage)) t.Cycle(1);
+                    if (start) launch();
+                }
+                else
+                {
+                    int delta = key(CController::DIGITAL_LLEFT) ? -1 : key(CController::DIGITAL_LRIGHT) ? 1 :
+                                key(CController::DIGITAL_LUP) ? -4 : key(CController::DIGITAL_LDOWN) ? 4 : 0;
+                    if (delta)
+                    {
+                        if (t.seats>2 && t.step==Training::Arena)
+                        {
+                            do { t.Cycle(delta>0?1:-1); } while (!CStageInfo::IsRideStage(Training::Map(t.arena).stage));
+                        }
+                        else t.Cycle(delta);
+                        CGameSound::PlaySE(SDCODE_SE(4100));
+                    }
+                }
+                break;
+            }
+#endif
             m_pWorkPool->Move();
 
             if (m_pWorkPool->IsReturnCheck())
@@ -1800,7 +2177,7 @@ void CCharacterSelectSequence::OnMove(bool bRet, const void* pReturnValue)
 
     case ANIMSTEP_END:
         {
-            if (m_pWorkPool->IsReturnCheck())
+            if (m_trainingCancelled || m_pWorkPool->IsReturnCheck())
                 Ret(reinterpret_cast<const void*>(PROCLABEL_SEQ_TITLE));
             else
                 Ret();

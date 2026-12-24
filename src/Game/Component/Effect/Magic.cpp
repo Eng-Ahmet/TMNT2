@@ -1,3 +1,4 @@
+#include "Game/Component/GameMain/Training.hpp"
 #include "Magic.hpp"
 #include "Tracer.hpp"
 #include "MagicManager.hpp"
@@ -1027,7 +1028,9 @@ void CMagic::Vanishing(RwV3d* pvPosition)
 
         if (std::strlen(m_szVanishMagicName) > 0)
         {
-            CMagicManager::Play(m_szVanishMagicName, pvPosition, &m_movement.m_vVelocity, nullptr, true);
+            // The follow-up explosion belongs to the same fighter as the sword.
+            auto* caster = Training::Active() ? PlayerOwnerOrNull(m_hParentObj) : nullptr;
+            CMagicManager::Play(m_szVanishMagicName, pvPosition, &m_movement.m_vVelocity, caster, true);
             VanishingSE();
         };
     };

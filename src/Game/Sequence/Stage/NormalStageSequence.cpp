@@ -1,3 +1,4 @@
+#include "Game/Component/GameMain/Training.hpp"
 #include "NormalStageSequence.hpp"
 #include "NormalStageSeqState.hpp"
 
@@ -50,7 +51,7 @@ void CNormalStageSequence::OnStateDetached(STATE state)
             STAGEID::VALUE idStage = CGameData::PlayParam().GetStage();
             CGameSound::PlayBGM(SDCODE_BGM(CStageInfo::GetBgmNo(idStage)));
 
-            ChangeState(STATE_INTRO);
+            ChangeState(Training::Active() ? STATE_PLAY : STATE_INTRO);
         }
         break;
 

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Battle Nexus · Player 2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e5eee7;background:#0b100f;font:16px system-ui,sans-serif}
+main{width:min(100%,160vh,1600px);margin:auto;padding:12px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+b{color:#bbf471;letter-spacing:.1em}button{border:1px solid #536257;background:#1a241e;color:inherit;padding:.6em 1em;border-radius:6px;cursor:pointer}
+section{margin:12px 0;aspect-ratio:16/9;display:grid;place-items:center;background:#050707;position:relative;overflow:hidden}
+img{display:block;width:100%;height:100%;object-fit:contain;position:absolute}img:not([src]){display:none}
+p{padding:10px;text-align:center}footer{color:#b5c3bb;font-size:14px;justify-content:flex-start}kbd{color:#fff;font:bold 14px monospace}span{margin-right:auto}button:hover{border-color:#bbf471}
+</style>
+<main><header><b>PLAYER 2</b><span id="status">Connecting…</span><button id="full">Full screen</button><button id="retry">Reconnect</button></header>
+<section id="view"><p id="prompt">Open the invite from the host to join.</p><img alt="Live game"></section>
+<footer><div><kbd>Arrows</kbd> Move</div><div><kbd>Enter</kbd> Join story</div><div><kbd>F</kbd> Attack / OK</div><div><kbd>D</kbd> Heavy</div><div><kbd>Space</kbd> Jump / Back</div><div><kbd>R</kbd> Shot</div><div><kbd>S</kbd> Guard</div><div><kbd>A</kbd> Dash</div><div><kbd>Q</kbd> Switch</div></footer></main>
+<script>
+const $=s=>document.querySelector(s), screenImage=$("img"), state=$("#status");
+const invite=location.hash.slice(1);
+history.replaceState(null,"",location.pathname);
+let ws,held=0,ready=false,url="";
+const buttons={ArrowUp:1,ArrowDown:2,ArrowLeft:4,ArrowRight:8,KeyR:16,KeyF:32,KeyD:64,Space:128,Enter:512,KeyA:1024,KeyQ:2048,KeyS:8192};
+function send(){if(ready&&ws.readyState===1&&ws.bufferedAmount<1024)ws.send(String(held))}
+function clearKeys(){held=0;send()}
+function connect(){
+  if(!/^[a-f0-9]{32}$/.test(invite)){state.textContent="Invite required";return}
+  if(ws)ws.close();
+  ready=false;held=0;screenImage.removeAttribute("src");
+  state.textContent="Connecting…";
+  const socket=ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/play");
+  let busy=false;
+  socket.onopen=()=>socket.send(invite);
+  socket.onmessage=({data})=>{
+    if(socket!==ws)return;
+    if(data==="busy"){busy=true;return}
+    if(data==="ready"){ready=true;state.textContent="Connected";$("#prompt").textContent="Waiting for video…";send();return}
+    if(!ready||!(data instanceof Blob))return;
+    if(url)URL.revokeObjectURL(url);
+    url=URL.createObjectURL(new Blob([data],{type:"image/jpeg"}));
+    screenImage.src=url;
+  };
+  socket.onclose=()=>{if(socket===ws){ready=false;held=0;state.textContent=busy?"Seat occupied":"Disconnected";screenImage.removeAttribute("src");$("#prompt").textContent="Reconnect or ask the host for a new invite."}};
+}
+for(const type of ["keydown","keyup"])addEventListener(type,e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||!buttons[e.code])return;
+ e.preventDefault();if(e.repeat)return;
+ held=type==="keydown"?held|buttons[e.code]:held&~buttons[e.code];send();
+});
+addEventListener("blur",clearKeys);document.addEventListener("visibilitychange",clearKeys);
+addEventListener("pagehide",()=>{clearKeys();if(ws)ws.close()});
+$("#full").onclick=()=>$("#view").requestFullscreen();
+$("#retry").onclick=connect;setInterval(send,100);connect();
+</script></html>

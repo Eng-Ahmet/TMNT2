@@ -1,4 +1,6 @@
 #include "PCFramework.hpp"
+#include "LanPanel.inl"
+#include "LanLobby.inl"
 #include "PCTypedefs.hpp"
 #include "PCSpecific.hpp"
 #include "PCSystem.hpp"
@@ -187,7 +189,11 @@ void CPCFramework::Render(void)
     if (m_pGraphicsDevice->RenderBegin())
     {
         if (!m_pFrameSkipController->IsSkip())
+        {
             m_pProcessDispatcher->Draw();
+            if (Lan::Lobby()) DrawLanLobby();
+            else DrawLanPanel();
+        }
 
         m_pGraphicsDevice->RenderEnd();
     };

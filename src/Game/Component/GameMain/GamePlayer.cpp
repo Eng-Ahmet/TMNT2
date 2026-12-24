@@ -1,3 +1,5 @@
+#include "Game/Component/GameMain/Training.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "GamePlayer.hpp"
 #include "GameProperty.hpp"
 #include "GameEvent.hpp"
@@ -377,12 +379,14 @@ PLAYERTYPES::STATUS CGamePlayer::GetStatus(void) const
 
 int32 CGamePlayer::GetHPMax(void) const
 {
+    if (Training::Active() && IsAlive()) return Training::MaxHP;
     return (IsAlive() ? m_property.GetHPMax() : 0);
 };
 
 
 int32 CGamePlayer::GetHP(void) const
 {
+    if (Training::Active() && IsAlive() && m_nNo >= 0 && m_nNo < 2) return Training::Current().hp[m_nNo];
     return (IsAlive() ? m_property.GetHP() : 0);
 };
 
@@ -416,6 +420,17 @@ int32 CGamePlayer::AddHP(int32 iHP)
 {
     if (!IsAlive())
         return 0;
+
+    if (Training::Active() && m_nNo >= 0 && m_nNo < 2)
+    {
+        auto& t = Training::Current();
+        if (!m_nDamageNegationCount && iHP < 0 && t.ApplyDamage(m_nNo, -iHP))
+        {
+            if (m_nNo==1 && TrainingQA::Sample().active) TrainingQA::Sample().damage-=iHP;
+            OUTPUT("[Training] hit P%d damage=%d HP=%d/%d\n",m_nNo+1,-iHP,t.hp[0],t.hp[1]);
+        }
+        return t.hp[m_nNo];
+    }
 
     if (!isInvincible() || (iHP > 0))
     {

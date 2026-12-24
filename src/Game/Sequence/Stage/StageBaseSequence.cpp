@@ -1,3 +1,5 @@
+#include "System/PC/PCOnline.hpp"
+#include "Game/Component/GameMain/Training.hpp"
 #include "StageBaseSequence.hpp"
 #include "StageSeqState.hpp"
 
@@ -31,6 +33,7 @@ CStageBaseSequence::~CStageBaseSequence(void)
 
 bool CStageBaseSequence::OnAttach(const void* pParam)
 {
+    RemotePlay::AllowInput(!Training::Active() || !Training::Current().cpu);
     m_GameStage.Initialize();
     setupState();
 
@@ -50,6 +53,7 @@ bool CStageBaseSequence::OnAttach(const void* pParam)
 
 void CStageBaseSequence::OnDetach(void)
 {
+    RemotePlay::AllowInput(false);
 	EnableStickToDirButton(true);
 
     CLoadingDisplay::Stop(this);

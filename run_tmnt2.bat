@@ -53,10 +53,55 @@ if errorlevel 1 (
 echo Starting TMNT 2: Battle Nexus - Expanded Edition ^(windowed debug-log mode^)...
 cd /d "%GAME_DIR%"
 set "AA=-msaa4"
-set "DETAIL=-detail2x"
+set "DETAIL=-detail2x -sharp"
 if /I "%~1"=="native" set "DETAIL=-native"
 if /I "%~1"=="noaa" set "AA="
-start "" "%DST_EXE%" -wnd -noeval -dbg %AA% %DETAIL%
+if /I "%~1"=="soft" set "DETAIL=-detail2x"
+set "LAN_BUTTON="
+if exist "%ROOT_DIR%build\kora-target\release\tmnt-lan.exe" set "LAN_BUTTON=-lanavailable"
+set "TMNT_LAN_DISCONNECTED="
+if /I "%~1"=="lan" goto lan
+if /I "%~1"=="online" if "%~2"=="" goto lan
+if /I "%~1"=="online" goto online
+if /I "%~1"=="stream" goto online
+:offline
+set "TMNT_LAN_DISCONNECTED="
+start "" /wait "%DST_EXE%" -wnd -noeval -dbg -qhd %AA% %DETAIL% %LAN_BUTTON%
+if "%errorlevel%"=="42" goto lan
 
+endlocal
+exit /b 0
+
+:lan
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%scripts\lan.ps1"
+if "%errorlevel%"=="43" goto offline
+if "%errorlevel%"=="44" (
+    set "TMNT_LAN_DISCONNECTED=1"
+    goto lan
+)
+if errorlevel 1 (
+    echo Check that both the game and LAN launcher have been built.
+    pause
+    exit /b 1
+)
+endlocal
+exit /b 0
+
+:online
+set "HOST_EXE=%ROOT_DIR%build\kora-target\release\tmnt-session.exe"
+if not exist "%HOST_EXE%" (
+    echo Build the server from the repository root with scripts\build-online.ps1
+    pause
+    exit /b 1
+)
+set "GUEST=-guestqhd"
+if /I "%~3"=="compact" set "GUEST="
+echo Player 2 needs the private invite in this console. Keep it open.
+"%HOST_EXE%" "%~2" -wnd -noeval -dbg -qhd %AA% %DETAIL% %GUEST%
+if errorlevel 1 (
+    echo Host failed. Check your private IPv4 address and TCP port 7582.
+    pause
+    exit /b 1
+)
 endlocal
 exit /b 0

@@ -15,6 +15,7 @@ private:
         STEP_STAGERUN,
         STEP_STAGEEND,
         STEP_RESULT,
+        STEP_CHAMPION,
         STEP_ENBU,
         STEP_UNLOCK,
         STEP_AREAMOVIEOUT,
@@ -42,6 +43,10 @@ private:
     void callMovieSequence(MVNAME mvname);
 
 private:
+    unsigned m_priorForms=0;
+    int m_awards[4]={};
+    int m_awardCount=0;
+    RwTexture* m_portraits=nullptr;
     STAGEID::VALUE  m_idLastStage;
     STEP            m_step;
     int32           m_substep;

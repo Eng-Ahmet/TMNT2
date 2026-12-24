@@ -1,5 +1,9 @@
+#include "System/PC/PCLan.hpp"
+#include <cstdlib>
+#include "System/PC/PCOnline.hpp"
 #include "PCPhysicalController.hpp"
 #include "PCSpecific.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "System/Common/SceneQA.hpp"
 #include "System/Common/ContinueQA.hpp"
 
@@ -164,7 +168,8 @@ void CPCKeyboardController::Update(void)
 {
     Clear();
 
-    if (!AcquireDevice(m_pDIDevice))
+    bool acquired = AcquireDevice(m_pDIDevice);
+    if (!acquired && !Lan::Active() && !TrainingQA::Entities())
     {
         m_info.m_eState = CController::STATE_UNCONNECT;
         IPhysicalController::Update();
@@ -175,13 +180,133 @@ void CPCKeyboardController::Update(void)
 
     std::memcpy(m_keybufferPrev, m_keybufferCurr, sizeof(m_keybufferCurr));
     std::memset(m_keybufferCurr, 0x00, sizeof(m_keybufferCurr));
-    if (FAILED(m_pDIDevice->GetDeviceState(sizeof(m_keybufferCurr), m_keybufferCurr)))
+    if (acquired && FAILED(m_pDIDevice->GetDeviceState(sizeof(m_keybufferCurr), m_keybufferCurr)) && !Lan::Active() && !TrainingQA::Entities())
     {
         IPhysicalController::Update();
         return;
     };
 
-    if (SceneQA::Enabled())
+    if (TrainingQA::Enabled() && !Lan::Lobby())
+    {
+        // Use the ordinary menu and input mappings in an isolated runtime.
+        std::memset(m_keybufferCurr,0,sizeof(m_keybufferCurr));
+        const int scene=SceneQA::Scene(), f=SceneQA::Frame();
+        const auto& run=TrainingQA::State();
+        auto press=[&](int code,int first,int length=2){
+            if (f>=first && f<first+length) m_keybufferCurr[code]=0x80;
+        };
+        bool local=CConfigure::CheckArg("localqa"), third=CConfigure::CheckArg("thirdqa");
+        if (TrainingQA::Entities() && !TrainingQA::Strikes())
+        {
+            const int tick=TrainingQA::Replay();
+            auto key=[&](int code,int first,int length=2) {
+                if (tick>=first && tick<first+length) m_keybufferCurr[code]=0x80;
+            };
+            key(DIK_RIGHT,94,15); key(DIK_J,94,15);
+            key(DIK_F,115); key(DIK_U,115);
+            key(DIK_D,165); key(DIK_O,165);
+            key(DIK_R,205); key(DIK_P,205);
+            key(DIK_F5,243);
+        }
+        if (scene<=1 && run.menu<0 && f%55==30) press(DIK_RETURN,f);
+        if (scene==1 && run.menu>=0)
+        {
+            const bool lanEntry=CConfigure::CheckArg("lanentryqa");
+            if (!run.selected)
+            {
+                press(DIK_DOWN,run.menu+10);
+                press(DIK_DOWN,run.menu+24);
+                if (lanEntry) press(DIK_DOWN,run.menu+38);
+            }
+            else press(DIK_F,run.menu+(lanEntry?68:44));
+        }
+        if (TrainingQA::Catalog() && scene==2 && !TrainingQA::Visits())
+        {
+            if (!CConfigure::CheckArg("heroqa"))
+            {
+                press(DIK_D,103);
+                press(DIK_RIGHT,122);
+            }
+            if (TrainingQA::Viewer()) press(DIK_E,158);
+            else
+            {
+                press(DIK_F,155);press(DIK_F,205);
+                press(DIK_D,226);press(DIK_F,245);
+                press(DIK_R,281);press(DIK_F,303);press(TrainingQA::Gauntlet()?DIK_S:DIK_F,345);
+                if (TrainingQA::Gauntlet()) press(DIK_F,391);
+            }
+        }
+        else if (TrainingQA::Catalog() && scene==4)
+        {
+            press(DIK_RIGHT,137);press(DIK_RIGHT,166);
+            press(DIK_NUMPAD6,152);press(DIK_NUMPAD2,171);press(DIK_NUMPAD4,185);
+            press(DIK_F,193);press(DIK_F,211);
+            if (!TrainingQA::Gauntlet()) press(DIK_ESCAPE,TrainingQA::Viewer()?250:432);
+        }
+        else if (TrainingQA::Catalog() && scene==2) {}
+        else if (TrainingQA::Coop())
+        {
+            if (scene==2)
+            {
+                press(DIK_RETURN, 115);
+                if (!Lan::Active() || Lan::Players()<4) press(DIK_F, 152);
+                if (!Lan::Active() || Lan::Players()==2) press(DIK_F, 183);
+                if (f >= 345 && f % 55 == 20) press(DIK_F, f, 1);
+            }
+            if (scene==4 && f < 120 && f % 30 == 10) press(DIK_F, f, 1);
+        }
+        else if (scene==2 && TrainingQA::RosterLan())
+        {
+            press(DIK_D,103);press(DIK_RIGHT,122);
+            press(DIK_F,155);press(DIK_RIGHT,175);press(DIK_F,205);
+            press(DIK_F,327);
+        }
+        else if (scene==2 && CConfigure::CheckArg("raceqa"))
+        {
+            press(DIK_F,125);
+            if (Lan::Players()==2)
+            {
+                press(DIK_RIGHT,175);
+                press(DIK_F,205);
+                press(DIK_F,260);
+                press(DIK_DOWN,295);
+            }
+            else
+            {
+                press(DIK_F,170);
+                press(DIK_F,205);
+                if (Lan::Players()==4) press(DIK_F,245);
+                const char* course=std::getenv("TMNT_QA_COURSE");
+                if (course && *course>='1' && *course<='5')
+                    for (int i=1;i<*course-'0';++i) press(DIK_RIGHT,247+i*14);
+            }
+            press(DIK_F,327);
+        }
+        else if (scene==2)
+        {
+            if (!local) press(DIK_UP,105);
+            if (third) {press(DIK_RIGHT,117); press(DIK_RIGHT,129);}
+            press(DIK_F,155);
+            if (local) press(DIK_RIGHT,175);
+            press(DIK_F,205);
+            if (!local) press(DIK_UP,225);
+            if (!local && !third) {press(DIK_RIGHT,237); press(DIK_RIGHT,249);}
+            press(DIK_F,278);
+            if (local) press(DIK_RIGHT,295);
+            if (third) {press(DIK_RIGHT,295); press(DIK_RIGHT,308);}
+            press(DIK_F,327);
+        }
+        if (!TrainingQA::Entities() && !TrainingQA::Catalog() && scene==4 && !run.returned && !TrainingQA::MapSweep() && !TrainingQA::Coop())
+        {
+            if (local && !RemotePlay::Hosting()) { press(DIK_J,115,22); press(DIK_U,145); press(DIK_H,330); }
+            if (third) press(DIK_D,12,82);
+            press(DIK_F,181); press(DIK_F,195); press(DIK_F,209);
+            press(DIK_SPACE,266); press(DIK_F,278);
+            press(DIK_F5,385);
+            if (!CConfigure::CheckArg("raceqa")) press(DIK_ESCAPE,460);
+        }
+    }
+    else if (SceneQA::Enabled() && !Lan::Lobby())
     {
         // Keep desktop keystrokes out of the isolated replay. Normal play
         // and all other test modes retain the actual DirectInput buffer.
@@ -272,6 +397,41 @@ void CPCKeyboardController::Update(void)
             press(DIK_D,460,7); press(DIK_D,510,94); press(DIK_S,616,40);
             press(DIK_NUMPAD4,660,54); press(DIK_F,687); press(DIK_F,704); press(DIK_E,775);
         }
+    }
+    if (Lan::Active())
+    {
+        if (TrainingQA::Enabled() && Lan::Guest())
+        {
+            std::memset(m_keybufferCurr,0,sizeof(m_keybufferCurr));
+            int f=SceneQA::Frame();
+            auto press=[&](int code,int first,int length=2) {
+                if (f>=first && f<first+length) m_keybufferCurr[code]=0x80;
+            };
+            if (TrainingQA::RosterLan() && SceneQA::Scene()==2)
+            {
+                press(DIK_D,224);
+                press(DIK_F,243); // already selected by P1
+                press(DIK_RIGHT,269);
+                press(DIK_F,293);
+            }
+            if (TrainingQA::Coop() && SceneQA::Scene()==2)
+            {
+                press(DIK_RETURN,210);
+                if (Lan::Players()<4) press(DIK_RIGHT,226);
+                if (Lan::Players()<4 && Lan::Seat()==2) press(DIK_RIGHT,237);
+                press(DIK_F,250);
+                press(DIK_F,280);
+                if (f>310 && f%40==0) press(DIK_F,f,1);
+            }
+            if (SceneQA::Scene()==4)
+            {
+                press(Lan::Seat()==3 ? DIK_UP : Lan::Seat()==4 ? DIK_DOWN : DIK_LEFT,115,22);
+                press(DIK_F,145);
+                press(DIK_SPACE,330);
+                press(DIK_TAB,75);
+            }
+        }
+        Lan::Controls(m_keybufferCurr,sizeof(m_keybufferCurr));
     }
     uint32 digital = 0;
     
@@ -830,6 +990,22 @@ label_failure:
 };
 
 
+// A remote guest is an in-game physical port. No operating-system key
+// events are sent. The host keyboard stays on port zero while hosting.
+class CRemoteController final : public IPhysicalController
+{
+public:
+    explicit CRemoteController(int port) { m_info.m_iPhysicalPort = port; }
+    void Close() override { delete this; }
+    void Update() override
+    {
+        Clear();
+        m_info.m_eState = CController::STATE_CONNECT;
+        m_info.m_digital = RemotePlay::ReadPad(m_info.m_iPhysicalPort);
+        IPhysicalController::Update();
+    }
+};
+
 /*static*/ int32 CPCPhysicalController::PHYSICALCONTROLLER_MAX = 3;
 
 
@@ -841,7 +1017,8 @@ label_failure:
                                     reinterpret_cast<LPVOID*>(&s_pDirectInput8), NULL);
     if (SUCCEEDED(hr))
     {
-        hr = s_pDirectInput8->EnumDevices(DI8DEVCLASS_ALL, EnumDeviceCallback, NULL, 0);
+        if (!RemotePlay::Start())
+            hr = s_pDirectInput8->EnumDevices(DI8DEVCLASS_ALL, EnumDeviceCallback, NULL, 0);
         if (SUCCEEDED(hr))
         {
             s_pPCKeyboardController = new CPCKeyboardController(s_JoystickInfo.m_nJoystickCnt);
@@ -849,7 +1026,7 @@ label_failure:
             {
                 if (s_pPCKeyboardController->Start())
                 {
-                    PHYSICALCONTROLLER_MAX = ++s_JoystickInfo.m_nJoystickCnt;
+                    PHYSICALCONTROLLER_MAX = Lan::Active() ? 4 : RemotePlay::Hosting() ? 2 : ++s_JoystickInfo.m_nJoystickCnt;
                     return true;
                 };
             };
@@ -918,6 +1095,7 @@ label_failure:
     if (KeyboardController().Info().m_iPhysicalPort != iController)
     {
         ASSERT(iController < PHYSICALCONTROLLER_MAX);
+        if (RemotePlay::Hosting()) return new CRemoteController(iController);
         pPhysicalController = new CPCGamepadController(iController);
     };
 

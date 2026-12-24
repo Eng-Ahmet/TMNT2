@@ -1,5 +1,6 @@
 #include <cstdio>
 #include <chrono>
+#include "System/Common/TrainingQA.hpp"
 #include "System/Common/EnemyQA.hpp"
 #include "System/Common/GalleryQA.hpp"
 #include "System/Common/ContinueQA.hpp"
@@ -15,6 +16,7 @@ static const char* FaceDirectory()
 
 static FILE* OpenSceneTimes()
 {
+    if (TrainingQA::Enabled()) return nullptr;
     if (ContinueQA::Enabled())
     {
         char path[160];
@@ -60,7 +62,13 @@ static bool CaptureScene(int scene,int frame)
         D3DLOCKED_RECT lock={};
         if (FAILED(staging->LockRect(&lock,nullptr,D3DLOCK_READONLY))) break;
         char file[160];
-        if (ContinueQA::Enabled())
+        if (TrainingQA::Entities())
+            std::snprintf(file,sizeof(file),"entity-%03d-%03d.bmp",TrainingQA::Slot("TMNT_QA_FIRST",12),frame);
+        else if (TrainingQA::MapSweep())
+            std::snprintf(file,sizeof(file),"map-%02d.bmp",TrainingQA::State().map);
+        else if (TrainingQA::Enabled())
+            std::snprintf(file,sizeof(file),"training-%d-%04d.bmp",scene,frame);
+        else if (ContinueQA::Enabled())
         {
             std::snprintf(file,sizeof(file),"../fullcards/%s/roster-%d-%04d.bmp",FaceDirectory(),scene,frame);
         }
@@ -124,6 +132,54 @@ static void MeasureScene()
         if (f%60==0) std::fflush(times);
     }
     prev=scene; last=now;
+    if (TrainingQA::Enabled())
+    {
+        if (TrainingQA::Entities())
+        {
+            if (TrainingQA::Strikes())
+            {
+                if (TrainingQA::Sample().done || f>6500 || TrainingQA::State().returned)
+                    PostMessage(CPCSpecific::m_hWnd,WM_CLOSE,0,0);
+                return;
+            }
+            int& frame=TrainingQA::Replay();
+            if (frame>=0)
+            {
+                if (frame==52 || frame==82 || frame==138 || frame==225) CaptureScene(scene,frame);
+                if (++frame==260) OUTPUT("[Roster] QA complete\n");
+                if (frame>=260) PostMessage(CPCSpecific::m_hWnd,WM_CLOSE,0,0);
+            }
+            if (f>1100 || TrainingQA::State().returned) PostMessage(CPCSpecific::m_hWnd,WM_CLOSE,0,0);
+            return;
+        }
+        if (TrainingQA::MapSweep())
+        {
+            auto& run = TrainingQA::State();
+            if (run.frames >= 0 && !run.captured && ++run.frames >= 100)
+            {
+                run.captured = CaptureScene(scene, f);
+                run.frames = -1;
+            }
+            if (run.returned || f > 24000) PostMessage(CPCSpecific::m_hWnd,WM_CLOSE,0,0);
+            return;
+        }
+        if (TrainingQA::Gauntlet() && ((scene==2 && f==376) || (scene==4 && (f==52 || f==75)))) CaptureScene(scene,f);
+        if (TrainingQA::Catalog() && TrainingQA::Visits() && scene==2 && f>=133)
+        {
+            CaptureScene(8,f);
+            PostMessage(CPCSpecific::m_hWnd,WM_CLOSE,0,0);
+            return;
+        }
+        if (scene==1 && CConfigure::CheckArg("lanentryqa") && TrainingQA::State().selected &&
+            f==TrainingQA::State().menu+54) CaptureScene(7,4);
+        if ((scene==2 && (f==143 || f==197 || f==268 || f==318)) ||
+            (scene==4 && (f==112 || f==220 || f==295 || f==430)))
+            CaptureScene(scene,f);
+        if (scene==4 && CConfigure::CheckArg("raceqa") && f==850) CaptureScene(scene,f);
+        if (TrainingQA::State().returned || f>=(TrainingQA::Gauntlet()?7600:TrainingQA::FullRace()?15000:CConfigure::CheckArg("raceqa")?1750:1000) || (TrainingQA::Coop() && scene==4 && (Lan::Active() ? Lan::Frame()>=820 : f>=465)))
+            PostMessage(CPCSpecific::m_hWnd,WM_CLOSE,0,0);
+        return;
+    }
     if (ContinueQA::Enabled())
     {
         auto& run=ContinueQA::State();

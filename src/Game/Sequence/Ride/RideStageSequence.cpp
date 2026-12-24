@@ -1,6 +1,8 @@
 #include "RideStageSequence.hpp"
 #include "RideStageSeqState.hpp"
 #include "RideStage.hpp"
+#include "CoinRaceHUD.inl"
+#include "Game/Component/GameMain/Training.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/StageInfo.hpp"
@@ -58,7 +60,10 @@ void CRideStageSequence::OnDraw(void) const
     CStageBaseSequence::OnDraw();
 
     if (GetState() == STATE_PLAY)
+    {
         CRideStage::Draw();
+        if (Training::Current().step==Training::Racing) CoinRace::Draw();
+    }
 };
 
 

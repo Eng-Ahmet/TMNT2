@@ -1,3 +1,7 @@
+#include "System/PC/PCLan.hpp"
+#include "Game/Component/GameMain/TrainingMaps.hpp"
+#include "Game/Component/GameMain/StageInfo.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "GameMainSequence.hpp"
 
 #include "Game/Component/Menu/MessageWindow.hpp"
@@ -204,7 +208,20 @@ void CGameMainSequence::OnMove(bool bRet, const void* pReturnValue)
                 if (!CGameSound::IsLoadEnd())
                     break;
 
-                const int32 iFirstLabel = PROCLABEL_SEQ_SAVELOADCHECK;
+                if (Lan::Lobby())
+                {
+                    CScreen::SetFlipEnable(true);
+                    Lan::Loaded();
+                    break;
+                }
+                if (Lan::Active() && !Lan::LoadStory())
+                {
+                    Lan::Request(44);
+                    break;
+                }
+                const int32 iFirstLabel = Lan::Active()
+                    ? (TrainingQA::Coop() ? PROCLABEL_SEQ_CHARASELECT : PROCLABEL_SEQ_TITLE)
+                    : PROCLABEL_SEQ_SAVELOADCHECK;
 
                 m_iLabelNext = iFirstLabel;
                 m_iLabelPrev = iFirstLabel;
@@ -265,6 +282,21 @@ int32 CGameMainSequence::Branch(int32 iLabel)
 		break;
 
     case PROCLABEL_SEQ_SAVELOADCHECK:
+        if (TrainingQA::Entities())
+        {
+            auto& t=Training::Current();
+            t.step=Training::Playing;
+            t.fighter=TrainingQA::Slot("TMNT_QA_FIRST",12);
+            t.rival=TrainingQA::Slot("TMNT_QA_SECOND",0);
+            t.cpu=false;
+            t.arena=0;
+            if (TrainingQA::Strikes() && t.fighter==Training::FindEnemy(75))
+                for (int i=0;i<Training::ArenaCount;++i)
+                    if (Training::Map(i).stage==STAGEID::ID_ST42NB) t.arena=i;
+            if (!t.Unique()) {TrainingQA::State().returned=true;return PROCLABEL_SEQ_TITLE;}
+            return Branch(PROCLABEL_SEQ_CHARASELECT);
+        }
+        if (Lan::Active()) return TrainingQA::Coop() ? PROCLABEL_SEQ_CHARASELECT : PROCLABEL_SEQ_TITLE;
 #if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
         if (GalleryQA::Enabled())
         {
@@ -284,6 +316,17 @@ int32 CGameMainSequence::Branch(int32 iLabel)
 #endif /* _DEBUG */
 
     case PROCLABEL_SEQ_LOGODISP:
+        if (TrainingQA::Coop()) return PROCLABEL_SEQ_CHARASELECT;
+        if (TrainingQA::MapSweep())
+        {
+            int first = TrainingQA::FirstMap();
+            if (first < 0 || first >= Training::ArenaCount) return PROCLABEL_SEQ_TITLE;
+            auto& t = Training::Current();
+            t.step = Training::Playing;
+            t.cpu = false;
+            TrainingQA::State().map = t.arena = first;
+            return Branch(PROCLABEL_SEQ_CHARASELECT);
+        }
         return BranchMovie(iLabel);
 
     case PROCLABEL_SEQ_TITLE:
@@ -306,7 +349,100 @@ int32 CGameMainSequence::Branch(int32 iLabel)
     case PROCLABEL_SEQ_ENDING:
         return PROCLABEL_SEQ_TITLE;
 
+    case PROCLABEL_SEQ_RIDESTAGE:
+        if (Training::Current().step==Training::Racing)
+        {
+            CGameData::PopRecord();
+            CGameData::PlayParam().Clear();
+            if (!TrainingQA::Enabled())
+            {
+                Training::Current().ReturnToMenu();
+                return PROCLABEL_SEQ_CHARASELECT;
+            }
+            Training::Current()=Training::Session{};
+            if (TrainingQA::Enabled()) TrainingQA::State().returned=true;
+            OUTPUT("[Race] returned to title, campaign restored\n");
+        }
+        return PROCLABEL_SEQ_TITLE;
+
+    case PROCLABEL_SEQ_NORMALSTAGE:
+        if (Training::Active())
+        {
+            CGameData::PopRecord();
+            CGameData::PlayParam().Clear();
+            if (TrainingQA::MapSweep() && ++TrainingQA::State().map < Training::ArenaCount)
+            {
+                auto& t = Training::Current();
+                t.ResetRound();
+                t.arena = TrainingQA::State().map;
+                return Branch(PROCLABEL_SEQ_CHARASELECT);
+            }
+            auto& t=Training::Current();
+            if (t.gauntlet && t.advance)
+            {
+                if (t.NextWave()) return Branch(PROCLABEL_SEQ_CHARASELECT);
+                t.reward=true;
+                t.rewardIndex=0;
+            }
+            if (!TrainingQA::Enabled() || TrainingQA::Catalog())
+            {
+                if (TrainingQA::Catalog())
+                {
+                    ++TrainingQA::Visits();
+                    SceneQA::Scene()=2;
+                    SceneQA::Frame()=0;
+                }
+                t.ReturnToMenu();
+                OUTPUT("[Training] returned to select, campaign restored\n");
+                return PROCLABEL_SEQ_CHARASELECT;
+            }
+            if (TrainingQA::Enabled()) TrainingQA::State().returned = true;
+            Training::Current() = Training::Session{};
+            OUTPUT("[Training] returned to title, campaign restored\n");
+        }
+        return PROCLABEL_SEQ_TITLE;
+
     case PROCLABEL_SEQ_CHARASELECT:
+        if (TrainingQA::Coop())
+        {
+            auto& play = CGameData::PlayParam();
+            OUTPUT("[OnlineQA] story selected players=%d\n",play.GetPlayerNum());
+            play.SetStage(STAGEID::ID_ST01T);
+            play.SetAreaPlaymode(CGamePlayParam::AREAPLAYMODE_ONE_STAGE);
+            CGameData::OnBeginArea();
+            return PROCLABEL_SEQ_NORMALSTAGE;
+        }
+        if (Training::Active())
+        {
+            const auto& session = Training::Current();
+            static_assert(PLAYERID::ID_MAX == Training::FighterCount, "Update training roster");
+            CGameData::PushRecord();
+            auto& play = CGameData::PlayParam();
+            play.Clear();
+            const auto track=Training::Map(session.arena).stage;
+            if (!TrainingQA::MapSweep() && CStageInfo::IsRideStage(track))
+            {
+                // Leave the sparring route before resolving stage mode, players,
+                // pickups, camera, AI or rig loaders. The story record stays isolated.
+                Training::Current().step=Training::Racing;
+                for (int i=0;i<(session.cpu?1:session.seats);++i)
+                    play.AddPlayerCharacter(i,PLAYERID::VALUE(session.riders[i]));
+                play.SetStage(track);
+                play.SetAreaPlaymode(CGamePlayParam::AREAPLAYMODE_ONE_STAGE);
+                CGameData::OnBeginArea();
+                OUTPUT("[Race] track=%d seats=%d\n",session.arena,play.GetPlayerNum());
+                return PROCLABEL_SEQ_RIDESTAGE;
+            }
+            play.AddPlayerCharacter(0, PLAYERID::VALUE(session.Slot(0)));
+            play.AddPlayerCharacter(1, PLAYERID::VALUE(session.Slot(1)));
+            play.SetStage(Training::Map(session.arena).stage);
+            play.SetAreaPlaymode(CGamePlayParam::AREAPLAYMODE_ONE_STAGE);
+            CGameData::OnBeginArea();
+            OUTPUT("[Training] P1=%s %s=%s arena=%d\n", Training::Name(session.fighter),
+                   session.cpu ? "CPU" : "P2", Training::Name(session.rival), session.arena);
+            return PROCLABEL_SEQ_NORMALSTAGE;
+        }
+
         {
 #if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
             if (const auto* stage = EnemyQA::Selected())
