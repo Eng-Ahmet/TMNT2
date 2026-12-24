@@ -109,9 +109,7 @@ void CLoadingDisplay::Draw(void) const
         return;
 
     const wchar* pwszPhase = nullptr;
-    wchar wszBuffer[32];
-    
-    wszBuffer[0] = UCHAR('\0');
+    const float oldHeight=CGameFont::GetHeight();
 
     if (m_fPhase >= (MATH_PI * 1.5f))
         pwszPhase = UTEXT("...");
@@ -125,12 +123,20 @@ void CLoadingDisplay::Draw(void) const
     ASSERT(pwszPhase);
     
     const wchar* pwszText = CGameText::GetText(GAMETEXT_LOADING);
-    CTextData::StrCpy(wszBuffer, pwszText);
-    CTextData::StrCat(wszBuffer, pwszPhase);
-
-	CGameFont::SetHeight(28.0f);
-    CGameFont::SetRGBA(216, 255, 0, 255);
-    CGameFont::Show(wszBuffer, -250.0f, 192.0f);
+    // Reserve all three dots up front, so the localized caption stays still.
+    float h=24.f;
+    float w=CGameFont::GetStringWidth(pwszText,h)+CGameFont::GetStringWidth(UTEXT("..."),h);
+    if (w>480.f) h*=480.f/w;
+    CGameFont::SetHeight(h);
+    const float x=-250.f, dots=x+CGameFont::GetStringWidth(pwszText,h);
+    CGameFont::SetRGBA(3,12,25,226);
+    CGameFont::Show(pwszText,x+1.f,190.f);
+    CGameFont::SetRGBA(236,248,255,255);
+    CGameFont::Show(pwszText,x,188.f);
+    CGameFont::SetRGBA(114,255,196,255);
+    if (*pwszPhase) CGameFont::Show(pwszPhase,dots,188.f);
+    CGameFont::SetHeight(oldHeight);
+    CGameFont::SetRGBA(255,255,255,255);
 };
 
 

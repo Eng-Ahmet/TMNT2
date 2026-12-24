@@ -694,6 +694,11 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
         const auto box=PortraitFrame::Fit(art,sx,sy,panel.scale);
         m_sprite.SetUV(box.u0,box.v0,box.u1,box.v1);
         m_sprite.Resize(box.width,box.height);
+        // Offset in output pixels so the shadow follows the same trimmed UVs.
+        m_sprite.SetRGBA(3,12,25,142);
+        m_sprite.Move(panel.Center()+.85f*sy/sx,box.y+1.4f);
+        m_sprite.Draw();
+        m_sprite.SetRGBA(255,255,255,255);
         m_sprite.Move(panel.Center(),box.y);
         m_sprite.Draw();
         if (iPlayerNo==0 && ContinueQA::Enabled())
@@ -743,15 +748,16 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
         m_sprite.SetTexture(m_pTextureIcon[iIconTex]);
         m_sprite.SetOffset(0.5f, 0.5f);
 
+        // StackCharacter reserves a column across pages. Availability belongs to the slot.
         if (m_aCharacterInfo[i].m_bLocked)
-            m_sprite.SetRGBA(55, 55, 55, 255);
+            m_sprite.SetRGBA(255, 166, 89, 255);
         else
             m_sprite.SetRGBA(255, 255, 255, 255);
 
         int32 iOffset = (m_aPlayerInfo[iPlayerNo].m_iPage * 4);
         int32 iSlot = i + iOffset;
         if (iSlot >= PLAYERID::ID_MAX || !m_aCharacterInfo[iSlot].m_bEnable)
-            m_sprite.SetRGBA(55, 55, 55, 255);        
+            m_sprite.SetRGBA(65, 75, 96, 205);
 
         m_sprite.Move(m_panels[iPlayerNo].x-8.f+i*16.f,-113.f);
         m_sprite.Resize(16.0f, 16.0f);
@@ -760,8 +766,8 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
 
     m_sprite.SetTexture(m_pTextureIconSelect);
     m_sprite.SetOffset(0.5f, 0.5f);
-    m_sprite.SetRGBA(200, 200, 200, 255);
-    m_sprite.Resize(16.0f, 16.0f);
+    m_sprite.SetRGBA(144, 255, 202, 255);
+    m_sprite.Resize(18.0f, 18.0f);
     m_sprite.Move(
         m_panels[iPlayerNo].x-8.f + m_aPlayerInfo[iPlayerNo].m_iCursor * 16.0f,
         -113.0f

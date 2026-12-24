@@ -59,7 +59,6 @@ inline DetailKind DetailFor(const char* set)
         !std::strcmp(set,"glass")) return DetailKind::Effect;
     if (!std::strcmp(set,"toon") || !std::strcmp(set,"toonPC") ||
         !std::strcmp(set,"invisiblewall") || !std::strcmp(set,"MainFont") ||
-        
         !std::strcmp(set,"stopper")) return DetailKind::Original;
     if (!std::strcmp(set,"ride_2d") || !std::strcmp(set,"Home")) return DetailKind::Fixed;
     return DetailKind::Interface;
