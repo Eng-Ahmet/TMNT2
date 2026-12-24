@@ -12,11 +12,16 @@
 #include "Game/System/Sound/GameSound.hpp"
 #include "Game/System/Text/GameText.hpp"
 #include "Game/ProcessList.hpp"
+#include "System/Common/Camera.hpp"
 #include "System/Common/Configure.hpp"
+#include "System/Common/ContinueQA.hpp"
 #include "System/Common/Controller.hpp"
+#include "System/Common/RenderState.hpp"
 #include "System/Common/Screen.hpp"
 #include "System/Common/System2D.hpp"
 #include "System/Common/SystemText.hpp"
+
+#include <cmath>
 
 #ifdef TARGET_WEB
 #include "System/Web/WebSpecific.hpp"
@@ -165,6 +170,81 @@ void CTitleSequence::OnMove(bool bRet, const void* pReturnValue)
 };
 
 
+namespace
+{
+    // Draw the two metal stars and the cut ends of the ribbon at display
+    // resolution. Keep the star blades square even on a widescreen menu.
+    void DrawTitleSelection(float centreX, float centreY, float halfWidth, float unit, float timer)
+    {
+        RwCamera* camera = CCamera::CameraCurrent();
+        if (!camera)
+            return;
+
+        const float rhw = 1.0f / RwCameraGetNearClipPlane(camera);
+        const float z = RwIm2DGetNearScreenZ();
+        // Two four-triangle hexagons and two ten-triangle stars, one batch.
+        RwIm2DVertex vertices[(2 * 4 + 2 * 10) * 3];
+        int32 count = 0;
+        auto point = [&](float x, float y, const RwRGBA& color)
+        {
+            ASSERT(count < COUNT_OF(vertices));
+            RwIm2DVertex& v = vertices[count++];
+            RwIm2DVertexSetScreenX(&v, std::floor(centreX + x + 0.5f));
+            RwIm2DVertexSetScreenY(&v, std::floor(centreY + y + 0.5f));
+            RwIm2DVertexSetScreenZ(&v, z);
+            RwIm2DVertexSetRecipCameraZ(&v, rhw);
+            RwIm2DVertexSetU(&v, 0.0f, rhw);
+            RwIm2DVertexSetV(&v, 0.0f, rhw);
+            RwIm2DVertexSetIntRGBA(&v, color.red, color.green, color.blue, color.alpha);
+        };
+        auto ribbon = [&](float w, float h, const RwRGBA& top, const RwRGBA& mid, const RwRGBA& bottom)
+        {
+            const float edge = w - h;
+            point(-edge, -h, top); point(edge, -h, top); point(-edge, h, bottom);
+            point(-edge, h, bottom); point(edge, -h, top); point(edge, h, bottom);
+            point(-w, 0, mid); point(-edge, -h, top); point(-edge, h, bottom);
+            point(w, 0, mid); point(edge, h, bottom); point(edge, -h, top);
+        };
+        const RwUInt8 lime = static_cast<RwUInt8>(183.0f - 39.0f * Math::Cos(4.0f * timer));
+        ribbon(halfWidth, 14 * unit, {lime, 255, 58, 255}, {96, 238, 49, 255}, {16, 158, 66, 255});
+        ribbon(halfWidth - 2 * unit, 12.5f * unit, {18, 83, 49, 255}, {11, 57, 40, 255}, {4, 31, 31, 255});
+
+        const RwRGBA steel = {108, 157, 170, 255};
+        const RwRGBA glint = {239, 255, 255, 255};
+        const RwRGBA ink = {7, 21, 31, 255};
+        for (int side = -1; side <= 1; side += 2)
+        {
+            const float x = side * (halfWidth - 21 * unit);
+            float dx = 9 * unit;
+            float dy = -4 * unit;
+            for (int blade = 0; blade < 4; ++blade)
+            {
+                point(x, 0, glint);
+                point(x + (dx + dy) / 3, (dy - dx) / 3, glint);
+                point(x + dx, dy, glint);
+                point(x, 0, steel);
+                point(x + dx, dy, glint);
+                point(x + (dx - dy) / 3, (dy + dx) / 3, steel);
+                const float next = -dy;
+                dy = dx;
+                dx = next;
+            }
+            const float r = 2.4f * unit;
+            point(x - r, 0, ink); point(x, -r, ink); point(x + r, 0, ink);
+            point(x - r, 0, ink); point(x + r, 0, ink); point(x, r, ink);
+        }
+
+        CSystem2D::PushRenderState();
+        RENDERSTATE_PUSH(rwRENDERSTATETEXTURERASTER, 0);
+        RENDERSTATE_PUSH(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
+        RwIm2DRenderPrimitive(rwPRIMTYPETRILIST, vertices, count);
+        RENDERSTATE_POP(rwRENDERSTATESHADEMODE);
+        RENDERSTATE_POP(rwRENDERSTATETEXTURERASTER);
+        CSystem2D::PopRenderState();
+    }
+}
+
+
 void CTitleSequence::OnDraw(void) const
 {
 	CAnim2DSequence::OnDraw();
@@ -178,10 +258,36 @@ void CTitleSequence::OnDraw(void) const
 
     if (CSystem2D::BeginScene())
     {
-        const float fOffsetY = 80.0f;
-        const float fHeight = 20.0f;
-        float x = 0.0f;
-        float y = fOffsetY;
+        float left = 0.0f, top = 0.0f, width = 0.0f, height = 0.0f;
+        Rt2dDeviceGetMetric(&left, &top, &width, &height);
+        if (width <= 0.0f || height <= 0.0f || !CScreen::Width() || !CScreen::Height())
+        {
+            CSystem2D::EndScene();
+            return;
+        }
+        const float sx = CScreen::Width() / width;
+        const float sy = CScreen::Height() / height;
+        const float unit = Min(sx, sy);
+        const float shadowX = Max(1.0f, std::floor(unit + 0.5f)) / sx;
+        const float shadowY = Max(1.0f, std::floor(1.5f * unit + 0.5f)) / sy;
+        const float oldHeight = CGameFont::GetHeight();
+
+        // Size the bar once for the widest localized choice so navigation
+        // never shifts its ends or places a star on top of a long caption.
+        const wchar* labels[COUNT_OF(m_aMenuItemInfoTable)] = {};
+        float widths[COUNT_OF(m_aMenuItemInfoTable)] = {};
+        float widest = 0.0f;
+        for (int32 i = 0; i < COUNT_OF(m_aMenuItemInfoTable); ++i)
+        {
+            if (!m_aMenuItemInfoTable[i].m_bVisible)
+                continue;
+            labels[i] = CGameText::GetText(m_aMenuItemInfoTable[i].m_textId);
+            widths[i] = CGameFont::GetStringWidth(labels[i], 22.0f);
+            widest = Max(widest, widths[i]);
+        }
+        const float fit = widest > width * 0.7f ? width * 0.7f / widest : 1.0f;
+        const float halfWidth = 0.5f * widest * fit * sx + 38.0f * unit;
+        float y = 82.0f;
 
         for (int32 i = 0; i < COUNT_OF(m_aMenuItemInfoTable); ++i)
         {
@@ -190,39 +296,26 @@ void CTitleSequence::OnDraw(void) const
             if (!pMenuItemInfo->m_bVisible)
                 continue;
 
-            CGameFont::SetHeight(fHeight);
+            const bool selected = (m_iCurrentSelect == i && m_phase == PHASE_CHOICE);
+            const float x = left + std::floor((-left - 0.5f * widths[i] * fit) * sx + 0.5f) / sx;
+            const float rowY = top + std::floor((y - top) * sy + 0.5f) / sy;
+            if (selected)
+                DrawTitleSelection(-left * sx, (rowY + 1.0f - top) * sy, halfWidth, unit, m_fTimer);
 
-            if (m_iCurrentSelect == i)
-            {
-                RwUInt8 rb = static_cast<RwUInt8>( 127.0f - (Math::Cos(m_fTimer * 4.0f) * 127.0f) );
-
-                RwRGBA color;
-                color.red = rb;
-                color.green = 255;
-                color.blue = rb;
-                color.alpha = 255;
-
-                CGameFont::SetRGBA(color);
-            }
-            else if (pMenuItemInfo->m_bEnabled)
-            {
-                CGameFont::SetRGBA(255, 255, 0, 255);
-            }
+            CGameFont::SetHeight(22.0f * fit);
+            CGameFont::SetRGBA(0, 0, 0, 226);
+            CGameFont::Show(labels[i], x + shadowX, rowY + shadowY);
+            if (!pMenuItemInfo->m_bEnabled)
+                CGameFont::SetRGBA(143, 145, 128, 255);
+            else if (selected)
+                CGameFont::SetRGBA(249, 255, 220, 255);
             else
-            {
-                CGameFont::SetRGBA(96, 96, 0, 255);
-            };
-
-            const wchar* pwszText = CGameText::GetText(pMenuItemInfo->m_textId);
-            x = CGameFont::GetStringWidth(pwszText, fHeight) * -0.5f;
-
-            CGameFont::SetHeight(fHeight);
-            CGameFont::Show(pwszText, x, y);
-
-            y += fHeight;
-            y += 10.0f;
+                CGameFont::SetRGBA(255, 228, 70, 255);
+            CGameFont::Show(labels[i], x, rowY);
+            y += 32.0f;
         };
 
+        CGameFont::SetHeight(oldHeight);
         CSystem2D::EndScene();
     };
 };
@@ -332,6 +425,33 @@ void CTitleSequence::UpdateNewGameWarning(void)
 void CTitleSequence::UpdateMenu(void)
 {
 	int32 iController = CGameData::Attribute().GetVirtualPad();
+    if (ContinueQA::Enabled())
+    {
+        auto& run=ContinueQA::State();
+        const int frame=SceneQA::Frame();
+        if (run.menu<0)
+        {
+            run.menu=frame;
+            const auto& item=m_aMenuItemInfoTable[MENUITEMID_GAME_CONTINUE];
+            run.failed=!item.m_bVisible || !item.m_bEnabled || m_iCurrentSelect!=MENUITEMID_GAME_NEW;
+            OUTPUT("[QA] continue menu=%d initial=%d available=%d\n",frame,int(m_iCurrentSelect),int(!run.failed));
+        }
+        if (run.failed) return;
+        if (m_iCurrentSelect==MENUITEMID_GAME_CONTINUE && run.highlighted<0)
+        {
+            run.highlighted=frame;
+            OUTPUT("[QA] continue highlighted=%d item=%d\n",frame,int(m_iCurrentSelect));
+        }
+        // Never allow a stray confirmation to enter the New Game dialog.
+        if ((CController::GetDigitalTrigger(iController,CController::DIGITAL_OK) &&
+             m_iCurrentSelect!=MENUITEMID_GAME_CONTINUE) ||
+            (frame-run.menu>40 && run.highlighted<0))
+        {
+            run.failed=true;
+            OUTPUT("[QA] continue failed title=%d item=%d\n",frame,int(m_iCurrentSelect));
+            return;
+        }
+    }
 	
 	if (CController::GetDigitalTrigger(iController, CController::DIGITAL_OK))
 	{
@@ -449,6 +569,13 @@ void CTitleSequence::Branch(void)
 		break;
 
 	case NEXT_SEQUENCE_GAME_CONTINUE:
+        if (ContinueQA::Enabled())
+        {
+            auto& run=ContinueQA::State();
+            run.continued=run.highlighted>=0 && m_iCurrentSelect==MENUITEMID_GAME_CONTINUE;
+            if (!run.continued) run.failed=true;
+            OUTPUT("[QA] continue selected=%d item=%d frame=%d\n",int(run.continued),int(m_iCurrentSelect),SceneQA::Frame());
+        }
 		Ret();
 		break;
 
