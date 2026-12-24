@@ -1,6 +1,9 @@
 #include "TextureManager.hpp"
 
 #include "rtpitexd.h"
+#include "TextureDetail.inl"
+#include "TextureScale.hpp"
+#include "System/Common/SceneQA.hpp"
 
 
 #define TEXTURE_SET_NUM (256)
@@ -76,7 +79,10 @@ private:
 /*static*/ RwTexture* CTextureContainer::CTextureSet::SetLinearFilterCallback(RwTexture* pRwTexture, void* pData)
 {
     ASSERT(pRwTexture);    
-    RwTextureSetFilterMode(pRwTexture, rwFILTERLINEAR);
+    if (pData) TextureDetail::Enhance(pRwTexture, static_cast<CTextureSet*>(pData)->Name());
+    RwRaster* raster = RwTextureGetRaster(pRwTexture);
+    RwTextureSetFilterMode(pRwTexture, (pData && raster && RwRasterGetNumLevels(raster) > 1)
+        ? rwFILTERLINEARMIPLINEAR : rwFILTERLINEAR);
 
     return pRwTexture;
 };
@@ -143,6 +149,7 @@ void CTextureContainer::CTextureSet::Terminate(void)
 {
     if (m_pRwTexDictionary)
     {
+        RwTexDictionaryForAllTextures(m_pRwTexDictionary, TextureDetail::Forget, nullptr);
         RwTexDictionaryDestroy(m_pRwTexDictionary);
         m_pRwTexDictionary = nullptr;
     };
@@ -202,7 +209,15 @@ RwTexDictionary* CTextureContainer::CTextureSet::ReadRwTexDictionary(void* pBuff
             };
 
             if (pResult)
-                RwTexDictionaryForAllTextures(pResult, SetLinearFilterCallback, nullptr);
+            {
+                SceneQA::Loaded(m_szName);
+                const int before = TextureDetail::count;
+                const bool enhance = DetailFor(m_szName)!=DetailKind::Original &&
+                                     !CConfigure::CheckArg("native");
+                RwTexDictionaryForAllTextures(pResult, SetLinearFilterCallback, enhance ? this : nullptr);
+                OUTPUT("[DBG][Texture] %s enhanced=%d resident=%d KiB\n", m_szName,
+                       TextureDetail::count - before, TextureDetail::pixels / 256);
+            }
         };
 
         RwStreamClose(pRwStream, nullptr);
@@ -441,6 +456,7 @@ static inline CTextureContainer& TextureContainer(void)
 {
     if (s_pTextureContainer)
     {
+        MaterialDetail::Release();
         delete s_pTextureContainer;
         s_pTextureContainer = nullptr;
     };
