@@ -22,6 +22,9 @@
 #include "System/Common/SystemText.hpp"
 
 #include <cmath>
+#ifdef TARGET_PC
+#include "RingView.inl"
+#endif
 
 #ifdef TARGET_WEB
 #include "System/Web/WebSpecific.hpp"
@@ -32,6 +35,7 @@
 {
     { MENUITEMID_GAME_NEW,		GAMETEXT_MENU_NEWGAME,	CTitleSequence::NEXT_SEQUENCE_GAME_NEW,			true,	true,	},
     { MENUITEMID_GAME_CONTINUE,	GAMETEXT_MENU_CONTINUE,	CTitleSequence::NEXT_SEQUENCE_GAME_CONTINUE,	true,	true,	},
+    { MENUITEMID_RING, GAMETEXT_MENU_NEWGAME, CTitleSequence::NEXT_SEQUENCE_NONE, false, false },
     { MENUITEMID_OPTIONS,		GAMETEXT_MENU_OPT,		CTitleSequence::NEXT_SEQUENCE_OPTIONS, 			true,	true,	},
     { MENUITEMID_QUIT,			GAMETEXT_MENU_QUIT,		CTitleSequence::NEXT_SEQUENCE_QUIT,				true,	true,	},
     { MENUITEMID_ARCADE,		GAMETEXT_MENU_ARCADE,	CTitleSequence::NEXT_SEQUENCE_ARCADE,			false,	false,	},
@@ -68,6 +72,7 @@ CTitleSequence::~CTitleSequence(void)
 bool CTitleSequence::OnAttach(const void* pParam)
 {
 	m_nextSeq = NEXT_SEQUENCE_QUIT;
+    m_ring = Ring::Match{};
 	m_phase = PHASE_NONE;
 	m_iCurrentSelect = 0;
 	m_fTimer = 0.0f;
@@ -132,7 +137,15 @@ void CTitleSequence::OnMove(bool bRet, const void* pReturnValue)
 				break;
 
 			case PHASE_CHOICE:
-				UpdateMenu();
+#ifdef TARGET_PC
+                if (m_ring.phase!=Ring::Closed)
+                {
+                    Ring::Update(m_ring);
+                    m_fTimer=0;
+                    break;
+                }
+#endif
+                UpdateMenu();
 				UpdateTimers();
 				UpdateDemo();
 				break;
@@ -265,6 +278,14 @@ void CTitleSequence::OnDraw(void) const
             CSystem2D::EndScene();
             return;
         }
+#ifdef TARGET_PC
+        if (m_ring.phase!=Ring::Closed)
+        {
+            Ring::Draw(m_ring,left,top,width,height);
+            CSystem2D::EndScene();
+            return;
+        }
+#endif
         const float sx = CScreen::Width() / width;
         const float sy = CScreen::Height() / height;
         const float unit = Min(sx, sy);
@@ -276,18 +297,20 @@ void CTitleSequence::OnDraw(void) const
         // never shifts its ends or places a star on top of a long caption.
         const wchar* labels[COUNT_OF(m_aMenuItemInfoTable)] = {};
         float widths[COUNT_OF(m_aMenuItemInfoTable)] = {};
+        wchar ringLabel[40]={};
+        CGameFont::ConvertToUnicode(ringLabel,"WRESTLING / TRAINING");
         float widest = 0.0f;
         for (int32 i = 0; i < COUNT_OF(m_aMenuItemInfoTable); ++i)
         {
             if (!m_aMenuItemInfoTable[i].m_bVisible)
                 continue;
-            labels[i] = CGameText::GetText(m_aMenuItemInfoTable[i].m_textId);
+            labels[i] = i==MENUITEMID_RING ? ringLabel : CGameText::GetText(m_aMenuItemInfoTable[i].m_textId);
             widths[i] = CGameFont::GetStringWidth(labels[i], 22.0f);
             widest = Max(widest, widths[i]);
         }
         const float fit = widest > width * 0.7f ? width * 0.7f / widest : 1.0f;
         const float halfWidth = 0.5f * widest * fit * sx + 38.0f * unit;
-        float y = 82.0f;
+        float y = m_aMenuItemInfoTable[MENUITEMID_RING].m_bVisible ? 62.0f : 82.0f;
 
         for (int32 i = 0; i < COUNT_OF(m_aMenuItemInfoTable); ++i)
         {
@@ -312,7 +335,7 @@ void CTitleSequence::OnDraw(void) const
             else
                 CGameFont::SetRGBA(255, 228, 70, 255);
             CGameFont::Show(labels[i], x, rowY);
-            y += 32.0f;
+            y += 30.0f;
         };
 
         CGameFont::SetHeight(oldHeight);
@@ -458,7 +481,12 @@ void CTitleSequence::UpdateMenu(void)
 		CMenuSound::PlaySE(CMenuSound::SOUND_ID_OK);
 		m_fTimer = 0.0f;
 
-		if (m_iCurrentSelect == MENUITEMID_GAME_NEW						&&
+        if (m_iCurrentSelect == MENUITEMID_RING)
+        {
+            m_ring.phase=Ring::Select;
+            return;
+        }
+        if (m_iCurrentSelect == MENUITEMID_GAME_NEW						&&
 			m_aMenuItemInfoTable[MENUITEMID_GAME_CONTINUE].m_bVisible	&&
 			m_aMenuItemInfoTable[MENUITEMID_GAME_CONTINUE].m_bEnabled)
 		{
@@ -540,7 +568,9 @@ int32 CTitleSequence::GetSelectByItemIndex(int32 iItemIndex) const
 void CTitleSequence::SetMenuItem(void)
 {
 #if defined(TARGET_PC)
-	m_aMenuItemInfoTable[MENUITEMID_QUIT].m_bEnabled = true;
+    m_aMenuItemInfoTable[MENUITEMID_RING].m_bVisible=true;
+    m_aMenuItemInfoTable[MENUITEMID_RING].m_bEnabled=true;
+    m_aMenuItemInfoTable[MENUITEMID_QUIT].m_bEnabled = true;
 	m_aMenuItemInfoTable[MENUITEMID_QUIT].m_bVisible = true;
 #elif defined(TARGET_WEB)
     m_aMenuItemInfoTable[MENUITEMID_QUIT].m_bEnabled = false;

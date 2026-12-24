@@ -1,4 +1,5 @@
 #pragma once
+#include "RingMatch.hpp"
 
 #include "Game/Component/Menu/Dialog.hpp"
 #include "Game/System/2d/Anim2DBaseSequence.hpp"
@@ -31,6 +32,7 @@ private:
     {
         MENUITEMID_GAME_NEW = 0,
         MENUITEMID_GAME_CONTINUE,
+        MENUITEMID_RING,
         MENUITEMID_OPTIONS,
         MENUITEMID_QUIT,
         MENUITEMID_ARCADE,
@@ -74,4 +76,5 @@ private:
     int32           m_iCurrentSelect;
     float           m_fTimer;
     CDialog         m_dialog;
+    Ring::Match     m_ring;
 };
