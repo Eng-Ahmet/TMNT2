@@ -16,6 +16,11 @@ set "GAME_DIR=%ROOT_DIR%game"
 set "DST_EXE=%GAME_DIR%\TMNT2_HD.exe"
 set "BAK_EXE=%GAME_DIR%\TMNT2_original.exe"
 
+echo TMNT 2 / Expanded Edition   -   Unofficial PC mod by Ahmet Asaad Hammoud ^(Eng-Ahmet^)
+echo https://github.com/Eng-Ahmet/TMNT2
+echo Original game, characters and trademarks belong to their respective owners.
+echo.
+
 if not exist "%SRC_EXE%" (
     echo [ERROR] Built TMNT2.exe not found:
     echo   %SRC_EXE%

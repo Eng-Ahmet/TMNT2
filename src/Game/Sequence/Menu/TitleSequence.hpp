@@ -79,4 +79,7 @@ private:
     float           m_fTimer;
     CDialog         m_dialog;
     Ring::Match     m_ring;
+#ifdef TARGET_PC
+    RwTexture*      m_editionMark = nullptr;
+#endif
 };

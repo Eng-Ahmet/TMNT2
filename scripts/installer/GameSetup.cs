@@ -117,7 +117,7 @@ internal sealed class GameSetup : Form
 
     GameSetup()
     {
-        Text=TitleText;
+        Text=TitleText+"  /  Expanded Edition";
         Font=new Font("Segoe UI",10.5f);
         StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedDialog;
@@ -186,6 +186,7 @@ internal sealed class GameSetup : Form
                 } catch (Exception ex) { MessageBox.Show(this,"اكتمل التثبيت وتعذر إنشاء اختصار. "+ex.Message,TitleText); }
             }
         };
+        EditionBrand.Apply(this,"Eng-Ahmet/TMNT2");
     }
 
     [STAThread]

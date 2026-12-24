@@ -1,7 +1,9 @@
 #pragma once
 
 
-#define IDI_APP             (100)
+// The resource compiler treats parenthesized icon and data IDs as string names.
+#define IDI_APP             100
+#define IDR_EDITION_MARK    101
 
 
 #define IDS_ERR_UNK         (200)

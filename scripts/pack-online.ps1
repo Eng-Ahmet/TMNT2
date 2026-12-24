@@ -74,7 +74,7 @@ if ($Seed) {$installers+="$dir\TMNT2-Setup.exe"}
 foreach ($file in $installers) {
     $extra=@()
     if ($file -eq "$dir\TMNT2-Setup.exe") {$extra+="/resource:$inputFile,Seed"}
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra /win32manifest:scripts\installer\Setup.manifest /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs scripts\installer\EditionBrand.cs
     if ($LASTEXITCODE) {throw 'Installer compilation failed.'}
 }
 $hashes=Get-FileHash -LiteralPath ($installers+@($package))

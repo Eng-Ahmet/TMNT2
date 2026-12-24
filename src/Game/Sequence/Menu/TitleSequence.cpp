@@ -28,6 +28,7 @@
 #include <cmath>
 #ifdef TARGET_PC
 #include "RingView.inl"
+#include "EditionTitle.inl"
 #endif
 
 #ifdef TARGET_WEB
@@ -102,6 +103,10 @@ bool CTitleSequence::OnAttach(const void* pParam)
 
 void CTitleSequence::OnDetach(void)
 {
+#ifdef TARGET_PC
+    if (m_editionMark) RwTextureDestroy(m_editionMark);
+    m_editionMark = nullptr;
+#endif
 	CGameSound::FadeOut(CGameSound::FADESPEED_NORMAL);
 	CAnim2DSequence::OnDetach();
 };
@@ -271,6 +276,13 @@ void CTitleSequence::OnDraw(void) const
     if (AnimStep() != ANIMSTEP_DRAW)
         return;
 
+#ifdef TARGET_PC
+    if (m_phase == PHASE_START && CSystem2D::BeginScene())
+    {
+        Edition::Draw(m_editionMark);
+        CSystem2D::EndScene();
+    }
+#endif
     if (!((m_phase == PHASE_CHOICE) ||
           (m_phase == PHASE_CHOICE_WARNING)))
         return;
@@ -291,6 +303,7 @@ void CTitleSequence::OnDraw(void) const
             CSystem2D::EndScene();
             return;
         }
+        Edition::Draw(m_editionMark);
 #endif
         const float sx = CScreen::Width() / width;
         const float sy = CScreen::Height() / height;
@@ -355,6 +368,9 @@ void CTitleSequence::OnDraw(void) const
 void CTitleSequence::BeginFadeIn(void)
 {
     CAnim2DSequence::BeginFadeIn();
+#ifdef TARGET_PC
+    if (!m_editionMark) m_editionMark = Edition::LoadMark();
+#endif
     
 #ifdef TMNT2_BUILD_EU
     const wchar* pwszString = CGameText::GetText(GAMETEXT_MENU_START_BTN);

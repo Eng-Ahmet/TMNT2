@@ -80,5 +80,5 @@ jobs:
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
           sha256sum --check SHA256SUMS.txt
           gh release create "$TAG" --verify-tag --title "TMNT 2 QHD $TAG" \
-            --notes "Start run_tmnt2.bat to check for updates. Older installations can use Setup-Online.exe with a compatible local game folder. This update excludes game data and saves." \
+            --notes "Expanded Edition is an unofficial fan modification by Ahmet Asaad Hammoud · Eng-Ahmet. Run run_tmnt2.bat to update. Setup-Online.exe accepts your full game ZIP or a compatible folder. On an empty PC use your private TMNT2-Setup.exe. Retail data and saves are excluded. All original rights remain with their owners. [Installation and credits](https://github.com/Eng-Ahmet/TMNT2#installation)" \
             Setup-Online.exe TMNT2-Update.zip SHA256SUMS.txt
