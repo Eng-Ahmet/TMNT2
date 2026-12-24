@@ -9,4 +9,3 @@ Run scripts/remaster/qhd-check.cmd with the existing local audit inputs and Visu
 Eligibility depends on set and texture name. Protect technical lookups, existing mip chains and original font metrics. Character material detail is constrained to corresponding UV quadrants. Alpha-aware interpolation, limited edge contrast, stronger interface contours and softer additive effects. Renderer limits replacement resources to 128 MiB and retains originals on allocation failure. No universal 2048/4096 reconstruction. Material and lighting work remains.
 
 [QHD gallery](live/QHD.html) · [Ledger](live/QHD-assets.csv) · [Game log](live/QHD4/roster.log) · [Frame times](live/QHD4/roster.csv) · [Build](live/fixes/build7.log) · [Seam comparison](live/Tiles.html)
-

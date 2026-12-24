@@ -9,4 +9,3 @@ IN PROGRESS. The Windows D3D9 Release build was copied to game/TMNT2_HD.exe and 
 IN PROGRESS. QHD4 build deployed to game/TMNT2_HD.exe with matching SHA-256 AA78BAEF608672B75E7C7C117BA7A98182E5204B4D79D78103416E7E4A842329. SceneQA requires explicit switches and uses an isolated save in UltraAudit/game. Desktop launch succeeded. Before sources in live/fixes/before and prior executable in live/fixes/prior-HD.exe.
 
 [QHD gallery](live/QHD.html) · [Ledger](live/QHD-assets.csv) · [Game log](live/QHD4/roster.log) · [Frame times](live/QHD4/roster.csv) · [Build](live/fixes/build7.log) · [Seam comparison](live/Tiles.html)
-

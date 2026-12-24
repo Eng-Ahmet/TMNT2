@@ -9,4 +9,3 @@
 2,982 PNG files and 10,322 archive references. QHD-assets.csv joins original package, offset, source hash, role, dimension, format, aspect, PNG alpha metadata, preview, output dimensions and matching named load evidence. 3,470 file/set/name contexts. 2,919 unique inputs scaled and 2,795 with nonzero visible RGB delta in offline previews. Static PNG does not imply a static game object. Some roles and animation relationships remain unresolved.
 
 [QHD gallery](live/QHD.html) · [Ledger](live/QHD-assets.csv) · [Game log](live/QHD4/roster.log) · [Frame times](live/QHD4/roster.csv) · [Build](live/fixes/build7.log) · [Seam comparison](live/Tiles.html)
-

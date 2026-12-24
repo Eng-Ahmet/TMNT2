@@ -88,5 +88,3 @@ int main(){
  }
  MaterialDetail::Release();Gdiplus::GdiplusShutdown(token);
 }
-
-

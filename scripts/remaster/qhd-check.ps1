@@ -44,4 +44,3 @@ foreach ($image in Get-ChildItem UltraAudit/Images -Recurse -File) {
 }
 $rows | Export-Csv 'UltraAudit/QHD-check.csv' -Encoding utf8
 $rows | Group-Object route,status | Format-Table Count,Name
-
