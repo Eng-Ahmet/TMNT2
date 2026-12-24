@@ -2843,6 +2843,26 @@
       ]
     },
     "area": "45",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 101,
     "attacks": [
@@ -2984,6 +3004,23 @@
       ]
     },
     "area": "01",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "NINJA",
     "family": 102,
     "attacks": [
@@ -3126,6 +3163,20 @@
       ]
     },
     "area": "01",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AB": [
+        "AB"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "NINJA",
     "family": 103,
     "attacks": [
@@ -3265,6 +3316,23 @@
       ]
     },
     "area": "33",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "NINJA",
     "family": 104,
     "attacks": [
@@ -3398,6 +3466,17 @@
       ]
     },
     "area": "33",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "NINJA",
     "family": 105,
     "attacks": [
@@ -3531,6 +3610,20 @@
       ]
     },
     "area": "09",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 106,
     "attacks": [
@@ -3658,6 +3751,17 @@
       ]
     },
     "area": "15",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 107,
     "attacks": [
@@ -3752,15 +3856,23 @@
       ]
     },
     "area": "45",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ]
+    },
     "category": "SOLDIER",
     "family": 110,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
-      "ADown1",
-      "ADown2",
-      "ADown3"
+      "ADown1"
     ],
     "display": "MOBSTER",
     "roster": 19,
@@ -3885,15 +3997,26 @@
       ]
     },
     "area": "01",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ],
+      "AUp2": [
+        "AUp2"
+      ]
+    },
     "category": "NINJA",
     "family": 111,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
       "ADown1",
-      "ADown2",
-      "ADown3",
       "AUp2"
     ],
     "display": "FOOT NINJA ARCHER",
@@ -4003,15 +4126,26 @@
       ]
     },
     "area": "33",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ],
+      "AUp2": [
+        "AUp2"
+      ]
+    },
     "category": "NINJA",
     "family": 112,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
       "ADown1",
-      "ADown2",
-      "ADown3",
       "AUp2"
     ],
     "display": "FEUDAL FOOT NINJA ARCHER",
@@ -4129,15 +4263,26 @@
       ]
     },
     "area": "15",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ],
+      "AUp2": [
+        "AUp2"
+      ]
+    },
     "category": "SOLDIER",
     "family": 113,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
       "ADown1",
-      "ADown2",
-      "ADown3",
       "AUp2"
     ],
     "display": "FEDERATION SHOOTER",
@@ -4229,15 +4374,23 @@
       ]
     },
     "area": "09",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ]
+    },
     "category": "SOLDIER",
     "family": 114,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
-      "ADown1",
-      "ADown2",
-      "ADown3"
+      "ADown1"
     ],
     "display": "EXO SUITED UTROMS",
     "roster": 23,
@@ -4324,15 +4477,23 @@
       ]
     },
     "area": "60_A",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ]
+    },
     "category": "SOLDIER",
     "family": 115,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
-      "ADown1",
-      "ADown2",
-      "ADown3"
+      "ADown1"
     ],
     "display": "CAPTAIN OF FEDERATION",
     "roster": 24,
@@ -4486,6 +4647,20 @@
       ]
     },
     "area": "45",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 120,
     "attacks": [
@@ -4637,6 +4812,23 @@
       ]
     },
     "area": "39",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "NINJA",
     "family": 121,
     "attacks": [
@@ -4793,6 +4985,23 @@
       ]
     },
     "area": "33",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "NINJA",
     "family": 122,
     "attacks": [
@@ -4926,6 +5135,20 @@
       ]
     },
     "area": "15",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 123,
     "attacks": [
@@ -5126,6 +5349,20 @@
       ]
     },
     "area": "09",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 124,
     "attacks": [
@@ -5270,6 +5507,20 @@
       ]
     },
     "area": "39",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "JAttack": [
+        "JAttack"
+      ]
+    },
     "category": "NINJA",
     "family": 130,
     "attacks": [
@@ -5451,6 +5702,23 @@
       ]
     },
     "area": "49",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ]
+    },
     "category": "NINJA",
     "family": 131,
     "attacks": [
@@ -5569,15 +5837,26 @@
       ]
     },
     "area": "53",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ],
+      "AUp2": [
+        "AUp2"
+      ]
+    },
     "category": "MACHINE",
     "family": 132,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
       "ADown1",
-      "ADown2",
-      "ADown3",
       "AUp2"
     ],
     "display": "FOOT GUNNER",
@@ -5695,6 +5974,20 @@
       ]
     },
     "area": "60_C",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "JAttack": [
+        "JAttack"
+      ]
+    },
     "category": "NINJA",
     "family": 133,
     "attacks": [
@@ -5836,6 +6129,23 @@
       ]
     },
     "area": "21",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "SOLDIER",
     "family": 135,
     "attacks": [
@@ -5960,15 +6270,26 @@
       ]
     },
     "area": "21",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "ADown1": [
+        "ADown1",
+        "ADown2",
+        "ADown3"
+      ],
+      "AUp2": [
+        "AUp2"
+      ]
+    },
     "category": "SOLDIER",
     "family": 136,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
       "ADown1",
-      "ADown2",
-      "ADown3",
       "AUp2"
     ],
     "display": "TRICERATION SHOOTER",
@@ -6008,6 +6329,11 @@
     },
     "attack_spheres": {},
     "area": "24",
+    "sequences": {
+      "A": [
+        "A"
+      ]
+    },
     "category": "SOLDIER",
     "family": 137,
     "attacks": [
@@ -6209,6 +6535,20 @@
       ]
     },
     "area": "05",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "CREATURE",
     "family": 140,
     "attacks": [
@@ -6419,6 +6759,20 @@
       ]
     },
     "area": "14",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "CREATURE",
     "family": 141,
     "attacks": [
@@ -6533,6 +6887,20 @@
       ]
     },
     "area": "04",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
     "category": "CREATURE",
     "family": 142,
     "attacks": [
@@ -6655,6 +7023,20 @@
       ]
     },
     "area": "12",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
     "category": "CREATURE",
     "family": 143,
     "attacks": [
@@ -6821,16 +7203,30 @@
       ]
     },
     "area": "05",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D1": [
+        "D1",
+        "D2",
+        "D3",
+        "D4"
+      ]
+    },
     "category": "CREATURE",
     "family": 144,
     "attacks": [
       "A",
       "B",
       "C",
-      "D1",
-      "D2",
-      "D3",
-      "D4"
+      "D1"
     ],
     "display": "KING NAIL",
     "roster": 41,
@@ -6994,16 +7390,30 @@
       ]
     },
     "area": "14",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D1": [
+        "D1",
+        "D2",
+        "D3",
+        "D4"
+      ]
+    },
     "category": "CREATURE",
     "family": 145,
     "attacks": [
       "A",
       "B",
       "C",
-      "D1",
-      "D2",
-      "D3",
-      "D4"
+      "D1"
     ],
     "display": "GREENPUS",
     "roster": 42,
@@ -7111,6 +7521,20 @@
       ]
     },
     "area": "04",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
     "category": "CREATURE",
     "family": 146,
     "attacks": [
@@ -7233,6 +7657,20 @@
       ]
     },
     "area": "12",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ]
+    },
     "category": "CREATURE",
     "family": 147,
     "attacks": [
@@ -7433,6 +7871,20 @@
       ]
     },
     "area": "60_B",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ]
+    },
     "category": "CREATURE",
     "family": 148,
     "attacks": [
@@ -7488,6 +7940,11 @@
       ]
     },
     "area": "04",
+    "sequences": {
+      "A": [
+        "A"
+      ]
+    },
     "category": "CREATURE",
     "family": 150,
     "attacks": [
@@ -7544,6 +8001,11 @@
       ]
     },
     "area": "12",
+    "sequences": {
+      "A": [
+        "A"
+      ]
+    },
     "category": "CREATURE",
     "family": 151,
     "attacks": [
@@ -7608,6 +8070,11 @@
       ]
     },
     "area": "18",
+    "sequences": {
+      "A": [
+        "A"
+      ]
+    },
     "category": "CREATURE",
     "family": 152,
     "attacks": [
@@ -7684,6 +8151,17 @@
       ]
     },
     "area": "25",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B1": [
+        "B1"
+      ],
+      "B2": [
+        "B2"
+      ]
+    },
     "category": "MACHINE",
     "family": 153,
     "attacks": [
@@ -7761,12 +8239,20 @@
       ]
     },
     "area": "15",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "CREATURE",
     "family": 155,
     "attacks": [
       "A1",
-      "A2",
-      "A3",
       "B"
     ],
     "display": "KURAGE",
@@ -7805,12 +8291,17 @@
     },
     "attack_spheres": {},
     "area": "19",
+    "sequences": {
+      "A1": [
+        "A1",
+        "A2",
+        "A3"
+      ]
+    },
     "category": "MACHINE",
     "family": 156,
     "attacks": [
-      "A1",
-      "A2",
-      "A3"
+      "A1"
     ],
     "display": "KABUTO",
     "roster": 51,
@@ -7845,6 +8336,11 @@
     },
     "attack_spheres": {},
     "area": "09",
+    "sequences": {
+      "A": [
+        "A"
+      ]
+    },
     "category": "MACHINE",
     "family": 157,
     "attacks": [
@@ -7937,13 +8433,24 @@
       ]
     },
     "area": "01",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C1": [
+        "C1",
+        "C2"
+      ]
+    },
     "category": "MACHINE",
     "family": 160,
     "attacks": [
       "A",
       "B",
-      "C1",
-      "C2"
+      "C1"
     ],
     "display": "MOUSER ROBOT",
     "roster": 53,
@@ -8036,13 +8543,24 @@
       ]
     },
     "area": "11",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C1": [
+        "C1",
+        "C2"
+      ]
+    },
     "category": "MACHINE",
     "family": 161,
     "attacks": [
       "A",
       "B",
-      "C1",
-      "C2"
+      "C1"
     ],
     "display": "MOUSER ROBOT B",
     "roster": 54,
@@ -8133,13 +8651,24 @@
       ]
     },
     "area": "41",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C1": [
+        "C1",
+        "C2"
+      ]
+    },
     "category": "MACHINE",
     "family": 162,
     "attacks": [
       "A",
       "B",
-      "C1",
-      "C2"
+      "C1"
     ],
     "display": "KROKODIL MOUSER",
     "roster": 55,
@@ -8230,6 +8759,14 @@
       ]
     },
     "area": "04",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "CREATURE",
     "family": 163,
     "attacks": [
@@ -8293,6 +8830,14 @@
       ]
     },
     "area": "04",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "CREATURE",
     "family": 165,
     "attacks": [
@@ -8374,6 +8919,14 @@
       ]
     },
     "area": "04",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "CREATURE",
     "family": 166,
     "attacks": [
@@ -8499,12 +9052,27 @@
       ]
     },
     "area": "18",
+    "sequences": {
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "D": [
+        "D"
+      ],
+      "JSyuriken": [
+        "JSyuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 170,
     "attacks": [
       "AAA",
       "B",
-      "D"
+      "D",
+      "JSyuriken"
     ],
     "display": "NINJA RATS A",
     "roster": 59,
@@ -8625,12 +9193,27 @@
       ]
     },
     "area": "18",
+    "sequences": {
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "D": [
+        "D"
+      ],
+      "JSyuriken": [
+        "JSyuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 171,
     "attacks": [
       "AAA",
       "B",
-      "D"
+      "D",
+      "JSyuriken"
     ],
     "display": "NINJA RATS B",
     "roster": 60,
@@ -8751,12 +9334,27 @@
       ]
     },
     "area": "18",
+    "sequences": {
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "D": [
+        "D"
+      ],
+      "JSyuriken": [
+        "JSyuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 172,
     "attacks": [
       "AAA",
       "B",
-      "D"
+      "D",
+      "JSyuriken"
     ],
     "display": "NINJA RATS C",
     "roster": 61,
@@ -8877,12 +9475,27 @@
       ]
     },
     "area": "18",
+    "sequences": {
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "D": [
+        "D"
+      ],
+      "JSyuriken": [
+        "JSyuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 173,
     "attacks": [
       "AAA",
       "B",
-      "D"
+      "D",
+      "JSyuriken"
     ],
     "display": "NINJA RATS D",
     "roster": 62,
@@ -9017,6 +9630,26 @@
       ]
     },
     "area": "30",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B": [
+        "B"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ],
+      "JAttack1": [
+        "JAttack1",
+        "JAttack2",
+        "JAttack3"
+      ]
+    },
     "category": "BOSS",
     "family": 174,
     "attacks": [
@@ -9024,10 +9657,7 @@
       "AA",
       "B",
       "Nage1",
-      "Nage2",
-      "JAttack1",
-      "JAttack2",
-      "JAttack3"
+      "JAttack1"
     ],
     "display": "TRAXIMUS",
     "roster": 63,
@@ -9186,20 +9816,37 @@
       ]
     },
     "area": "42",
+    "sequences": {
+      "AAA": [
+        "AAA"
+      ],
+      "B": [
+        "B"
+      ],
+      "E1": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ],
+      "Swim1": [
+        "Swim1",
+        "Swim2",
+        "Swim3",
+        "Swim4"
+      ]
+    },
     "category": "BOSS",
     "family": 175,
     "attacks": [
       "AAA",
       "B",
       "E1",
-      "E2",
-      "E3",
       "Nage1",
-      "Nage2",
-      "Swim1",
-      "Swim2",
-      "Swim3",
-      "Swim4"
+      "Swim1"
     ],
     "display": "LEATHER HEAD",
     "roster": 64,
@@ -9377,15 +10024,35 @@
       ]
     },
     "area": "52",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA",
+        "AAA",
+        "AAB"
+      ],
+      "AAC": [
+        "AA",
+        "AAA",
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ],
+      "Split": [
+        "Idle"
+      ]
+    },
     "category": "BOSS",
     "family": 10,
     "attacks": [
       "A",
       "AA",
-      "AAA",
-      "AAB",
       "AAC",
-      "B"
+      "B",
+      "Split"
     ],
     "display": "ELITE FOOT A",
     "roster": 65,
@@ -9537,14 +10204,29 @@
       ]
     },
     "area": "53",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B1": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "C": [
+        "C"
+      ],
+      "Split": [
+        "Idle"
+      ]
+    },
     "category": "BOSS",
     "family": 177,
     "attacks": [
       "A",
       "B1",
-      "B2",
-      "B3",
-      "C"
+      "C",
+      "Split"
     ],
     "display": "ELITE FOOT B",
     "roster": 66,
@@ -9743,14 +10425,29 @@
       ]
     },
     "area": "54",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B1": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "C": [
+        "C"
+      ],
+      "Split": [
+        "Idle"
+      ]
+    },
     "category": "BOSS",
     "family": 178,
     "attacks": [
       "A",
       "B1",
-      "B2",
-      "B3",
-      "C"
+      "C",
+      "Split"
     ],
     "display": "ELITE FOOT C",
     "roster": 67,
@@ -9891,15 +10588,35 @@
       ]
     },
     "area": "55",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA",
+        "AAA",
+        "AAB"
+      ],
+      "AAC": [
+        "AA",
+        "AAA",
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ],
+      "Split": [
+        "Idle"
+      ]
+    },
     "category": "BOSS",
     "family": 179,
     "attacks": [
       "A",
       "AA",
-      "AAA",
-      "AAB",
       "AAC",
-      "B"
+      "B",
+      "Split"
     ],
     "display": "ELITE FOOT D",
     "roster": 68,
@@ -10081,6 +10798,33 @@
       ]
     },
     "area": "44",
+    "sequences": {
+      "AA": [
+        "AA"
+      ],
+      "BBBB": [
+        "BBBB"
+      ],
+      "Enmaku": [
+        "Enmaku"
+      ],
+      "Fundou": [
+        "Fundou"
+      ],
+      "JShuriken": [
+        "JShuriken"
+      ],
+      "Ryu1": [
+        "Ryu1",
+        "Ryu2",
+        "Ryu3",
+        "Ryu4"
+      ],
+      "Warp1": [
+        "Warp1",
+        "Warp2"
+      ]
+    },
     "category": "BOSS",
     "family": 180,
     "attacks": [
@@ -10088,7 +10832,9 @@
       "BBBB",
       "Enmaku",
       "Fundou",
-      "JShuriken"
+      "JShuriken",
+      "Ryu1",
+      "Warp1"
     ],
     "display": "ULTIMATE NINJA",
     "roster": 69,
@@ -10532,6 +11278,29 @@
       ]
     },
     "area": "31",
+    "sequences": {
+      "A1": [
+        "A1"
+      ],
+      "A2": [
+        "A2"
+      ],
+      "B2": [
+        "B2"
+      ],
+      "C2": [
+        "C2"
+      ],
+      "D": [
+        "D"
+      ],
+      "E1": [
+        "E1"
+      ],
+      "E2": [
+        "E2"
+      ]
+    },
     "category": "BOSS",
     "family": 181,
     "attacks": [
@@ -10720,6 +11489,29 @@
       ]
     },
     "area": "02",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ],
+      "JAttack1": [
+        "JAttack1",
+        "JAttack2",
+        "JAttack3"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ]
+    },
     "category": "BOSS",
     "family": 11,
     "attacks": [
@@ -10728,10 +11520,7 @@
       "C",
       "D",
       "JAttack1",
-      "JAttack2",
-      "JAttack3",
-      "Nage1",
-      "Nage2"
+      "Nage1"
     ],
     "display": "HUN A",
     "roster": 71,
@@ -10912,6 +11701,29 @@
       ]
     },
     "area": "56",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B": [
+        "B"
+      ],
+      "C": [
+        "C"
+      ],
+      "D": [
+        "D"
+      ],
+      "JAttack1": [
+        "JAttack1",
+        "JAttack2",
+        "JAttack3"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ]
+    },
     "category": "BOSS",
     "family": 11,
     "attacks": [
@@ -10920,10 +11732,7 @@
       "C",
       "D",
       "JAttack1",
-      "JAttack2",
-      "JAttack3",
-      "Nage1",
-      "Nage2"
+      "Nage1"
     ],
     "display": "HUN B",
     "roster": 72,
@@ -11183,6 +11992,54 @@
       ]
     },
     "area": "57",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "AAB": [
+        "AAB"
+      ],
+      "AAC": [
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ],
+      "BB": [
+        "BB"
+      ],
+      "C1": [
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "D": [
+        "D"
+      ],
+      "Dash1": [
+        "Dash1"
+      ],
+      "Dash2": [
+        "Dash2"
+      ],
+      "JAttack1": [
+        "JAttack1",
+        "JAttack2",
+        "JAttack3"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ],
+      "JKunai": [
+        "JKunai"
+      ]
+    },
     "category": "BOSS",
     "family": 6,
     "attacks": [
@@ -11194,15 +12051,12 @@
       "B",
       "BB",
       "C1",
-      "C2",
-      "C3",
       "D",
       "Dash1",
       "Dash2",
       "JAttack1",
-      "JAttack2",
-      "JAttack3",
-      "RunAttack"
+      "RunAttack",
+      "JKunai"
     ],
     "display": "KARAI",
     "roster": 73,
@@ -11510,6 +12364,40 @@
       ]
     },
     "area": "60_D",
+    "sequences": {
+      "AAA": [
+        "AAA"
+      ],
+      "AAAAA": [
+        "AAAAA"
+      ],
+      "BB": [
+        "BB"
+      ],
+      "DAttack1": [
+        "DAttack1",
+        "DAttack2",
+        "DAttack3"
+      ],
+      "DAttack2": [
+        "DAttack2"
+      ],
+      "DAttack3": [
+        "DAttack3"
+      ],
+      "Kick": [
+        "Kick"
+      ],
+      "JAttack": [
+        "JAttack"
+      ],
+      "Counter": [
+        "Counter"
+      ],
+      "GM2": [
+        "GM2"
+      ]
+    },
     "category": "BOSS",
     "family": 9,
     "attacks": [
@@ -11687,6 +12575,42 @@
       ]
     },
     "area": "47",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "AAB": [
+        "AAB"
+      ],
+      "AAC": [
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ],
+      "JAttack": [
+        "JAttack"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ],
+      "Shuriken": [
+        "Shuriken"
+      ],
+      "JShuriken": [
+        "JShuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 186,
     "attacks": [
@@ -11699,7 +12623,8 @@
       "RunAttack",
       "JAttack",
       "Nage1",
-      "Nage2"
+      "Shuriken",
+      "JShuriken"
     ],
     "display": "FOOT MECH SPLINTER",
     "roster": 75,
@@ -11914,6 +12839,62 @@
       ]
     },
     "area": "20",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "AAB": [
+        "AAB"
+      ],
+      "AAC": [
+        "AAC"
+      ],
+      "C1": [
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5"
+      ],
+      "D1": [
+        "D1",
+        "D2",
+        "D3"
+      ],
+      "DAttack": [
+        "DAttack"
+      ],
+      "E1": [
+        "E1",
+        "E2",
+        "E3"
+      ],
+      "B": [
+        "B"
+      ],
+      "JAttack": [
+        "JAttack"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ],
+      "JShuriken": [
+        "JShuriken"
+      ],
+      "Shuriken": [
+        "Shuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 4,
     "attacks": [
@@ -11923,22 +12904,15 @@
       "AAB",
       "AAC",
       "C1",
-      "C2",
-      "C3",
-      "C4",
-      "C5",
       "D1",
-      "D2",
-      "D3",
       "DAttack",
       "E1",
-      "E2",
-      "E3",
       "B",
       "JAttack",
       "Nage1",
-      "Nage2",
-      "RunAttack"
+      "RunAttack",
+      "JShuriken",
+      "Shuriken"
     ],
     "display": "SLASHUUR",
     "roster": 76,
@@ -11995,6 +12969,17 @@
       ]
     },
     "area": "40",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "Dash1": [
+        "Dash1"
+      ],
+      "Dash2": [
+        "Dash2"
+      ]
+    },
     "category": "BOSS",
     "family": 8,
     "attacks": [
@@ -12111,18 +13096,35 @@
       ]
     },
     "area": "38",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B1": [
+        "B1",
+        "B2",
+        "B3",
+        "B4"
+      ],
+      "C": [
+        "C"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ]
+    },
     "category": "BOSS",
     "family": 8,
     "attacks": [
       "A",
       "AA",
       "B1",
-      "B2",
-      "B3",
-      "B4",
       "C",
-      "Nage1",
-      "Nage2"
+      "Nage1"
     ],
     "display": "FEUDAL JAPAN SHREDDER",
     "roster": 78,
@@ -12241,22 +13243,45 @@
       ]
     },
     "area": "58",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "B1": [
+        "B1",
+        "B2",
+        "B3",
+        "B4"
+      ],
+      "C": [
+        "C"
+      ],
+      "E": [
+        "E"
+      ],
+      "F1": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ]
+    },
     "category": "BOSS",
     "family": 8,
     "attacks": [
       "A",
       "AA",
       "B1",
-      "B2",
-      "B3",
-      "B4",
       "C",
       "E",
       "F1",
-      "F2",
-      "F3",
-      "Nage1",
-      "Nage2"
+      "Nage1"
     ],
     "display": "ULTIMATE SHREDDER",
     "roster": 79,
@@ -12429,23 +13454,46 @@
       ]
     },
     "area": "60_D",
+    "sequences": {
+      "AA": [
+        "AA"
+      ],
+      "B": [
+        "B"
+      ],
+      "D1": [
+        "D1",
+        "D2",
+        "D3"
+      ],
+      "E": [
+        "E"
+      ],
+      "F1": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "JAttack1": [
+        "JAttack1",
+        "JAttack2",
+        "JAttack3"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ]
+    },
     "category": "BOSS",
     "family": 191,
     "attacks": [
       "AA",
       "B",
       "D1",
-      "D2",
-      "D3",
       "E",
       "F1",
-      "F2",
-      "F3",
       "JAttack1",
-      "JAttack2",
-      "JAttack3",
-      "Nage1",
-      "Nage2"
+      "Nage1"
     ],
     "display": "DORAKO",
     "roster": 80,
@@ -12623,13 +13671,29 @@
       ]
     },
     "area": "52",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA",
+        "AAA",
+        "AAB"
+      ],
+      "AAC": [
+        "AA",
+        "AAA",
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "SHADOW",
     "family": 10,
     "attacks": [
       "A",
       "AA",
-      "AAA",
-      "AAB",
       "AAC",
       "B"
     ],
@@ -12783,13 +13847,24 @@
       ]
     },
     "area": "53",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B1": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "C": [
+        "C"
+      ]
+    },
     "category": "SHADOW",
     "family": 177,
     "attacks": [
       "A",
       "B1",
-      "B2",
-      "B3",
       "C"
     ],
     "display": "ELITE FOOT SHADOW B",
@@ -12989,13 +14064,24 @@
       ]
     },
     "area": "54",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "B1": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "C": [
+        "C"
+      ]
+    },
     "category": "SHADOW",
     "family": 178,
     "attacks": [
       "A",
       "B1",
-      "B2",
-      "B3",
       "C"
     ],
     "display": "ELITE FOOT SHADOW C",
@@ -13137,13 +14223,29 @@
       ]
     },
     "area": "55",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA",
+        "AAA",
+        "AAB"
+      ],
+      "AAC": [
+        "AA",
+        "AAA",
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ]
+    },
     "category": "SHADOW",
     "family": 179,
     "attacks": [
       "A",
       "AA",
-      "AAA",
-      "AAB",
       "AAC",
       "B"
     ],
@@ -13308,6 +14410,42 @@
       ]
     },
     "area": "60_D",
+    "sequences": {
+      "A": [
+        "A"
+      ],
+      "AA": [
+        "AA"
+      ],
+      "AAA": [
+        "AAA"
+      ],
+      "AAB": [
+        "AAB"
+      ],
+      "AAC": [
+        "AAC"
+      ],
+      "B": [
+        "B"
+      ],
+      "RunAttack": [
+        "RunAttack"
+      ],
+      "JAttack": [
+        "JAttack"
+      ],
+      "Nage1": [
+        "Nage1",
+        "Nage2"
+      ],
+      "Shuriken": [
+        "Shuriken"
+      ],
+      "JShuriken": [
+        "JShuriken"
+      ]
+    },
     "category": "BOSS",
     "family": 7,
     "attacks": [
@@ -13320,7 +14458,8 @@
       "RunAttack",
       "JAttack",
       "Nage1",
-      "Nage2"
+      "Shuriken",
+      "JShuriken"
     ],
     "display": "SPLINTER",
     "roster": 85,
@@ -13368,6 +14507,7 @@
     },
     "attack_spheres": {},
     "area": "15",
+    "sequences": {},
     "category": "ALLY",
     "family": 198,
     "attacks": [],

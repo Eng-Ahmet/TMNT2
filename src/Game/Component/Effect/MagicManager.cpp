@@ -1,4 +1,5 @@
 #include "MagicManager.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "Magic.hpp"
 #include "Tracer.hpp"
 
@@ -339,6 +340,7 @@ void CMagicContainer::Finish(CMagic* pMagic)
 
 void CMagicContainer::Play(CMagic* pMagic)
 {
+    if (TrainingQA::Sample().active) ++TrainingQA::Sample().effects;
     m_pListMagicDisplay->RegistMagic(pMagic);
     pMagic->StartObject();
 };

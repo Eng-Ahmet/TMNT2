@@ -97,6 +97,7 @@ private:
     int32 m_nMapObjectHitNum;
     CGameObject* m_pParent;
     uint32 m_hParentObj;
+    unsigned trainingRound=0;
     bool m_bCastByPlayer;
     CTracer* m_pTarget;
     float m_fChangeSize;

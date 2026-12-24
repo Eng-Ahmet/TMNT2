@@ -1,4 +1,5 @@
 #include "PlayerStatusAttack.hpp"
+#include "Game/Component/GameMain/Training.hpp"
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GameEvent.hpp"
@@ -143,7 +144,7 @@ namespace PlayerStatus
             }
             else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
             {
-                if (CGameData::Record().Secret().GetAttackLevel() >= 1)
+                if (Training::Active() || CGameData::Record().Secret().GetAttackLevel() >= 1)
                     StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAC);
             };
         };
@@ -215,7 +216,7 @@ namespace PlayerStatus
         {
             if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
             {
-                if (CGameData::Record().Secret().GetAttackLevel() >= 2)
+                if (Training::Active() || CGameData::Record().Secret().GetAttackLevel() >= 2)
                     StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABB);
             }
             else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
@@ -337,12 +338,12 @@ namespace PlayerStatus
         {
             if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
             {
-                if (CGameData::Record().Secret().GetAerialLevel() >= 3)
+                if (Training::Active() || CGameData::Record().Secret().GetAerialLevel() >= 3)
                     StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBB);
             }
             else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
             {
-                if (CGameData::Record().Secret().GetChargeLevel() >= 3)
+                if (Training::Active() || CGameData::Record().Secret().GetChargeLevel() >= 3)
                     StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBC);
             };
         };

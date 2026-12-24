@@ -3,6 +3,12 @@
 #include "Game/System/Model/Model.hpp"
 #include "Game/Component/GameMain/TrainingMaps.hpp"
 #include "BossAbilityUtil.hpp"
+#include "EliteGuard.hpp"
+#include "Game/Component/Player/PlayerTracer.hpp"
+#include "Game/System/Hit/HitAttackManager.hpp"
+#include "Game/System/Hit/HitCatchData.hpp"
+#include "Game/Component/Effect/MagicManager.hpp"
+#include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/Component/Player/Manipulator.hpp"
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/PlayerStatus.hpp"
@@ -97,7 +103,7 @@ void CTrainingEntity::Control(int move,float dir,int attack,bool guard,bool jump
     if (lastRound!=t.round)
     {
         lastRound=t.round;
-        stagger=recovery=air=comboWait=hover=0;
+        splitCooldown=stagger=recovery=air=comboWait=hover=0;
         airborne=shot=false;
         chain=attackKey=technique=0;
         ResetVelocity();
@@ -105,6 +111,7 @@ void CTrainingEntity::Control(int move,float dir,int attack,bool guard,bool jump
     }
     const float dt=CGameProperty::GetElapsedTime();
     comboWait-=dt;
+    splitCooldown-=dt;
     if (stagger>0 || recovery>0) return;
     if (pending>=0)
     {
@@ -144,12 +151,14 @@ void CTrainingEntity::Control(int move,float dir,int attack,bool guard,bool jump
         if (airborne && Training::Has(rig.motions,"JAttack")) clip="JAttack";
         else if (attack==1 && comboWait>0 && chain<2)
         {
-            const char* next=chain==0?"AA":"AAA";
-            if (Training::Has(rig.motions,next)) {clip=next;++chain;}
+            const char* follow=chain==0?"AA":"AAA";
+            if (Training::Has(rig.motions,follow)) {clip=follow;++chain;}
             else chain=0;
         }
         else chain=0;
-        if (rig.ranged && Training::Has(rig.motions,"A2")) clip="A2";
+        if (airborne && attack==3)
+            for (auto* missile:{"JKunai","JSyuriken","JShuriken"})
+                if (Training::Has(rig.motions,missile)) clip=missile;
         if (move && attack==1 && Training::Has(rig.motions,"RunAttack")) clip="RunAttack";
         if (guard && *rig.attacks)
         {
@@ -162,20 +171,33 @@ void CTrainingEntity::Control(int move,float dir,int attack,bool guard,bool jump
                 if (std::strncmp(extra,"Swim",4) || Training::Map(t.arena).stage==STAGEID::ID_ST42NB)
                 {
                     clip=extra;
+                    if (rig.enemy==75 && Training::Map(t.arena).stage!=STAGEID::ID_ST42NB)
+                    {
+                        char candidate[64];
+                        Training::Clip(rig.attacks,technique,candidate);
+                        if (!std::strncmp(candidate,"Swim",4)) technique=(technique+1)%count;
+                    }
+                    t.technique[GetPlayerNo()]=technique;
                     break;
                 }
             }
         }
         attackKey=attack;
-        shot=false;
-        ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
-        Pose(clip,attack==1?PLAYERTYPES::STATUS_ATTACK_A:PLAYERTYPES::STATUS_ATTACK_B,true);
-        recovery=Max(.14f,GetMotionEndTime());
+        BeginTechnique(clip);
         comboWait=recovery+.62f;
         if (!rig.rooted && !rig.ranged)
         {
             const float burst=rig.flying?3.8f:rig.enemy==62?2.8f:move?1.8f:.65f;
             v.x=forward.x*burst;v.z=forward.z*burst;
+            if ((rig.enemy==30 || rig.enemy==33) && !std::strcmp(clip,"JAttack"))
+            {
+                v.x=forward.x*4.f;v.z=forward.z*4.f;v.y=7.6f;
+                airborne=true;air=.75f;
+            }
+            if ((rig.enemy==76 || rig.enemy==92) && !std::strcmp(clip,"B"))
+            {
+                v.x=forward.x*10.f;v.z=forward.z*10.f;v.y=-5.f;
+            }
         }
         OUTPUT("[Roster] %s attack=%s length=%.2f\n",rig.rig,clip,recovery);
     }
@@ -189,26 +211,7 @@ void CTrainingEntity::Control(int move,float dir,int attack,bool guard,bool jump
     SetVelocity(&v);
 }
 
-void CTrainingEntity::Launch()
-{
-    RwV3d pos,forward;
-    GetPosition(&pos);
-    pos.y+=rig.flying?.08f:1.05f;
-    RotateVectorByDirection(&forward,&Math::VECTOR3_AXIS_Z);
-    pos.x+=forward.x*.55f;pos.z+=forward.z*.55f;
-    if (rig.enemy==11 || rig.enemy==12 || rig.enemy==55)
-    {
-        const auto id=rig.enemy==55?SHOTID::ID_BOMB:attackKey==2?SHOTID::ID_ARROW_FIRE:
-            attackKey==3?SHOTID::ID_ARROW_SLEEP:SHOTID::ID_ARROW;
-        CShotManager::Shot(id,&pos,GetDirection(),this);
-    }
-    else
-    {
-        const auto id=rig.enemy==32?MAGICID::ID_GUNBALL:rig.enemy==36 || rig.enemy==37?MAGICID::ID_LASER_BEAM_TRI:
-            rig.enemy==10 || rig.enemy==56?MAGICID::ID_LASER_BEAM_ALL:MAGICID::ID_LASER_BEAM_FED;
-        CShotManager::Shot(id,&pos,&forward,this,0.f);
-    }
-}
+#include "TrainingActions.inl"
 
 void CTrainingEntity::Run()
 {
@@ -236,7 +239,7 @@ void CTrainingEntity::Run()
     if (stagger>0) stagger-=dt;
     if (recovery>0)
     {
-        if (!shot && rig.ranged && (TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
+        if (!shot && (TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
             GetMotionTime()>=.45f*GetMotionEndTime()))
         {
             shot=true;
@@ -245,8 +248,13 @@ void CTrainingEntity::Run()
         recovery-=dt;
         if (recovery<=0 || IsMotionEnd())
         {
-            recovery=0;
-            Pose(rig.idle,PLAYERTYPES::STATUS_IDLE);
+            if (!shot) Launch();
+            if (next) NextPhase();
+            else
+            {
+                recovery=0;
+                Pose(rig.idle,PLAYERTYPES::STATUS_IDLE);
+            }
         }
     }
     if (rig.flying)
@@ -270,6 +278,32 @@ void CTrainingEntity::CalcAttackPower(CHitAttackData& hit)
 {
     CPlayerCharacter::CalcAttackPower(hit);
     if (recovery<=0) hit.SetTarget(CHitAttackData::TARGET_NONE);
+    else if (hit.GetStatus()==CHitAttackData::STATUS_THROW)
+    {
+        // Enemy throws expect an AI-owned capture controller. Use the same
+        // contact frame and launch the opponent through the player hit path.
+        hit.SetStatus(CHitAttackData::STATUS_FLYAWAY);
+        hit.SetFlyawayParameter(6.f,6.f);
+    }
+}
+void CTrainingEntity::OnMessageAttackResult(CHitCatchData* hit)
+{
+    CPlayerCharacter::OnMessageAttackResult(hit);
+    if (rig.enemy!=87 || hit->GetResult()!=CHitCatchData::RESULT_HIT ||
+        hit->GetAttack()->GetStatus()!=CHitAttackData::STATUS_SLEEP ||
+        hit->GetAttack()->GetPower()!=30 || hit->GetAttack()->GetObject()!=this) return;
+    auto& t=Training::Current();
+    int seat=GetPlayerNo();
+    if (!t.Active() || seat<0 || seat>1 || t.Finished()) return;
+    RwV3d target;
+    CGameProperty::Player(1-seat)->GetCurrentCharacter()->GetBodyPosition(&target);
+    CMagicManager::CParameter param;
+    param.SetPositon(&target);
+    param.SetObject(this);
+    param.SetTarget(new CPlayerTracer(this));
+    uint32 h=CMagicManager::Play(MAGICID::ID_HPSTEAL,&param);
+    if (h) CMagicManager::SetLive(h,1.25f);
+    t.hp[seat]=Min(Training::MaxHP,t.hp[seat]+30);
 }
 void CTrainingEntity::OnMessageReceivedDamage(int32 damage)
 {

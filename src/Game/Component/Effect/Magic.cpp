@@ -123,6 +123,12 @@ void CMagic::Run(void)
     if (!m_bPlay)
         return;
 
+    if (Training::Active() && m_hParentObj && trainingRound!=Training::Current().round)
+    {
+        Finish();
+        m_bFinish=true;
+        return;
+    }
     RunFinish();
 
     if (m_bFinish)
@@ -462,6 +468,7 @@ void CMagic::SetLive(float fLivetime)
 
 void CMagic::SetParent(CGameObject* pParent)
 {
+    trainingRound=Training::Current().round;
     m_pParent = pParent;
     m_hParentObj = m_pParent ? m_pParent->GetHandle() : 0;
     m_bCastByPlayer = IsPlayerTeamCaster(m_pParent);

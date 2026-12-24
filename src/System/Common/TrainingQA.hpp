@@ -61,7 +61,7 @@ namespace TrainingQA
     }
     struct StrikeSample
     {
-        int frame=-45,index=0,range=0,window=0,frames=0,contact=0,damage=0,shots=0,effects=0;
+        int frame=-45,index=0,range=0,window=0,frames=0,contact=0,damage=0,shots=0,effects=0,sleep=0,bind=0,thrown=0,phase=0,warp=0;
         bool active=false,done=false;
         char clip[64]={},actual[64]={};
     };

@@ -174,6 +174,17 @@ namespace Training
                 std::snprintf(line,sizeof(line),"%d DMG     %d COMBO",t.lastDamage[i],t.combo[i]);
                 text(line,x,57,13,214,gold);
             }
+            if (t.tools && !t.Finished() && !t.gauntlet)
+            {
+                auto* e=Training::Entry(t.Pick(i));
+                if (e && *e->attacks)
+                {
+                    char key[64];
+                    Training::Clip(e->attacks,t.technique[i],key);
+                    std::snprintf(line,sizeof(line),"NEXT  %d / %d    %s",t.technique[i]+1,Training::ClipCount(e->attacks),key);
+                    text(line,x,91,12,228,{145,255,190,255});
+                }
+            }
             if (!t.Finished() && t.showTiming)
             {
                 auto* c=CGameProperty::Player(i)->GetCurrentCharacter();

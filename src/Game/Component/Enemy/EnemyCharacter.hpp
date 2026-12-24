@@ -189,7 +189,8 @@ public:
     void Stop(void);
     void StartAI(void);
     void StopAI(void);
-    void SetFriendlyAlly(float fLifetime = 12.0f);
+    void SetFriendlyAlly(float fLifetime = 12.0f,int owner=-1);
+    int AllyOwner() const { return m_allyOwner; }
     void SetFriendlyAllySplit(const RwV3d& rvSplitVel, float fSplitTime = 0.32f);
     bool IsFriendlyAlly(void) const;
     bool IsHostileEnemy(void) const;
@@ -228,6 +229,7 @@ private:
     uint8*                          m_puFrequencyParam;
     bool                            m_bRunning;
     bool                            m_bRunningAI;
+    int m_allyOwner=-1;
     bool                            m_bFriendlyAlly;
     float                           m_fAllyLifeTimer;
     float                           m_fAllyAttackCooldown;

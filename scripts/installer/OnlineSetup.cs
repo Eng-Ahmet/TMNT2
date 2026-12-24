@@ -50,8 +50,8 @@ internal sealed class OnlineSetup : Form
         }
         if (size!=0) throw new InvalidDataException("التنزيل غير مكتمل");
     }
-    public class Attachment { public string name {get;set;} public string digest {get;set;} public string browser_download_url {get;set;} public long size {get;set;} }
-    public class Release { public Attachment[] assets {get;set;} }
+    public class Attachment { public string Tag; public string name {get;set;} public string digest {get;set;} public string browser_download_url {get;set;} public long size {get;set;} }
+    public class Release { public string tag_name {get;set;} public Attachment[] assets {get;set;} }
     static HttpWebResponse Fetch(Uri uri)
     {
         for (int i=0;i<5;i++)
@@ -85,13 +85,16 @@ internal sealed class OnlineSetup : Form
             int n=src.ReadBlock(chars,0,chars.Length);
             if (n==chars.Length) throw new InvalidDataException("بيانات الإصدار كبيرة جدًا");
             var release=new JavaScriptSerializer().Deserialize<Release>(new string(chars,0,n));
+            if (release==null || release.assets==null || String.IsNullOrEmpty(release.tag_name) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(release.tag_name,@"^v\d+\.\d+\.\d+$")) return null;
             foreach (var a in release.assets)
                 if (a.name==Asset)
                 {
                     if (a.size<=0 || a.size>Limit || a.digest==null || a.digest.Length!=71 ||
                         !a.digest.StartsWith("sha256:",StringComparison.Ordinal) ||
-                        !a.browser_download_url.StartsWith("https://github.com/"+Repo+"/releases/download/",StringComparison.OrdinalIgnoreCase))
+                        !String.Equals(a.browser_download_url,"https://github.com/"+Repo+"/releases/download/"+release.tag_name+"/"+Asset,StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("بيانات التحقق من الإصدار غير مكتملة");
+                    a.Tag=release.tag_name;
                     return a;
                 }
         }
@@ -154,6 +157,7 @@ internal sealed class OnlineSetup : Form
         var stage=target+".part-"+Guid.NewGuid().ToString("N");
         string result="تم تثبيت النسخة المدمجة بدون إنترنت";
         Stream patch=null;
+        Attachment fetched=null;
         if (online)
         {
             progress(4,"جارٍ البحث عن آخر إصدار على GitHub");
@@ -164,6 +168,7 @@ internal sealed class OnlineSetup : Form
                 {
                     progress(12,"جارٍ تنزيل التحديث والتحقق من سلامته");
                     patch=Download(a);
+                    fetched=a;
                     result="تم تثبيت آخر إصدار من GitHub";
                 }
                 else result="لا يوجد تحديث متاح. تم تثبيت النسخة المدمجة";
@@ -195,6 +200,12 @@ internal sealed class OnlineSetup : Form
                 else foreach (var item in Code)
                     using (var src=zip.GetEntry(item.Key).Open()) Write(stage,item.Key,src,item.Value);
             }
+            if (fetched!=null)
+            {
+                string state=Path.Combine(stage,@"build\updates");
+                Directory.CreateDirectory(state);
+                File.WriteAllLines(Path.Combine(state,"base.txt"),new[]{fetched.Tag,fetched.digest.Substring(7)});
+            }
             Directory.Move(stage,target);
             return result;
         }
@@ -205,7 +216,7 @@ internal sealed class OnlineSetup : Form
         }
     }
     readonly TextBox folder=new TextBox(), source=new TextBox();
-    readonly CheckBox online=new CheckBox();
+    readonly CheckBox online=new CheckBox(), shortcut=new CheckBox();
     readonly Label state=new Label();
     readonly Button go=new Button();
     readonly ProgressBar bar=new ProgressBar();
@@ -245,12 +256,17 @@ internal sealed class OnlineSetup : Form
             PathRow(source,94,AppDomain.CurrentDomain.BaseDirectory);
         }
         Place(new Label{TextAlign=ContentAlignment.MiddleRight},26,64+offset,578,25,"مسار التثبيت الجديد");
-        PathRow(folder,94+offset,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TMNT2-QHD"));
+        var home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TMNT2-QHD");
+        var target=home;
+        for(int i=2;Directory.Exists(target) || File.Exists(target);++i) target=home+"-"+i;
+        PathRow(folder,94+offset,target);
         Place(online,26,138+offset,580,28,"GitHub   /   "+Repo+"     •     البحث عن تحديث تلقائيًا");
         online.Checked=true;online.Enabled=Embedded;
         state.TextAlign=ContentAlignment.MiddleRight;
         Place(state,22,174+offset,580,40,"سيتم تثبيت نسخة جديدة مع الحفاظ على ملفات الحفظ الحالية");
         Place(bar,26,220+offset,578,10,"");
+        Place(shortcut,26,262+offset,360,32,"إنشاء اختصار على سطح المكتب");
+        shortcut.Checked=true;
         Place(go,414,253+offset,190,52,"تثبيت");
         foreach (Control c in Controls) if (c is Button) { c.BackColor=Color.Aquamarine;c.ForeColor=BackColor; }
         AcceptButton=go;
@@ -265,16 +281,32 @@ internal sealed class OnlineSetup : Form
             go.Enabled=true;
             if (e.Error!=null) {
                 state.Text=e.Error.Message; bar.Value=0;
-                folder.Enabled=source.Enabled=true; online.Enabled=Embedded; return;
+                shortcut.Enabled=folder.Enabled=source.Enabled=true; online.Enabled=Embedded; return;
             }
             bar.Value=100; state.Text=(string)e.Result; go.Text="تشغيل اللعبة";
+            if (shortcut.Checked)
+            {
+                try
+                {
+                    string name=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"TMNT 2 QHD");
+                    var link=name+".lnk";
+                    for (int i=2;File.Exists(link);++i) link=name+" ("+i+").lnk";
+                    dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
+                    dynamic entry=shell.CreateShortcut(link);
+                    entry.TargetPath=Path.Combine(installed,"run_tmnt2.bat");
+                    entry.IconLocation=Path.Combine(installed,@"bin\win\d3d9\release\TMNT2.exe")+",0";
+                    entry.WorkingDirectory=installed;
+                    entry.Save();
+                }
+                catch (Exception) {state.Text="تم التثبيت. تعذر إنشاء الاختصار. يمكنك تشغيل اللعبة من مجلد التثبيت";}
+            }
         };
         go.Click+=delegate {
             if (installed!=null) {
                 Process.Start(new ProcessStartInfo(Path.Combine(installed,"run_tmnt2.bat")) {WorkingDirectory=installed,UseShellExecute=true});
                 Close();return;
             }
-            go.Enabled=folder.Enabled=source.Enabled=online.Enabled=false;
+            go.Enabled=shortcut.Enabled=folder.Enabled=source.Enabled=online.Enabled=false;
             job.RunWorkerAsync(new[]{folder.Text,source.Text,online.Checked?"yes":"no"});
         };
         FormClosing+=delegate(object s,FormClosingEventArgs e) {e.Cancel=job.IsBusy;};

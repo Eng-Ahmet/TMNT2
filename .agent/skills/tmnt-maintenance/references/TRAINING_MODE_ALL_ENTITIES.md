@@ -7,16 +7,18 @@ Confirm the fighter, controller, opponent and arena with F or Enter. Select diff
 | Input | Match action |
 | --- | --- |
 | Arrows, F, D, R, Space, S, E | Move, attack, heavy, special, jump, guard, dash |
-| Guard plus attack | Step through the rig's mapped techniques |
+| Guard plus attack | Execute the next catalog technique, including its linked motion phases |
 | IJKL, U, O, P, H, Y, N | Local second-player movement, light, heavy, special, jump, guard, dash |
 | F1 | CPU attack, idle, follow, defend, special, mixed combat, dummy |
 | F2 | Infinite training health |
 | F3 / F4 | Reset one seat locally |
 | F5 | Reset both fighters |
-| Numpad 6 | Show the practice options |
+| Numpad 6 | Show the practice options and next catalog technique |
 | Numpad 8 | Refill the expansion energy meter and ammunition |
 | Numpad 2 | Current clip name, time and duration |
 | Numpad 4 | Strike and receiving volumes |
 | Enter / Escape after a win | Rematch / return to arena selection |
+
+Press S with F to cycle the extra rig's techniques, or Y with U for the second local seat. R uses the selected rig's special. Hold D for the regular players' charged attacks. Training permits the three charge levels and combo branches independently of campaign progression. The current charge still depends on time and available energy. Elite variants can split into two shadows for eight seconds with a ten-second cooldown. Leather Head's swim sequence is available in Drainage. The [per-command results](TRAINING_ATTACK_RESULTS.md) list each tested move and the first motion it entered.
 
 Each health meter starts at 1,000. The dummy ignores HP loss. Actors without a guard, special, energy meter or jump do not gain that missing subsystem. The champion ladder disables practice assists.

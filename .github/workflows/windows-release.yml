@@ -1,0 +1,84 @@
+name: Windows game and update
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure the Win32 game with the Windows SDK
+        run: cmake -S . -B build/windows -G "Visual Studio 17 2022" -A Win32 -DOPT_EU_BUILD=OFF
+
+      - name: Build the Release executable
+        run: cmake --build build/windows --config Release --target TMNT2
+
+      - name: Test training with assertions enabled
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /Isrc /Fo:build\Training.obj /Fe:build\Training.exe tests\Training.cpp || exit /b 1
+          build\Training.exe || exit /b 1
+
+      - name: Test and build both x64 network helpers
+        run: ./scripts/build-online.ps1 -RuntimeOnly
+
+      - name: Build the public installer and update without game data
+        run: ./scripts/pack-online.ps1 -Output build/ci-release
+
+      - name: Check package contents, activation, offline use and recovery
+        run: ./scripts/qa/updates.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-update
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            build/ci-release/GitHub-Release/Setup-Online.exe
+            build/ci-release/GitHub-Release/TMNT2-Update.zip
+            build/ci-release/GitHub-Release/SHA256SUMS.txt
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-update
+      - name: Publish the verified Windows update for a stable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$TAG" --verify-tag --title "TMNT 2 QHD $TAG" \
+            --notes "Start run_tmnt2.bat to check for updates. Older installations can use Setup-Online.exe with a compatible local game folder. This update excludes game data and saves." \
+            Setup-Online.exe TMNT2-Update.zip SHA256SUMS.txt

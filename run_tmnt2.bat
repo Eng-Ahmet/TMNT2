@@ -1,8 +1,17 @@
 @echo off
 setlocal EnableExtensions
 
-set "ROOT_DIR=%~dp0"
-set "SRC_EXE=%ROOT_DIR%bin\win\d3d9\release\TMNT2.exe"
+REM Do not modify the running script. A verified release is a separate
+REM code directory, while game data, images and saves stay at the install root.
+if not defined TMNT2_INSTALL_ROOT (
+    set "TMNT2_INSTALL_ROOT=%~dp0"
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\lan.ps1" -CheckUpdates
+    if errorlevel 11 exit /b 1
+    if errorlevel 10 "%~dp0build\updates\current\run_tmnt2.bat" %*
+)
+set "CODE_DIR=%~dp0"
+set "ROOT_DIR=%TMNT2_INSTALL_ROOT%"
+set "SRC_EXE=%CODE_DIR%bin\win\d3d9\release\TMNT2.exe"
 set "GAME_DIR=%ROOT_DIR%game"
 set "DST_EXE=%GAME_DIR%\TMNT2_HD.exe"
 set "BAK_EXE=%GAME_DIR%\TMNT2_original.exe"
@@ -27,7 +36,7 @@ if not exist "%GAME_DIR%\TMNT.DAT" (
     exit /b 1
 )
 
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%scripts\assets\images.ps1" Ensure
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%CODE_DIR%scripts\assets\images.ps1" Ensure
 if errorlevel 1 (
     echo [ERROR] Could not restore game images. Check archives\runtime-images.zip.
     pause
@@ -58,7 +67,7 @@ if /I "%~1"=="native" set "DETAIL=-native"
 if /I "%~1"=="noaa" set "AA="
 if /I "%~1"=="soft" set "DETAIL=-detail2x"
 set "LAN_BUTTON="
-if exist "%ROOT_DIR%build\kora-target\release\tmnt-lan.exe" set "LAN_BUTTON=-lanavailable"
+if exist "%CODE_DIR%build\kora-target\release\tmnt-lan.exe" set "LAN_BUTTON=-lanavailable"
 set "TMNT_LAN_DISCONNECTED="
 if /I "%~1"=="lan" goto lan
 if /I "%~1"=="online" if "%~2"=="" goto lan
@@ -73,7 +82,7 @@ endlocal
 exit /b 0
 
 :lan
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%scripts\lan.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%CODE_DIR%scripts\lan.ps1"
 if "%errorlevel%"=="43" goto offline
 if "%errorlevel%"=="44" (
     set "TMNT_LAN_DISCONNECTED=1"
@@ -88,7 +97,7 @@ endlocal
 exit /b 0
 
 :online
-set "HOST_EXE=%ROOT_DIR%build\kora-target\release\tmnt-session.exe"
+set "HOST_EXE=%CODE_DIR%build\kora-target\release\tmnt-session.exe"
 if not exist "%HOST_EXE%" (
     echo Build the server from the repository root with scripts\build-online.ps1
     pause

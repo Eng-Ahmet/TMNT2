@@ -751,7 +751,7 @@ bool CHitAttackContainer::IsHitTarget(const CHitAttackData* pAttack, const CHitC
         if (owner && owner->GetType() == GAMEOBJECTTYPE::CHARACTER &&
             static_cast<CCharacter*>(owner)->GetCharacterType() == CCharacter::TYPE_ENEMY &&
             static_cast<CCharacterCompositor*>(owner)->EnemyChr().IsFriendlyAlly())
-            return static_cast<CPlayerCharacter*>(pCatch->GetObject())->GetID() != PLAYERID::ID_ELITE_GUARD;
+            return static_cast<CPlayerCharacter*>(pCatch->GetObject())->GetPlayerNo() != static_cast<CCharacterCompositor*>(owner)->EnemyChr().AllyOwner();
         // A stage hazard or orphaned effect cannot score for either fighter.
         return false;
     }

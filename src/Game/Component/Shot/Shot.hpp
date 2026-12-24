@@ -70,6 +70,7 @@ public:
 
 protected:
     uint32 m_hParentObj;
+    unsigned trainingRound=0;
     RwV3d m_vPosition;
     RwV3d m_vVelocity;
     RwV3d m_vAcceleration;

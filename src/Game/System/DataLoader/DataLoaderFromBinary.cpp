@@ -519,6 +519,12 @@ void CDataLoaderFromBinary::Eval(void* pBufferOrg, uint32 sizeBuffer, const void
             if (!bNameMatch && (std::strncmp(m_pszEntityFilter, "enemy076", 16) == 0))
                 bNameMatch = (std::strncmp(pszName, "enemy092", 16) == 0);
 
+            if (!bNameMatch && !std::strncmp(m_pszEntityFilter,"enemy07",7) &&
+                m_pszEntityFilter[7]>='7' && m_pszEntityFilter[7]<='9')
+            {
+                const char* shadows[]={"enemy093","enemy094","enemy095"};
+                bNameMatch=!std::strncmp(pszName,shadows[m_pszEntityFilter[7]-'7'],16);
+            }
             if (eType == READERTYPE::MOTION_SET)
             {
                 bInTargetMotionSet = bNameMatch;

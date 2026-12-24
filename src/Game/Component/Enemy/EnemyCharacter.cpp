@@ -320,8 +320,9 @@ bool CEnemyCharacter::Initialize(PARAMETER* pParameter, bool bReplaceParameter)
 };
 
 
-void CEnemyCharacter::SetFriendlyAlly(float fLifetime /*= 12.0f*/)
+void CEnemyCharacter::SetFriendlyAlly(float fLifetime,int owner)
 {
+    m_allyOwner=owner;
     m_bFriendlyAlly = true;
     m_fAllyLifeTimer = fLifetime;
     m_fAllyAttackCooldown = 0.0f;
@@ -517,11 +518,10 @@ void CEnemyCharacter::Run(void)
             };
         };
 
-        // Only Elite Guard creates these allies. The picks are distinct, so
-        // his opponent is the one participant a split shadow may pursue.
+        // A training split belongs to its summoner even in a mirror-family duel.
         if (Training::Active() && CGameProperty::GetPlayerNum() == 2)
         {
-            int rival = Training::Current().fighter == PLAYERID::ID_ELITE_GUARD ? 1 : 0;
+            int rival = m_allyOwner==0 ? 1 : 0;
             auto* target = CGameProperty::Player(rival)->GetCurrentCharacter();
             if (target)
             {
@@ -590,6 +590,8 @@ void CEnemyCharacter::Run(void)
                 // enemy076 AAC has no weapon hit windows for a clone.
                 static const char* moves[] = { "A", "B" };
                 const char* move = moves[(m_nAllyComboStep + nMyCloneOrdinal) % 2];
+                if ((GetID()==ENEMYID::ID_ELITE_FOOT_DUMMY_B || GetID()==ENEMYID::ID_ELITE_FOOT_DUMMY_C) && move[0]=='B')
+                    move="B2";
                 Compositor().ChangeMotion(move, true);
                 ++m_nAllyComboStep;
                 m_fAllyAttackCooldown = 0.62f;

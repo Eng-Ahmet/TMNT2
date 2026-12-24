@@ -9,7 +9,7 @@ namespace Training
         int enemy, family;
         bool flying, rooted, ranged;
         const char *name,*rig,*group,*stage,*style,*idle,*move,*hurt,*down,*guard,*jump;
-        const char *light,*heavy,*special,*attacks,*motions,*damage;
+        const char *light,*heavy,*special,*attacks,*motions,*damage,*sequences;
     };
     constexpr Entity Catalog[] = {
 #include "EntityData.inl"

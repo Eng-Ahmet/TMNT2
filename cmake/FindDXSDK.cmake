@@ -1,5 +1,16 @@
 set(DXSDK_ROOT_DIR "$ENV{DXSDK_DIR}")
 
+# Visual Studio ships all four of the required import libraries in the
+# Windows SDK. The compiler selects the matching x86 include/lib paths.
+if(MSVC AND NOT EXISTS "${DXSDK_ROOT_DIR}/Include/d3d9.h")
+    add_library(DXSDK::DXSDK INTERFACE IMPORTED)
+    set_target_properties(DXSDK::DXSDK PROPERTIES
+        INTERFACE_LINK_LIBRARIES "d3d9;dinput8;dxguid;dsound")
+    set(DXSDK_FOUND TRUE)
+    message(STATUS "Using Direct3D and DirectInput from the Windows SDK")
+    return()
+endif()
+
 find_path(DXSDK_INCLUDE_DIR d3d9.h
     PATHS "${DXSDK_ROOT_DIR}/Include"
     DOC "DirectX SDK include directory"
@@ -14,7 +25,7 @@ find_library(DXSDK_DSOUND_LIBRARY   NAMES dsound.lib    PATHS "${DXSDK_LIB_PATH}
 
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(DXSDK DEFAULT_MSG 
-    DXSDK_D3D9_LIBRARY 
+    DXSDK_D3D9_LIBRARY DXSDK_DINPUT8_LIBRARY DXSDK_DXGUID_LIBRARY DXSDK_DSOUND_LIBRARY
     DXSDK_INCLUDE_DIR
 )
 

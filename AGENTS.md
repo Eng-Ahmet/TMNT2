@@ -7,6 +7,7 @@ Read [project rules](.agent/rules/project-rules.md) before changes. Run commands
 | Task | Read |
 |---|---|
 | Repository layout, launch, image recovery or archive maintenance | [Project overview](.agent/rules/project-overview.md) |
+| Build the Arabic installer, maintain GitHub Actions, publish a version or diagnose startup updates | [GitHub setup](.agent/rules/github-setup.md) |
 | Complete portable ZIP, Setup.exe, runtime dependencies or clean install checks | [Windows package](.agent/rules/portable.md) |
 | In-game Multiplayer, LAN / Wi-Fi discovery, 2-4 PCs, co-op Story saves, coin races, Tab or the update bundle | [Direct LAN](.agent/rules/lan.md) |
 | One rendered game, browser gamepad, Kora build and streaming | [Remote play](.agent/rules/online.md) |
@@ -52,6 +53,7 @@ Use the [maintenance skill](.agent/skills/tmnt-maintenance/SKILL.md) for gamepla
 - [Controller mapping, volumes and CPU logic](.agent/skills/tmnt-maintenance/references/ENTITY_CONTROL_IMPLEMENTATION.md)
 - [Per-actor smoke tests and contact evidence](.agent/skills/tmnt-maintenance/references/ENTITY_TEST_RESULTS.md)
 - [QHD visual checks and local screenshot paths](.agent/skills/tmnt-maintenance/references/2560x1440_UI_VALIDATION.md)
+- [Test individual training attacks, charges, utility moves and contacts](.agent/skills/tmnt-maintenance/references/TRAINING_ATTACK_RESULTS.md)
 - [Build, package and network evidence](.agent/skills/tmnt-maintenance/references/NEXT_EDITION_PROGRESS.md)
 - [Outstanding training and boss parity work](.agent/skills/tmnt-maintenance/references/KNOWN_ISSUES.md)
 

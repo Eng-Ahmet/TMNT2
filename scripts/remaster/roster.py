@@ -94,11 +94,61 @@ for r in registry:
     flying=n in [37,50,51,52,53,55,56,57]
     rooted=n in [65,66]
     ranged=n in [10,11,12,13,14,15,32,36,37,55,56,57]
+    # Treat wind-up, contact and recovery as one command. Preview retains
+    # every source clip, including alternate endings and transitions.
+    attacks += [m for m in moves if m in ('Shuriken','JShuriken','JKunai','JSyuriken','Ryu1','Warp1') and m not in attacks]
+    paths={m:[m] for m in attacks}
+    def route(*parts):
+        assert all(m in moves for m in parts), (n,parts)
+        paths[parts[0]]=list(parts)
+        for m in parts[1:]: paths.pop(m,None)
+    if ranged and 'A1' in moves:
+        route('A1','A2','A3')
+        if 'ADown1' in moves: route('ADown1','ADown2','ADown3')
+        light='A1'
+        heavy=choose('ADown1','B',light)
+        special=choose('AUp2','B',light)
+    if n in (44,45):route('D1','D2','D3','D4')
+    if n in (60,61,62,84):
+        if n==84:route('C1','C2','C3')
+        else:route('C1','C2')
+    if 'Nage1' in moves:route('Nage1','Nage2')
+    if 'JAttack1' in moves:route('JAttack1','JAttack2','JAttack3')
+    if n==75:
+        route('E1','E2','E3')
+        route('Swim1','Swim2','Swim3','Swim4')
+    if n in (76,79,92,95):
+        route('AA','AAA','AAB')
+        paths['AAC']=['AA','AAA','AAC']
+    if n in (77,78,93,94):route('B1','B2','B3')
+    if n in (89,90):route('B1','B2','B3','B4')
+    if 76<=n<=79:
+        paths['Split']=[idle]
+        special='Split'
+    if n==80:
+        route('Ryu1','Ryu2','Ryu3','Ryu4')
+        route('Warp1','Warp2')
+        special='Fundou'
+    if n==87:
+        route('C1','C2','C3','C4','C5')
+        route('D1','D2','D3')
+        route('E1','E2','E3')
+    if n in (90,91):route('F1','F2','F3')
+    if n==91:route('D1','D2','D3')
+    if n in (70,71,72,73):special='JSyuriken'
+    if n in (86,96):special='Shuriken'
+    if n==90:special='E'
+    if n==91:special='F1'
+    if n==81:special='E1'
+    if n==85:paths['DAttack1']=['DAttack1','DAttack2','DAttack3']
+    assert all(len('+'.join(path))<64 for path in paths.values())
+    attacks=list(paths)
+    r['sequences']=paths
     r.update(category=category(n),family=family(n),attacks=attacks,display=name,roster=12+len(records))
     r['style']='FLIGHT' if flying else 'ROOTED' if rooted else 'MARKSMAN' if ranged else 'GROUND'
     assert idle and (light or n==98),r['id']
-    strings=[name,r['id'],category(n),r['stages'][0],r['style'],idle,walk,hurt,down,guard,jump,light,heavy,special,
-             '|'.join(attacks),'|'.join(moves),'|'.join(r['attack_spheres'])]
+    strings=[name,r['id'],category(n),stages[r['package']][0],r['style'],idle,walk,hurt,down,guard,jump,light,heavy,special,
+             '|'.join(attacks),'|'.join(moves),'|'.join(r['attack_spheres']),'|'.join('+'.join(path) for path in paths.values())]
     assert stages[r['package']][0] in r['stages']
     records.append('    {'+','.join([str(n),str(family(n)),str(int(flying)),str(int(rooted)),str(int(ranged))]+[json.dumps(x) for x in strings])+'},')
     stage_ids.append('    STAGEID::ID_'+stages[r['package']][0]+',')

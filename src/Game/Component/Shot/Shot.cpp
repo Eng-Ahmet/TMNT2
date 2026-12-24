@@ -1,4 +1,6 @@
 #include "Shot.hpp"
+#include "Game/Component/GameMain/Training.hpp"
+#include "System/Common/TrainingQA.hpp"
 #include "ShotTracer.hpp"
 
 #include "Game/Component/GameMain/GameProperty.hpp"
@@ -584,6 +586,8 @@ CShot::CShot(const PARAMETER* pParameter)
     m_fLife = pParameter->m_fLifetime;
     m_vPosition = pParameter->m_vPosition;
     m_hParentObj = pParameter->m_pObject->GetHandle();
+    trainingRound=Training::Current().round;
+    if (TrainingQA::Sample().active) ++TrainingQA::Sample().shots;
 
     const SHOTINFO& shotInfo = ShotInfo(m_id);
 
@@ -657,6 +661,7 @@ CShot::~CShot(void)
 
 void CShot::Run(void)
 {
+    if (Training::Active() && trainingRound!=Training::Current().round) m_bFinish=true;
     if (m_bFinish)
         return;
 
@@ -784,7 +789,9 @@ void CShot::Finish(void)
         CMagicManager::CParameter param;
         param.SetPositon(&m_vPosition);
         param.SetDirection(&m_vVelocity);
-        param.SetObject(this);
+        // Preserve the shooter after this projectile is destroyed.
+        auto* owner=Training::Active()?CGameObjectManager::GetObject(m_hParentObj):nullptr;
+        param.SetObject(owner?owner:this);
         
         uint32 hMagic = CMagicManager::Play(ShotInfo(m_id).m_idMagicHit, &param);
         if (m_id == SHOTID::ID_ARROW_FIRE)

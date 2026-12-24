@@ -2,6 +2,8 @@
 
 Use [pack-full.ps1](../../scripts/pack-full.ps1) to prepare a private copy for another Windows x64 PC. Keep the ZIP and its extracted files out of source control. The older [LAN update](../../scripts/pack-lan.ps1) omits retail assets and cannot install the game by itself.
 
+For a single personal EXE or the code update for GitHub Releases, use [GitHub setup](github-setup.md).
+
 ## Play or install
 
 Extract the entire ZIP into a writable folder. Run `run_tmnt2.bat` there or open `Setup.exe` to install a separate copy. The Arabic setup program uses the Windows .NET Framework, verifies the embedded file list, offers a new folder under the current user's local application data and optionally adds Desktop and Start menu shortcuts. It runs without elevation. A fresh destination is required to avoid overwriting local progress. The installation has no dependency on the extracted copy. The launcher restores missing images from its bundled archive. Keep the game folder, both launchers and their relative paths together.

@@ -34,7 +34,21 @@ int main()
     {
         const auto* e=Entry(a);
         assert(e && FindEnemy(e->enemy)==a && Has(e->motions,e->idle));
-        assert(e->enemy==98 || (Has(e->motions,e->light) && Has(e->motions,e->heavy) && Has(e->motions,e->special)));
+        assert(e->enemy==98 || (Has(e->motions,e->light) && Has(e->motions,e->heavy) && (Has(e->motions,e->special) || Has(e->attacks,e->special))));
+        assert(ClipCount(e->attacks)==ClipCount(e->sequences));
+        for (int i=0;i<ClipCount(e->attacks);++i)
+        {
+            char seq[64];
+            Clip(e->sequences,i,seq);
+            char* start=seq;
+            while (start)
+            {
+                char* next=std::strchr(start,'+');
+                if (next) *next++=0;
+                assert(*start && Has(e->motions,start));
+                start=next;
+            }
+        }
         for(int i=0;i<ClipCount(e->motions);++i)
         {
             char clip[64];

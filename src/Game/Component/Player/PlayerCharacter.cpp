@@ -1146,7 +1146,22 @@ void CPlayerCharacter::ShootingKnife(void)
         Math::Vec3_Add(&vPosition, &vLocalPos, &m_vPosition);
     };
 
-    CShotManager::Shot(SHOTID::ID_KNIFE_PLAYER, &vPosition, m_fDirection, this, MATH_DEG2RAD(15.0f), 5.0f);
+    if (Training::Active() && CGameProperty::GetPlayerNum()==2 && GetStatus()==PLAYERTYPES::STATUS_ATTACK_KNIFE_JUMP)
+    {
+        // Original aim assist searches the enemy list. In a duel the other
+        // player lives outside that list. Keep the horizontal facing cone.
+        RwV3d target,dir;
+        CGameProperty::Player(1-m_nPlayerNo)->GetCurrentCharacter()->GetBodyPosition(&target);
+        Math::Vec3_Sub(&dir,&target,&vPosition);
+        const float len=Math::Vec3_Length(&dir);
+        if (len>.01f && (dir.x*std::sin(m_fDirection)+dir.z*std::cos(m_fDirection))>.45f*len)
+        {
+            Math::Vec3_Scale(&dir,&dir,1.f/len);
+            CShotManager::Shot(SHOTID::ID_KNIFE_PLAYER,&vPosition,&dir,this,0.f,5.f);
+        }
+        else CShotManager::Shot(SHOTID::ID_KNIFE_PLAYER,&vPosition,m_fDirection,this,0.f,5.f);
+    }
+    else CShotManager::Shot(SHOTID::ID_KNIFE_PLAYER, &vPosition, m_fDirection, this, MATH_DEG2RAD(15.0f), 5.0f);
 
     if ((m_idPlayer >= PLAYERID::ID_HOMELANDER) || !TestAttribute(PLAYERTYPES::ATTRIBUTE_INNUMERABLE_KNIFE))
         CGameProperty::Player(m_nPlayerNo)->AddShurikenNum(-1);
@@ -1886,7 +1901,7 @@ bool CPlayerCharacter::CheckChargeTime(float fTime, PLAYERTYPES::CHARGEPHASE* ch
         return bResult;
     };
 
-    int32 chargeLevel = CGameData::Record().Secret().GetChargeLevel();
+    int32 chargeLevel = Training::Active()?2:CGameData::Record().Secret().GetChargeLevel();
 
     if (((fTime >= 3.0f) || TestAttribute(PLAYERTYPES::ATTRIBUTE_CHARGE_TIME_CUT)) && (chargeLevel >= 2))
     {
@@ -2194,7 +2209,7 @@ bool CPlayerCharacter::IsEnableAttackKnifeJump(void) const
 {
     ASSERT(m_pStateMachine);
     
-    if (CGameData::Record().Secret().GetAerialLevel() < 1)
+    if (!Training::Active() && CGameData::Record().Secret().GetAerialLevel() < 1)
         return false;
 
     if (!IsEnableAttackKnife())

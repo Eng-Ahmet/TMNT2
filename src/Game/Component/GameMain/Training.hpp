@@ -105,6 +105,7 @@ namespace Training
         int rewardIndex=0;
         int RewardPick() const { return FindEnemy(rewardIndex==0?75:rewardIndex==1?80:90); }
         unsigned round=0;
+        int technique[2]={};
         struct Volume {float x,y,z,r;bool attack;};
         Volume volumes[64]={};
         int count=0;
@@ -177,6 +178,7 @@ namespace Training
         void ResetRound()
         {
             ++round;
+            technique[0]=technique[1]=0;
             count=0;
             finishTime=0;
             for (int i=0;i<2;++i) {combo[i]=lastDamage[i]=chain[i]=0;sinceHit[i]=0;}

@@ -4,6 +4,9 @@ param([ValidateSet('Ensure','Pack','Previews')] [string]$Mode = 'Ensure',
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path + '\'
+if ($Mode -eq 'Ensure' -and $env:TMNT2_INSTALL_ROOT) {
+    $root = (Resolve-Path -LiteralPath $env:TMNT2_INSTALL_ROOT).Path.TrimEnd('\') + '\'
+}
 $bundle = $root + 'archives\runtime-images.zip'
 $pattern = '^(assets/(hd|portraits|materials|training)/([\w-]+/)*[\w-]+\.png(\.rgba)?|assets/hd/manifest\.json|data/portraits/[\w-]+\.jpg)$'
 

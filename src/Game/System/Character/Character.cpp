@@ -577,7 +577,12 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
         CalcAttackPower(Attack);
         if (TrainingQA::Sample().active && GetCharacterType()==TYPE_PLAYER &&
             static_cast<CPlayerCharacter*>(this)->GetPlayerNo()==0 && Attack.GetTarget()!=CHitAttackData::TARGET_NONE)
+        {
             ++TrainingQA::Sample().frames;
+            if (TrainingQA::Sample().frames==1)
+                OUTPUT("[Strike] first sphere=(%.2f,%.2f,%.2f) radius=%.2f power=%d status=%d\n",
+                    sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius,Attack.GetPower(),int(Attack.GetStatus()));
+        }
         if (GetCharacterType()==TYPE_PLAYER && Training::Active() && Attack.GetTarget()!=CHitAttackData::TARGET_NONE)
             Training::Current().Record(sphere.center.x,sphere.center.y,sphere.center.z,sphere.radius,true);
         if (GetCharacterType() == TYPE_ENEMY)

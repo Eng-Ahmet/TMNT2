@@ -18,6 +18,7 @@
 //
 namespace EliteGuard
 {
+    void SummonShadowClones(CPlayerCharacter* owner,int32 count,const RwV3d& origin,float lifetime=12.f,int variant=0);
     const RwV3d JUMPATTACK_VELOCITY = { 0.0f, -5.0f, 10.0f };
 
     class CAttackJump : public CStatus

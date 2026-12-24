@@ -64,7 +64,7 @@ namespace EliteGuard
     //
 
 
-    static void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount, const RwV3d& rvOrigin, float fDuration = 12.0f);
+
 
 
     void CAttackAABBC::OnAttach(void)
@@ -123,7 +123,7 @@ namespace EliteGuard
     //
 
 
-    static void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount, const RwV3d& rvOrigin, float fDuration)
+    void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount, const RwV3d& rvOrigin, float fDuration,int variant)
     {
         const float fDir = pOwner->GetDirection();
 
@@ -176,7 +176,7 @@ namespace EliteGuard
 
             ENEMYTYPES::CREATEINFO createInfo;
             std::memset(&createInfo, 0, sizeof(createInfo));
-            createInfo.m_idEnemy    = ENEMYID::ID_ELITE_FOOT_DUMMY_A;
+            createInfo.m_idEnemy    = ENEMYID::VALUE(ENEMYID::ID_ELITE_FOOT_DUMMY_A+variant);
             createInfo.m_vPosition  = vWorld;
             createInfo.m_fDirection = fDir;
             createInfo.m_status     = ENEMYTYPES::STATUS_IDLE;
@@ -206,7 +206,7 @@ namespace EliteGuard
             rDummy.Compositor().SetDirection(fDir);
             rDummy.Compositor().SetPosition(&vWorld);
             rDummy.Compositor().ChangeMotion("Idle", true);
-            rDummy.SetFriendlyAlly(fDuration);
+            rDummy.SetFriendlyAlly(fDuration,pOwner->GetPlayerNo());
             rDummy.SetFriendlyAllySplit(vSplitVel, fSplitTime);
         };
 

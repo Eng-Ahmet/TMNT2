@@ -1,4 +1,5 @@
 # From the repository root. Rust can be installed system-wide or in build/kora-toolchain.
+param([switch]$RuntimeOnly)
 $ErrorActionPreference = 'Stop'
 $revision = 'faffd2dc33c34cdf9bde7e91ce0ee03bc6c692e4'
 if (Test-Path 'build/kora-toolchain/cargo/bin/cargo.exe') {
@@ -15,9 +16,11 @@ if (!(Test-Path build/kora-framework)) {
 }
 if ((git -C build/kora-framework rev-parse HEAD) -ne $revision) { throw 'Check the existing Kora checkout against the pinned revision.' }
 $env:CARGO_TARGET_DIR = "$pwd\build\kora-target"
-cargo build --locked --manifest-path build/kora-framework/Cargo.toml -p kora-cli
-if ($LASTEXITCODE) { throw 'Kora build failed' }
-& "$env:CARGO_TARGET_DIR\debug\kora.exe" --version
+if (!$RuntimeOnly) {
+    cargo build --locked --manifest-path build/kora-framework/Cargo.toml -p kora-cli
+    if ($LASTEXITCODE) { throw 'Kora build failed' }
+    & "$env:CARGO_TARGET_DIR\debug\kora.exe" --version
+}
 cargo test --locked --release --manifest-path online/Cargo.toml
 if ($LASTEXITCODE) { throw 'Session tests failed' }
 cargo build --locked --release --manifest-path online/Cargo.toml
