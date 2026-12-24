@@ -7,7 +7,7 @@ Read [project rules](.agent/rules/project-rules.md) before changes. Run commands
 | Task | Read |
 |---|---|
 | Repository layout, launch, image recovery or archive maintenance | [Project overview](.agent/rules/project-overview.md) |
-| Build the Arabic installer, maintain GitHub Actions, publish a version or diagnose startup updates | [GitHub setup](.agent/rules/github-setup.md) |
+| Maintain title credits, icons, the Arabic installer, GitHub Actions, releases or startup updates | [GitHub setup](.agent/rules/github-setup.md) and [public installation guide](README.md) |
 | Complete portable ZIP, Setup.exe, runtime dependencies or clean install checks | [Windows package](.agent/rules/portable.md) |
 | In-game Multiplayer, LAN / Wi-Fi discovery, 2-4 PCs, co-op Story saves, coin races, Tab or the update bundle | [Direct LAN](.agent/rules/lan.md) |
 | One rendered game, browser gamepad, Kora build and streaming | [Remote play](.agent/rules/online.md) |

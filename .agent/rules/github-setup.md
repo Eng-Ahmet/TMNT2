@@ -4,7 +4,9 @@
 
 - Copy only `build/Installer/TMNT2-Setup.exe` to a second Windows x64 PC. This personal file contains the selected private build. It checks GitHub when the box is selected and can install its embedded copy when no public release is available. Clear the box to keep both LAN machines on the same offline build. Open the installed game from the Arabic setup window, the optional Desktop shortcut or `run_tmnt2.bat`. Keep this installer private.
 - The [portable ZIP](portable.md) is another complete private distribution. Its included `Setup.exe` verifies the original offline manifest. Do not mix its files with a different build.
-- The smaller `Setup-Online.exe` needs the matching data files of a complete local installation or extracted private ZIP. Choose the root containing `game` and `archives`. It checks base hashes and downloads the application files. A clean PC with no base data needs the personal installer.
+- The smaller `Setup-Online.exe` accepts a folder containing `game` and `archives` or the full private ZIP without manual extraction. It looks beside itself for the game folder or a single `TMNT2*QHD*.zip`. The user can also choose a file or folder. It imports only known data paths, checks the base hashes and downloads the application from the public release. The public ZIP alone has no retail data. A clean PC with no base data needs the personal installer.
+
+The [public project page](../../README.md) includes English and Arabic setup instructions. Keep the mod credit separate from the original rights holders. [EditionBrand.cs](../../scripts/installer/EditionBrand.cs) provides the cover and project link in all three setup windows. The [Windows title](../../src/Game/Sequence/Menu/EditionTitle.inl) reads its mark from the executable, so older launchers can install it with the existing nine-file update. Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/assets/branding.ps1` after replacing the [source artwork](../../docs/branding). Review the generated icons, RGBA resource and setup cover before packaging. Use numeric resource IDs without parentheses.
 
 Both new installers create a fresh directory, preserve existing copies and exclude progress, logs and network credentials. They do not import personal saves. Installation requires 1 GiB free, the x64 .NET Framework and a writable local folder. The first launch restores the image archive.
 
@@ -15,7 +17,7 @@ Run in Windows PowerShell from the repository root with fresh output names. Buil
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-full.ps1 -Output build/TMNT2-Skills-QHD.zip
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-online.ps1 -Seed build/TMNT2-Skills-QHD.zip -Output build/Installer -Repository Eng-Ahmet/TMNT2
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/installer.ps1 -Folder build/Installer -Network
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/installer.ps1 -Folder build/Installer -Seed build/TMNT2-Skills-QHD.zip -Network
 ```
 
 [Installer checks](../../scripts/qa/installer.ps1) run in new test folders. They verify offline installation and local overlay files, compare SHA-256 values and reject existing targets, modified files and unexpected paths. The optional network run uses the real latest-release endpoint. A successful offline fallback alone cannot prove a live download.

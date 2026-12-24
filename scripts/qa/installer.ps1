@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Folder,[switch]$Network)
+param([Parameter(Mandatory=$true)][string]$Folder,[switch]$Network,[string]$Seed)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root=(Resolve-Path -LiteralPath $Folder).Path
@@ -17,6 +17,25 @@ $patched="$scratch\New copy"
 Invoke-SetupCheck $personal "--offline ""$offline""" 0
 Invoke-SetupCheck $personal "--offline ""$offline""" 1
 Invoke-SetupCheck $web "--test ""$patched"" ""$offline"" ""$patch""" 0
+$verified=@($offline,$patched)
+if ($Seed) {
+    $zipSource=(Resolve-Path -LiteralPath $Seed).Path
+    $fromArchive="$scratch\From ZIP"
+    Invoke-SetupCheck $web "--test ""$fromArchive"" ""$zipSource"" ""$patch""" 0
+    $verified+=$fromArchive
+    Invoke-SetupCheck $web "--test ""$scratch\No data"" ""$patch"" ""$patch""" 1
+    Invoke-SetupCheck $web "--test ""$scratch\Absent"" ""$scratch\Missing"" ""$patch""" 1
+    $invalid="$scratch\duplicate.zip"
+    $duplicate=[IO.Compression.ZipFile]::Open($invalid,'Create')
+    try {
+        [void]$duplicate.CreateEntry('game/TMNT.DAT')
+        [void]$duplicate.CreateEntry('game/TMNT.DAT')
+    } finally { $duplicate.Dispose() }
+    Invoke-SetupCheck $web "--test ""$scratch\Duplicate"" ""$invalid"" ""$patch""" 1
+    foreach($name in 'No data','Absent','Duplicate') {
+        if (Test-Path -LiteralPath "$scratch\$name") {throw 'Rejected source published an installation'}
+    }
+}
 if($Network){Invoke-SetupCheck $personal "--online ""$scratch\Network""" 0}
 $bad=Join-Path $scratch 'invalid.zip'
 Copy-Item -LiteralPath $patch -Destination $bad
@@ -33,7 +52,7 @@ Invoke-SetupCheck $web "--test ""$scratch\Unsafe"" ""$offline"" ""$bad""" 1
 if ((Test-Path -LiteralPath "$scratch\Bad") -or (Test-Path -LiteralPath "$scratch\Unsafe") -or (Test-Path -LiteralPath "$scratch\escape.txt")) {throw 'Failed installation exposed files.'}
 foreach ($line in (Get-Content -LiteralPath "$root\metadata\files.txt"|Select-Object -Skip 1)) {
     $type,$hash,$name=$line.Split(' ')
-    foreach($d in $offline,$patched) {
+    foreach($d in $verified) {
         if ((Get-FileHash -LiteralPath "$d\$name").Hash -ne $hash) {throw "Mismatch $name"}
     }
 }
