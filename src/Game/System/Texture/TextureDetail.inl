@@ -112,10 +112,10 @@ namespace TextureDetail
         if (!src || count == 8192 || RwRasterGetNumLevels(src) > 1) return;
         const int w = RwRasterGetWidth(src), h = RwRasterGetHeight(src);
         const auto kind=DetailFor(set);
-        if (kind==DetailKind::Original)
+        if (kind==DetailKind::Original) return;
+        if (kind==DetailKind::Fixed)
         {
-            if ((std::strcmp(set,"Home") && std::strcmp(set,"ride_2d")) ||
-                Index(src)>=0 || w<=0 || h<=0 || w>1024 || h>1024 || pixels+w*h>maxPixels) return;
+            if (Index(src)>=0 || w<=0 || h<=0 || w>1024 || h>1024 || pixels+w*h>maxPixels) return;
             RwImage* card=RwImageCreate(w,h,32);
             if (card && RwImageAllocatePixels(card) && RwImageSetFromRaster(card,src))
             {
