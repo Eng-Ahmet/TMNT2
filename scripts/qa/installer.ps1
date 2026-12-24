@@ -36,7 +36,20 @@ if ($Seed) {
         if (Test-Path -LiteralPath "$scratch\$name") {throw 'Rejected source published an installation'}
     }
 }
-if($Network){Invoke-SetupCheck $personal "--online ""$scratch\Network""" 0}
+if ($Network) {
+    Invoke-SetupCheck $personal "--online ""$scratch\Network""" 0
+    # Reproduce installation from retail data alone, with no archives folder or ZIP.
+    $src=New-Item -ItemType Directory -Path "$scratch\Original\game"
+    Copy-Item -Path "$offline\game\*" -Destination $src.FullName
+    $fresh="$scratch\Recovered"
+    Invoke-SetupCheck $web "--online ""$fresh"" ""$($src.FullName)""" 0
+    $images='archives\runtime-images.zip'
+    if ((Test-Path -LiteralPath "$scratch\Original\archives") -or
+        !(Test-Path -LiteralPath "$fresh\build\updates\base.txt") -or
+        (Get-FileHash -LiteralPath "$fresh\$images").Hash -ne (Get-FileHash -LiteralPath "$offline\$images").Hash) {
+        throw 'Missing or invalid image download, or modified source folder'
+    }
+}
 $bad=Join-Path $scratch 'invalid.zip'
 Copy-Item -LiteralPath $patch -Destination $bad
 $a=[IO.Compression.ZipFile]::Open($bad,'Update')

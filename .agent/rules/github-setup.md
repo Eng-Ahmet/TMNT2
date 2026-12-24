@@ -2,9 +2,10 @@
 
 ## Choose a file
 
-- Copy only `build/Installer/TMNT2-Setup.exe` to a second Windows x64 PC. This personal file contains the selected private build. It checks GitHub when the box is selected and can install its embedded copy when no public release is available. Clear the box to keep both LAN machines on the same offline build. Open the installed game from the Arabic setup window, the optional Desktop shortcut or `run_tmnt2.bat`. Keep this installer private.
+- Copy only `build/Installer/TMNT2-Setup.exe` to a second Windows x64 PC. This personal file contains the selected private build. It checks GitHub when the box is selected and can install its embedded copy when no public release is available. Clear the box to keep both LAN machines on the same offline build. Open the installed game from the English or Arabic setup window, the optional Desktop shortcut or `run_tmnt2.bat`. Keep this installer private.
 - The [portable ZIP](portable.md) is another complete private distribution. Its included `Setup.exe` verifies the original offline manifest. Do not mix its files with a different build.
-- The smaller `Setup-Online.exe` accepts a folder containing `game` and `archives` or the full private ZIP without manual extraction. It looks beside itself for the game folder or a single `TMNT2*QHD*.zip`. The user can also choose a file or folder. It imports only known data paths, checks the base hashes and downloads the application from the public release. The public ZIP alone has no retail data. A clean PC with no base data needs the personal installer.
+- `Setup-Online.exe` uses the retail folder containing `TMNT.DAT` or its parent. It detects data beside the installer or in the default installation locations. A single adjacent private game ZIP remains supported for compatibility. No manual ZIP download is required. On an empty PC use the private full installer.
+- All three setup windows default to the Windows display language when Arabic and otherwise use English. The language selector changes only setup. Keep the game in English. [SetupImages.cs](../../scripts/installer/SetupImages.cs) recovers missing or invalid image archives during folder installation. The public installer downloads the bundle from the release tag. The portable installer uses the repository main branch if recovery is needed. Both verify the compiled SHA-256 digest before publishing the installation. Verify-only mode reports missing files without changing the source.
 
 The [public project page](../../README.md) includes English and Arabic setup instructions. Keep the mod credit separate from the original rights holders. [EditionBrand.cs](../../scripts/installer/EditionBrand.cs) provides the cover and project link in all three setup windows. The [Windows title](../../src/Game/Sequence/Menu/EditionTitle.inl) reads its mark from the executable, so older launchers can install it with the existing nine-file update. Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/assets/branding.ps1` after replacing the [source artwork](../../docs/branding). Review the generated icons, RGBA resource and setup cover before packaging. Use numeric resource IDs without parentheses.
 
@@ -17,10 +18,11 @@ Run in Windows PowerShell from the repository root with fresh output names. Buil
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-full.ps1 -Output build/TMNT2-Skills-QHD.zip
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-online.ps1 -Seed build/TMNT2-Skills-QHD.zip -Output build/Installer -Repository Eng-Ahmet/TMNT2
+powershell -STA -NoProfile -ExecutionPolicy Bypass -File scripts/qa/setup-ui.ps1 -Folder build/Installer -Seed build/TMNT2-Skills-QHD.zip -Preview
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/installer.ps1 -Folder build/Installer -Seed build/TMNT2-Skills-QHD.zip -Network
 ```
 
-[Installer checks](../../scripts/qa/installer.ps1) run in new test folders. They verify offline installation and local overlay files, compare SHA-256 values and reject existing targets, modified files and unexpected paths. The optional network run uses the real latest-release endpoint. A successful offline fallback alone cannot prove a live download.
+[Installer checks](../../scripts/qa/installer.ps1) run in new test folders. They verify offline installation and local overlay files, compare SHA-256 values and reject existing targets, modified files and unexpected paths. The optional network run uses the real latest-release endpoint and verifies automatic image retrieval from a folder with only game data. [Language checks](../../scripts/qa/setup-ui.ps1) switch both ways and verify that paths are preserved. A successful offline fallback alone cannot prove a live download.
 
 ## Automated releases and startup checks
 

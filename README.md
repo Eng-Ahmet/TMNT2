@@ -16,29 +16,35 @@ This is an independent fan project. The original game, characters, artwork, name
 
 <img src="docs/branding/setup.png" align="right" width="82" alt="Setup icon">
 
+Choose **English** or **العربية** at the top of any installer. This changes only the installer. The game stays in English.
+
 Use Windows x64, a writable local folder and at least 1 GiB of free space. Choose a **new destination**. A new installation leaves previous saves in their original folder.
 
 | What you have | What to do |
 | --- | --- |
-| An empty PC and your personal full installer | Copy **TMNT2-Setup.exe** alone. Run it and choose **تثبيت**. It includes game data and can install offline. |
+| An empty PC and your personal full installer | Copy **TMNT2-Setup.exe** alone. Run it and choose **Install**. It includes game data and can install offline. |
 | Your personal portable ZIP | Extract it and run **run_tmnt2.bat**. Its **Setup.exe** can also verify the package or install it to a new folder. |
-| A compatible full ZIP or game folder and internet | Download [Setup-Online.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup-Online.exe). Choose **ZIP** to import without extracting or **مجلد** to select the folder containing `game` and `archives`. The online installer retrieves verified program files from GitHub. |
+| Your original game files and internet | Run [Setup-Online.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup-Online.exe). Confirm or select the folder containing `TMNT.DAT` or its parent. The installer downloads the program and missing images from GitHub automatically. No manual archive download is required. |
 | An existing installation with startup updates | Launch **run_tmnt2.bat** to check for a newer stable release before play. If the check fails, the last working version is available offline. |
 
 The public downloads exclude retail game data, saves and personal bundles. The public installer cannot supply missing retail content. To prepare your own full installer from a compatible local copy, follow the [packaging guide](.agent/rules/github-setup.md). Some personal builds have empty movie volumes or lack optional voice and music files. The updater cannot restore missing media.
+
+![Online installer in English](docs/screenshots/online-setup-en.png)
 
 <a id="arabic"></a>
 ### التثبيت بالعربية
 
 **تطوير النسخة المعدّلة — Ahmet Asaad Hammoud · Eng-Ahmet**
 
+اختر **العربية** أو **English** أعلى نافذة التثبيت. ستبقى اللعبة بالإنجليزية.
+
 على جهاز جديد، انقل المثبّت الشخصي الكامل `TMNT2-Setup.exe` وحده، واختر مجلدًا جديدًا ثم اضغط **تثبيت**. يمكنك إلغاء تنزيل التحديث أثناء التثبيت إذا لم يتوفر الإنترنت.
 
-إذا كان لديك ملف اللعبة الكامل المضغوط، اختر **ZIP** في المثبّت العام وحدّد الملف دون فكّه. يمكنك أيضًا اختيار مجلد نسختك الكاملة. ملف التحديث الصغير وحده لا يحتوي على بيانات اللعبة الأصلية. شغّل `run_tmnt2.bat` للبحث عن التحديثات قبل اللعب.
+إذا كانت ملفات اللعبة الأصلية موجودة عندك، افتح [المثبّت عبر الإنترنت](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup-Online.exe). تأكد من مسار المجلد الذي يحتوي على `TMNT.DAT` ثم اضغط **تثبيت**. ينزّل المثبّت ملفات التشغيل وأرشيف الصور الناقص من GitHub تلقائيًا. لا تحتاج إلى تنزيل ملف مضغوط بنفسك. افتح `run_tmnt2.bat` لتحديث اللعبة قبل التشغيل.
 
 هذا تعديل مستقل غير رسمي. أتمنى أن يصل إلى فريق اللعبة الأصلي، مع حفظ حقوق أصحاب اللعبة والشخصيات والعلامات.
 
-![Arabic online installer showing the folder and ZIP options](docs/screenshots/online-setup.png)
+![المثبّت بالعربية مع اختيار مجلد اللعبة واللغة](docs/screenshots/online-setup.png)
 
 ## Play
 
