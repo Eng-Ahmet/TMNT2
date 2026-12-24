@@ -58,7 +58,10 @@ internal sealed class GameSetup : Form
         bool recoverImages=false;
         foreach (var item in payload)
         {
-            if (item.Key.Replace('\\','/')==SetupImages.Name &&
+            string name=item.Key.Replace('\\','/');
+            if (destination!=null && (name==SetupFiles.Config || SetupFiles.IsMovie(name)))
+                continue;
+            if (name==SetupImages.Name &&
                 !SetupImages.Matches(Path.Combine(Source,item.Key),item.Value)) {
                 if (destination==null)
                     throw new IOException(T("The images are missing or damaged. Install to recover them from GitHub.",
@@ -87,7 +90,15 @@ internal sealed class GameSetup : Form
             {
                 string output=Path.Combine(stage,item.Key);
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
-                if (recoverImages && item.Key.Replace('\\','/')==SetupImages.Name) {
+                string name=item.Key.Replace('\\','/');
+                if (name==SetupFiles.Config) {
+                    SetupFiles.WriteConfig(stage,created);
+                } else if (SetupFiles.IsMovie(name)) {
+                    string input=Path.Combine(Source,item.Key);
+                    if (File.Exists(input)) File.Copy(input,output,false);
+                    else using (File.Create(output)) {}
+                    created.Add(output);
+                } else if (recoverImages && name==SetupImages.Name) {
                     created.Add(output);
                     System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
                     SetupImages.Download(output,"Eng-Ahmet/TMNT2","main",item.Value,text=>progress(40,text));
@@ -95,9 +106,10 @@ internal sealed class GameSetup : Form
                     File.Copy(Path.Combine(Source,item.Key),output,false);
                     created.Add(output);
                 }
-                Check(stage,item.Key,item.Value);
+                if (name!=SetupFiles.Config && !SetupFiles.IsMovie(name)) Check(stage,item.Key,item.Value);
                 progress(40+(++i*59)/payload.Count,T("Installing files","جارٍ تثبيت الملفات"));
             }
+            SetupFiles.InstallLaunchers(stage,created);
             File.Copy(Assembly.GetExecutingAssembly().Location, Path.Combine(stage,"Setup.exe"),false);
             created.Add(Path.Combine(stage,"Setup.exe"));
             Directory.Move(stage,target);
@@ -115,11 +127,12 @@ internal sealed class GameSetup : Form
     static void Link(string dest,Environment.SpecialFolder place)
     {
         string shortcut=Path.Combine(Environment.GetFolderPath(place),"TMNT 2 - Battle Nexus QHD.lnk");
-        if (File.Exists(shortcut)) return;
+        string original=shortcut;
+        for (int i=2;File.Exists(shortcut);++i) shortcut=Path.ChangeExtension(original,null)+" ("+i+").lnk";
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
         dynamic entry=shell.CreateShortcut(shortcut);
-        entry.TargetPath=Path.Combine(dest,"run_tmnt2.bat");
-        entry.IconLocation=Path.Combine(dest,@"bin\win\d3d9\release\TMNT2.exe")+",0";
+        entry.TargetPath=Path.Combine(dest,"TMNT2.exe");
+        entry.IconLocation=Path.Combine(dest,"TMNT2.exe")+",0";
         entry.WorkingDirectory=dest;
         entry.Save();
     }
@@ -187,7 +200,7 @@ internal sealed class GameSetup : Form
         ActiveControl=install;
         install.Click+=delegate {
             if (installed==null) job.RunWorkerAsync(folder.Text);
-            else { Process.Start(new ProcessStartInfo(Path.Combine(installed,"run_tmnt2.bat")){
+            else { Process.Start(new ProcessStartInfo(Path.Combine(installed,"TMNT2.exe")){
                        WorkingDirectory=installed,UseShellExecute=true}); Close(); }
         };
         verify.Click+=delegate { job.RunWorkerAsync(null); };

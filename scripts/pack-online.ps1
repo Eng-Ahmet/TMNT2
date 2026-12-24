@@ -1,4 +1,4 @@
-# Build a public code-only update and two per-user installers. Never publishes files.
+# Build a public code-only update and selected per-user installers. Never publishes files.
 [CmdletBinding()]
 param([string]$Seed,
       [string]$Output='build\Installer',[string]$Repository='Eng-Ahmet/TMNT2')
@@ -14,13 +14,14 @@ $code=@('run_tmnt2.bat','run_tmnt2_lan.bat','run_tmnt2_online.bat','scripts/asse
          'scripts/lan.ps1','bin/win/d3d9/release/TMNT2.exe','build/kora-target/release/tmnt-lan.exe',
          'build/kora-target/release/tmnt-session.exe','build/kora-target/release/vcruntime140.dll')
 $data=@('archives/runtime-images.zip','game/TMNT.DAT','game/TMNTE.DAT','game/SeData.bin',
-         'game/TrSeData.bin','game/WaveData.bin','game/TMNT2.ini')
-foreach ($i in 0..5) {$data+="game/TMNT2V0$i.DAT"}
+         'game/TrSeData.bin','game/WaveData.bin')
 $meta=@($Repository)
 if ($Seed) {
+    $data+='game/TMNT2.ini'
+    foreach ($i in 0..5) {$data+="game/TMNT2V0$i.DAT"}
     $full=[IO.Compression.ZipFile]::OpenRead($inputFile)
 } else {
-    # GitHub runners have no retail data. Pin the compatible private base
+    # GitHub runners have no retail data. Pin the compatible data release
     # by its hashes and package only the binaries and public launch scripts.
     $base=Get-Content -LiteralPath 'scripts/installer/base.sha256'
     if ($base.Count -ne $data.Count) {throw 'Unexpected base manifest size'}
@@ -68,13 +69,15 @@ try {
     } finally {$update.Dispose()}
 } finally {if ($Seed) {$full.Dispose()}}
 [IO.File]::WriteAllLines("$work\files.txt",[string[]]$meta,[Text.Encoding]::ASCII)
+$launcher=Join-Path $work 'Launcher.exe'
+& "$PSScriptRoot\installer\build-launcher.ps1" -Output $launcher
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$installers=@("$pub\Setup-Online.exe")
+$installers=@("$pub\Setup.exe")
 if ($Seed) {$installers+="$dir\TMNT2-Setup.exe"}
 foreach ($file in $installers) {
     $extra=@()
     if ($file -eq "$dir\TMNT2-Setup.exe") {$extra+="/resource:$inputFile,Seed"}
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra "/resource:$launcher,Launcher" /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs scripts\installer\SetupFiles.cs
     if ($LASTEXITCODE) {throw 'Installer compilation failed.'}
 }
 $hashes=Get-FileHash -LiteralPath ($installers+@($package))

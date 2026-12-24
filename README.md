@@ -16,18 +16,13 @@ This is an independent fan project. The original game, characters, artwork, name
 
 <img src="docs/branding/setup.png" align="right" width="82" alt="Setup icon">
 
-Choose **English** or **العربية** at the top of any installer. This changes only the installer. The game stays in English.
+**[Download Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe)** · Windows x64 · Internet required · Allow 1.2 GiB of free space
 
-Use Windows x64, a writable local folder and at least 1 GiB of free space. Choose a **new destination**. A new installation leaves previous saves in their original folder.
+1. Run **Setup.exe** and choose **English** or **العربية**. The game stays in English.
+2. Keep the suggested new folder or choose a writable destination. Click **Install**. Setup downloads and verifies the [game data](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1), program and images, then extracts them. You need only the installer, even on an empty PC.
+3. Click **Play** or open the **TMNT 2 QHD** desktop shortcut. The installed **TMNT2.exe** checks for updates before starting at 2560 × 1440. If an update check fails, the installed game remains available offline.
 
-| What you have | What to do |
-| --- | --- |
-| An empty PC and your personal full installer | Copy **TMNT2-Setup.exe** alone. Run it and choose **Install**. It includes game data and can install offline. |
-| Your personal portable ZIP | Extract it and run **run_tmnt2.bat**. Its **Setup.exe** can also verify the package or install it to a new folder. |
-| Your original game files and internet | Run [Setup-Online.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup-Online.exe). Confirm or select the folder containing `TMNT.DAT` or its parent. The installer downloads the program and missing images from GitHub automatically. No manual archive download is required. |
-| An existing installation with startup updates | Launch **run_tmnt2.bat** to check for a newer stable release before play. If the check fails, the last working version is available offline. |
-
-The public downloads exclude retail game data, saves and personal bundles. The public installer cannot supply missing retail content. To prepare your own full installer from a compatible local copy, follow the [packaging guide](.agent/rules/github-setup.md). Some personal builds have empty movie volumes or lack optional voice and music files. The updater cannot restore missing media.
+Existing installations and saves stay in place. The available game data has empty movie volumes and lacks optional music and voice packs. Setup cannot restore those recordings.
 
 ![Online installer in English](docs/screenshots/online-setup-en.png)
 
@@ -38,13 +33,15 @@ The public downloads exclude retail game data, saves and personal bundles. The p
 
 اختر **العربية** أو **English** أعلى نافذة التثبيت. ستبقى اللعبة بالإنجليزية.
 
-على جهاز جديد، انقل المثبّت الشخصي الكامل `TMNT2-Setup.exe` وحده، واختر مجلدًا جديدًا ثم اضغط **تثبيت**. يمكنك إلغاء تنزيل التحديث أثناء التثبيت إذا لم يتوفر الإنترنت.
+1. حمّل [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe) وحده على جهاز ويندوز 64 بت. يلزم اتصال بالإنترنت ومساحة فارغة لا تقل عن 1.2 جيجابايت.
+2. اترك مجلد التثبيت المقترح أو اختر مجلدًا جديدًا ثم اضغط **تثبيت**. سينزّل المثبّت بيانات اللعبة والبرنامج والصور ويتحقق منها ويفك ضغطها تلقائيًا. لا تحتاج إلى نسخة سابقة أو تنزيل أرشيف يدويًا.
+3. اضغط **تشغيل اللعبة** أو استخدم اختصار **TMNT 2 QHD** على سطح المكتب. يفحص المشغّل التحديثات قبل بدء اللعبة بدقة 2560 × 1440.
 
-إذا كانت ملفات اللعبة الأصلية موجودة عندك، افتح [المثبّت عبر الإنترنت](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup-Online.exe). تأكد من مسار المجلد الذي يحتوي على `TMNT.DAT` ثم اضغط **تثبيت**. ينزّل المثبّت ملفات التشغيل وأرشيف الصور الناقص من GitHub تلقائيًا. لا تحتاج إلى تنزيل ملف مضغوط بنفسك. افتح `run_tmnt2.bat` لتحديث اللعبة قبل التشغيل.
+تبقى النسخة القديمة وملفات الحفظ في مكانها. ملفات الفيديو المتاحة فارغة، والنسخة لا تتضمن حزم الموسيقى والأصوات الاختيارية.
 
 هذا تعديل مستقل غير رسمي. أتمنى أن يصل إلى فريق اللعبة الأصلي، مع حفظ حقوق أصحاب اللعبة والشخصيات والعلامات.
 
-![المثبّت بالعربية مع اختيار مجلد اللعبة واللغة](docs/screenshots/online-setup.png)
+![المثبّت بالعربية مع اختيار وجهة التثبيت واللغة](docs/screenshots/online-setup.png)
 
 ## Play
 

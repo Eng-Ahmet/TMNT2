@@ -55,8 +55,10 @@ $lines=foreach ($key in $files.Keys) {
     "$hash  $key"
 }
 [IO.File]::WriteAllLines($manifest,[string[]]$lines,[Text.Encoding]::ASCII)
+$launcher=Join-Path $work.FullName 'Launcher.exe'
+& "$PSScriptRoot\installer\build-launcher.ps1" -Output $launcher
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$setup" "/resource:$manifest,Payload" /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.CSharp.dll scripts\installer\GameSetup.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$setup" "/resource:$manifest,Payload" "/resource:$launcher,Launcher" /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:Microsoft.CSharp.dll scripts\installer\GameSetup.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs scripts\installer\SetupFiles.cs
 if ($LASTEXITCODE) {throw 'Setup build failed.'}
 $files['Setup.exe']=$setup
 $temp=Join-Path $work.FullName 'package.tmp'

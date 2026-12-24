@@ -6,7 +6,7 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing,System.IO.Compression
 [Windows.Forms.Application]::EnableVisualStyles()
 $dir=(Resolve-Path -LiteralPath $Folder).Path
 $scratch=[IO.Directory]::CreateDirectory((Join-Path $PWD ('build\setup-ui-'+[Guid]::NewGuid().ToString('N')))).FullName
-$forms=[ordered]@{'web'="$dir\GitHub-Release\Setup-Online.exe"}
+$forms=[ordered]@{'web'="$dir\GitHub-Release\Setup.exe"}
 if ($Seed) {
     $z=[IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Seed).Path)
     try { [IO.Compression.ZipFileExtensions]::ExtractToFile($z.GetEntry('Setup.exe'),"$scratch\Setup.exe",$false) }
@@ -23,9 +23,12 @@ foreach($type in $forms.Keys) {
         if (!$menu -or $menu.Items.Count -ne 2){throw 'Missing language selector'}
         $box=$assembly.GetType($name).GetField('folder',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($ui)
         $box.Text='D:\Games\TMNT2-QHD'
-        if($type -eq 'web') {
-            $source=$assembly.GetType($name).GetField('source',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($ui)
-            $source.Text='D:\Games\Original\game'
+        if ($type -eq 'web') {
+            $boxes=@($ui.Controls | Where-Object {$_ -is [Windows.Forms.TextBox]})
+            $checks=@($ui.Controls | Where-Object {$_ -is [Windows.Forms.CheckBox]})
+            $shortcut=$assembly.GetType($name).GetField('shortcut',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($ui)
+            if ($boxes.Count -ne 1 -or $boxes[0] -ne $box -or $checks.Count -ne 1 -or
+                $checks[0] -ne $shortcut -or !$shortcut.Checked) {throw 'Expected only destination and enabled desktop shortcut'}
         }
         if($Preview) {
             $ui.StartPosition='Manual'
@@ -42,8 +45,7 @@ foreach($type in $forms.Keys) {
             if (!$buttons.Count -or $buttons -contains 'ZIP' -or
                 ($index -eq 0 -and ($buttons -notcontains 'Install' -or $arabic.Count)) -or
                 ($index -eq 1 -and $arabic.Count -ne $buttons.Count)){throw "Wrong buttons on $type"}
-            if ($box.Text -ne 'D:\Games\TMNT2-QHD' -or $box.RightToLeft -ne 'No' -or
-                ($type -eq 'web' -and $source.Text -ne 'D:\Games\Original\game')){throw 'Changed path'}
+            if ($box.Text -ne 'D:\Games\TMNT2-QHD' -or $box.RightToLeft -ne 'No'){throw 'Changed path'}
             if($Preview) {
                 $language=if($index){'ar'}else{'en'}
                 $ui.Refresh()

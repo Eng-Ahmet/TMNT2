@@ -1,32 +1,50 @@
 # Windows setup and GitHub Releases
 
-## Choose a file
+## Public installation
 
-- Copy only `build/Installer/TMNT2-Setup.exe` to a second Windows x64 PC. This personal file contains the selected private build. It checks GitHub when the box is selected and can install its embedded copy when no public release is available. Clear the box to keep both LAN machines on the same offline build. Open the installed game from the English or Arabic setup window, the optional Desktop shortcut or `run_tmnt2.bat`. Keep this installer private.
+Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe) on Windows x64. Keep the proposed new destination and choose Install. Internet setup retrieves the latest verified code update, the pinned [data release](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1) and the image archive at the stable code tag. The initial download requires an internet connection. No original folder or separate ZIP is required. The Play button and the default desktop shortcut start the installed `TMNT2.exe`.
+
+The data release is separate from stable code tags. Keep it marked as a prerelease so it stays out of the startup update feed. [OnlineSetup.cs](../../scripts/installer/OnlineSetup.cs) pins its tag, size and digest. Use a new data tag for a new payload and review distribution permission before publication. Include only the exact game data allowlist. Keep personal files, logs, saves, other executables and credentials out. The current payload has six empty movie volumes and lacks optional voice and music packs.
+
+## Local packaging and diagnostics
+
+- Copy only `build/Installer/TMNT2-Setup.exe` to a second Windows x64 PC. This personal file contains the selected private build. It checks GitHub when the box is selected and can install its embedded copy when no public release is available. Clear the box to keep both LAN machines on the same offline build. Open the installed game from the English or Arabic setup window, the optional Desktop shortcut, the installed `TMNT2.exe` or `run_tmnt2.bat`. Keep this installer private.
 - The [portable ZIP](portable.md) is another complete private distribution. Its included `Setup.exe` verifies the original offline manifest. Do not mix its files with a different build.
-- `Setup-Online.exe` uses the retail folder containing `TMNT.DAT` or its parent. It detects data beside the installer or in the default installation locations. A single adjacent private game ZIP remains supported for compatibility. No manual ZIP download is required. On an empty PC use the private full installer.
+- For a headless clean installation use `Setup.exe --online "D:\Games\New Game"`. An optional second argument imports data from an existing retail folder or a ZIP with one folder containing TMNT.DAT. This diagnostic path keeps local movies. The public form has only a destination field. Headless checks do not change the user's Desktop.
 - All three setup windows default to the Windows display language when Arabic and otherwise use English. The language selector changes only setup. Keep the game in English. [SetupImages.cs](../../scripts/installer/SetupImages.cs) recovers missing or invalid image archives during folder installation. The public installer downloads the bundle from the release tag. The portable installer uses the repository main branch if recovery is needed. Both verify the compiled SHA-256 digest before publishing the installation. Verify-only mode reports missing files without changing the source.
 
 The [public project page](../../README.md) includes English and Arabic setup instructions. Keep the mod credit separate from the original rights holders. [EditionBrand.cs](../../scripts/installer/EditionBrand.cs) provides the cover and project link in all three setup windows. The [Windows title](../../src/Game/Sequence/Menu/EditionTitle.inl) reads its mark from the executable, so older launchers can install it with the existing nine-file update. Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/assets/branding.ps1` after replacing the [source artwork](../../docs/branding). Review the generated icons, RGBA resource and setup cover before packaging. Use numeric resource IDs without parentheses.
 
-Both new installers create a fresh directory, preserve existing copies and exclude progress, logs and network credentials. They do not import personal saves. Installation requires 1 GiB free, the x64 .NET Framework and a writable local folder. The first launch restores the image archive.
+The online import requires the five North American PC data files listed in [base.sha256](../../scripts/installer/base.sha256). Only these and the image bundle have fixed public hashes. [SetupFiles.cs](../../scripts/installer/SetupFiles.cs) creates QHD settings and lists the six optional movie volumes. Copy available volumes byte for byte, allowing up to 2 GiB each. Absent volumes produce empty placeholders in the new folder. Never use the empty volume digest as a retail version check. Private embedded packages still verify their original file hashes. Keep user executables and saves out of the import.
+
+All installers create a fresh directory, preserve existing copies and exclude progress, logs and network credentials. They do not import personal saves. Allow 1.2 GiB free plus space for any extra movies, the x64 .NET Framework and a writable local folder. Online installation expands verified images before publishing the installation. Startup recovers missing images.
 
 ## Prepare a release
 
-Run in Windows PowerShell from the repository root with fresh output names. Build Windows Release and the LAN helpers first. The [full packer](../../scripts/pack-full.ps1) checks the executables and bundled images. The [online packer](../../scripts/pack-online.ps1) reads that ZIP, compiles the [installer](../../scripts/installer/OnlineSetup.cs) twice, and extracts the nine code files for publication. It makes no network requests.
+Run in Windows PowerShell from the repository root with fresh output names. To build the public installer and [test a real download](../../scripts/qa/clean-install.ps1) after compiling the game and helpers, use the following commands.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-online.ps1 -Output build/ci-release
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/clean-install.ps1 -Folder build/ci-release
+```
+
+For private offline packages, use the workflow below. Build Windows Release and the LAN helpers first. The [full packer](../../scripts/pack-full.ps1) checks the executables and bundled images. The [online packer](../../scripts/pack-online.ps1) reads that ZIP, compiles the [installer](../../scripts/installer/OnlineSetup.cs) twice, and extracts the nine code files for publication. It makes no network requests.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-full.ps1 -Output build/TMNT2-Skills-QHD.zip
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-online.ps1 -Seed build/TMNT2-Skills-QHD.zip -Output build/Installer -Repository Eng-Ahmet/TMNT2
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/legacy.ps1 -Folder build/Installer
 powershell -STA -NoProfile -ExecutionPolicy Bypass -File scripts/qa/setup-ui.ps1 -Folder build/Installer -Seed build/TMNT2-Skills-QHD.zip -Preview
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/installer.ps1 -Folder build/Installer -Seed build/TMNT2-Skills-QHD.zip -Network
 ```
+
+[Legacy import checks](../../scripts/qa/legacy.ps1) build a separate synthetic test fixture and exercise old settings, missing files, nonempty movies, nested ZIPs, protected source files, a damaged core file and the installed launcher. They run in CI without retail data.
 
 [Installer checks](../../scripts/qa/installer.ps1) run in new test folders. They verify offline installation and local overlay files, compare SHA-256 values and reject existing targets, modified files and unexpected paths. The optional network run uses the real latest-release endpoint and verifies automatic image retrieval from a folder with only game data. [Language checks](../../scripts/qa/setup-ui.ps1) switch both ways and verify that paths are preserved. A successful offline fallback alone cannot prove a live download.
 
 ## Automated releases and startup checks
 
-[Windows game and update](../../.github/workflows/windows-release.yml) runs on pushes to main, pull requests to main, manual builds and version tags. It compiles the Win32 game, runs training assertions, tests the Rust helpers, compiles the online installer and checks the public ZIP. The CI path omits `-Seed` and reads [base hashes](../../scripts/installer/base.sha256) for compatible data. Build artifacts contain exactly `Setup-Online.exe`, `TMNT2-Update.zip` and `SHA256SUMS.txt`. Retail game data and saves stay off the runner. Run [update checks](../../scripts/qa/updates.ps1) after packaging.
+[Windows game and update](../../.github/workflows/windows-release.yml) runs on pushes to main, pull requests to main, manual builds and version tags. It compiles the Win32 game, runs training assertions, tests the Rust helpers, compiles the online installer and checks the public ZIP. The CI path omits `-Seed` and reads [base hashes](../../scripts/installer/base.sha256) for compatible data. Build artifacts contain exactly `Setup.exe`, `TMNT2-Update.zip` and `SHA256SUMS.txt`. Retail game data and saves stay off the runner. Run [update checks](../../scripts/qa/updates.ps1) after packaging.
 
 Only push a version tag when the owner authorizes a release. Tag the tested commit with a new stable three-part version such as `v1.0.1` and push that tag. A separate write-enabled job checks the downloaded artifact and creates a [GitHub Release](https://github.com/Eng-Ahmet/TMNT2/releases). A main build alone does not change the live client. Use increasing versions. Never change the bytes behind an existing version. Keep the nine paths of the original bootstrapper compatible. A change to the base images or retail data needs an updated private package and matching base hashes.
 

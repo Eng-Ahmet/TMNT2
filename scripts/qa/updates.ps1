@@ -8,7 +8,7 @@ $public=Split-Path -Parent $package
 $metadata=Get-Content -LiteralPath "$Folder/metadata/files.txt"
 $lines=Get-Content -LiteralPath "$public/SHA256SUMS.txt"
 if ($lines.Count -ne 2 -or @(Get-ChildItem -LiteralPath $public -File).Count -ne 3) {throw 'Expected only the public release assets'}
-foreach ($file in 'Setup-Online.exe','TMNT2-Update.zip') {
+foreach ($file in 'Setup.exe','TMNT2-Update.zip') {
     $expected=(Get-FileHash -LiteralPath "$public/$file").Hash+"  $file"
     if ($lines -notcontains $expected) {throw "Invalid checksum $file"}
 }

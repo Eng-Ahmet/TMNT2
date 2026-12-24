@@ -20,8 +20,8 @@ internal static class EditionBrand
         if (error is PathTooLongException || error is ArgumentException || error is NotSupportedException)
             return T("Choose a valid, shorter local path.","اختر مسارًا محليًا صالحًا وأقصر.");
         if (error is DirectoryNotFoundException || error is FileNotFoundException)
-            return T("Game data not found. Select the folder containing TMNT.DAT.",
-                "لم يتم العثور على بيانات اللعبة. اختر المجلد الذي يحتوي على TMNT.DAT.");
+            return T("A required file is missing. Run setup again.",
+                "أحد الملفات المطلوبة مفقود. أعد تشغيل المثبّت.");
         if (error is InvalidDataException || error is IOException) return error.Message;
         return T("Setup could not finish. Check your files and retry.","تعذر إكمال التثبيت. تحقق من ملفاتك وأعد المحاولة.");
     }
