@@ -1,6 +1,137 @@
 #include "CharacterSelectSequence.hpp"
 #include "ShredderPortraitData.hpp"
+#include "PortraitFrame.hpp"
 #include "CustomCharSelectData.hpp"
+#include "rtpng.h"
+#include "System/Common/SceneQA.hpp"
+#include "System/Common/ContinueQA.hpp"
+#include <vector>
+#include <cstdio>
+#include "Game/System/Texture/DetailFilter.hpp"
+#include "SelectionArt.inl"
+
+namespace
+{
+    // These vertical bounds belong only to the reference captures.
+    // The full-resolution display uses PortraitFrame instead.
+    struct Card { const char* file; int w,h,top,bottom; };
+    const Card cards[] = {
+        { "../assets/portraits/shredder.png", 756,1344,222,1158 },
+        { "../assets/portraits/usagi.png", 864,1152,28,1152 },
+        { "../assets/portraits/elite_guard.png", 864,1152,48,1152 },
+        { "../assets/portraits/hun.png", 756,1344,236,1344 }
+    };
+    static_assert(COUNT_OF(cards)==CUSTOM_PORTRAIT_COUNT, "Check selection order");
+
+    bool OriginalCards()
+    {
+        static const bool original=CConfigure::CheckArg("originalskins");
+        return original;
+    }
+
+    // The four replacement PNGs include an opaque background. Only feather
+    // pixels reachable from the outside of a row or above the top silhouette.
+    // Black line work and armour enclosed by the subject keep their alpha.
+    void MaskPortrait(RwImage* image,const Card& card,int index)
+    {
+        const bool blueBackground=index==3;
+        const auto background=[blueBackground](const RwRGBA& p) {
+            return blueBackground ? (p.blue-p.red>12 && p.green-p.red>8) :
+                                    (p.red<=20 && p.green<=20 && p.blue<=20);
+        };
+        auto* pixels=RwImageGetPixels(image);
+        const int stride=RwImageGetStride(image);
+        std::vector<int> top(card.w,card.h),bottom(card.w,card.h);
+        for (int y=0;y<card.top;++y)
+        {
+            auto* row=reinterpret_cast<RwRGBA*>(pixels+y*stride);
+            for(int x=0;x<card.w;++x) row[x].alpha=0;
+        }
+        for (int y=card.top;y<card.h;++y)
+        {
+            auto* row=reinterpret_cast<RwRGBA*>(pixels+y*stride);
+            for (int x=0;x<card.w;++x)
+                if (top[x]==card.h && !background(row[x]))
+                    top[x]=y;
+        }
+        // The cape straddles a black gap open to the bottom of Shredder's
+        // source. Trace only the exterior there, never enclosed armor shadows.
+        if (index==0)
+        {
+            for (int x=0;x<card.w;++x)
+            {
+                int y=card.h-1;
+                while (y>=card.h*2/3)
+                {
+                    const auto& p=reinterpret_cast<RwRGBA*>(pixels+y*stride)[x];
+                    if (p.red>8 || p.green>8 || p.blue>8) break;
+                    --y;
+                }
+                bottom[x]=y;
+            }
+        }
+        for (int y=card.top;y<card.h;++y)
+        {
+            auto* row=reinterpret_cast<RwRGBA*>(pixels+y*stride);
+            int left=0,right=card.w-1;
+            while (left<=right && background(row[left])) ++left;
+            while (right>=left && background(row[right])) --right;
+            if (left>right)
+            {
+                for(int x=0;x<card.w;++x) row[x].alpha=0;
+                continue;
+            }
+            for (int x=0;x<card.w;++x)
+            {
+                // Preserve an outline margin. Feather only the lower edge and
+                // canvas sides where an arm meets the boundary of the source.
+                const int edge=Min(Min(x-left,right-x),Min(y-top[x],bottom[x]-y));
+                const int mask=Clamp(edge+10,0,6);
+                const int fade=Clamp(2*Min(x,card.w-1-x),0,44);
+                row[x].alpha=RwUInt8(int(row[x].alpha)*mask*fade/(6*44));
+            }
+        }
+    }
+    RwTexture* ReadCard(int index)
+    {
+        const Card& card=cards[index];
+        auto* file=std::fopen(card.file,"rb");
+        if (!file) return nullptr;
+        std::fclose(file);
+        RwImage* image=RtPNGImageRead(card.file);
+        if (!image) return nullptr;
+        RwRaster* raster=nullptr;
+        if (RwImageGetWidth(image)==card.w && RwImageGetHeight(image)==card.h)
+            raster=RwRasterCreate(card.w,card.h,32,rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+        if (raster && RwImageGetDepth(image)==32 && !OriginalCards())
+            MaskPortrait(image,card,index);
+        else if (raster && RwImageGetDepth(image)==32)
+        {
+            for (int y=card.top;y<card.bottom;++y)
+            {
+                auto* row=reinterpret_cast<RwRGBA*>(RwImageGetPixels(image)+y*RwImageGetStride(image));
+                for (int x=0;x<card.w;++x)
+                {
+                    const int dx=x<card.w-1-x ? x : card.w-1-x;
+                    const int dy=y-card.top<card.bottom-1-y ? y-card.top : card.bottom-1-y;
+                    const int edge=dx<dy ? dx : dy;
+                    if (edge<54) row[x].alpha=RwUInt8(int(row[x].alpha)*edge/54);
+                }
+            }
+        }
+        RwTexture* texture=nullptr;
+        if (raster && RwRasterSetFromImage(raster,image))
+            texture=RwTextureCreate(raster);
+        RwImageDestroy(image);
+        if (!texture && raster) RwRasterDestroy(raster);
+        if (texture)
+        {
+            RwTextureSetFilterMode(texture,rwFILTERLINEAR);
+            RwTextureSetAddressing(texture,rwTEXTUREADDRESSCLAMP);
+        }
+        return texture;
+    }
+}
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GameTypes.hpp"
@@ -123,11 +254,13 @@ private:
     bool                m_bReturnCheck;
     CSprite             m_sprite;
     PLAYERINFO          m_aPlayerInfo[GAMETYPES::PLAYERS_MAX];
+    PortraitFrame::Panel m_panels[GAMETYPES::PLAYERS_MAX];
     CHARACTERINFO       m_aCharacterInfo[PLAYERID::ID_MAX];
     GAMETYPES::COSTUME  m_aCostumeSelect[GAMETYPES::PLAYERS_MAX];    
     RwTexture*          m_pTextureWaku;
     RwTexture*          m_pTextureBg[5];
     RwTexture*          m_pTextureChr[PLAYERID::ID_MAX];
+    RwTexture*          m_fullSheets[COUNT_OF(SelectionArt::sheets)] = {};
     RwTexture*          m_pTextureIconSelect;
     RwTexture*          m_pTextureIcon[4];
     RwTexture*          m_pTextureTurnNone;
@@ -166,7 +299,11 @@ CPlayerSelectWorkPool::CPlayerSelectWorkPool(void)
     for (int32 i = 0; i < COUNT_OF(m_aCharacterInfo); ++i)
     {
         m_aCharacterInfo[i].m_bLocked = false;
-        m_aCharacterInfo[i].m_bEnable = PLAYERID::IsEnabled(PLAYERID::VALUE(i));
+        // The isolated face replay must also exercise secret characters on a
+        // fresh test save. Do not write to the save or change normal unlocks.
+        m_aCharacterInfo[i].m_bEnable = SceneQA::Faces()
+            ? PLAYERID::IsImplemented(PLAYERID::VALUE(i))
+            : PLAYERID::IsEnabled(PLAYERID::VALUE(i));
         m_aCharacterInfo[i].m_iLockPlayer = -1;
 
         m_nChrMax = Clamp(++m_nChrMax, 0, 4);
@@ -211,6 +348,11 @@ void CPlayerSelectWorkPool::Attach(void)
 
 void CPlayerSelectWorkPool::Detach(void)
 {
+    for (auto& sheet:m_fullSheets)
+    {
+        if (sheet) RwTextureDestroy(sheet);
+        sheet=nullptr;
+    }
     for (int32 i = 0; i < COUNT_OF(m_pTextureCustomOwned); ++i)
     {
         if (m_pTextureCustomOwned[i])
@@ -256,9 +398,20 @@ void CPlayerSelectWorkPool::Move(void)
         if (pPlayerInfo->m_state != PLAYERINFO::STATE_ACTIVE)
             continue;
 
+        const bool navigate=ContinueQA::Enabled() && SceneQA::Frame()<240;
+        if (!navigate && i==0 && SceneQA::Roster() && (SceneQA::Faces() ?
+            pPlayerInfo->m_iCharacterNum<4 : !pPlayerInfo->m_iCharacterNum))
+        {
+            const int tick=SceneQA::Frame()-240;
+            const int slot=SceneQA::Faces() ? SceneQA::FaceRow()*4+pPlayerInfo->m_iCharacterNum :
+                (tick>=0 && tick<240 ? tick/20 : PLAYERID::ID_HOMELANDER);
+            pPlayerInfo->m_iPage=slot/4;
+            pPlayerInfo->m_iCursor=pPlayerInfo->m_iCursorDisplay=slot%4;
+        }
         UpdateChrChangeAnim(i);
         UpdateWakuSelAnim(i);
         UpdateCursorSelAnim(i);
+        if (!navigate && SceneQA::Roster() && SceneQA::Frame()<SceneQA::RosterStart()) continue;
 
         if (CController::GetDigitalTrigger(iController, CController::DIGITAL_OK))
         {
@@ -366,8 +519,17 @@ void CPlayerSelectWorkPool::Draw(void)
 
     CSprite::PushRenderStates();
 
+    static_assert(GAMETYPES::PLAYERS_MAX==4,"Check the bamboo column layout");
+    unsigned active=0;
+    if (!OriginalCards())
+        for (int i=0;i<GAMETYPES::PLAYERS_MAX && i<CController::Max();++i)
+            if (m_aPlayerInfo[i].m_state==PLAYERINFO::STATE_ACTIVE &&
+                CController::GetState(i)==CController::STATE_CONNECT)
+                active|=1u<<i;
+
     for (int32 i = 0; i < COUNT_OF(m_aPlayerInfo); ++i)
     {
+        m_panels[i]=PortraitFrame::Column(active,i);
         bool bConnected = false;
 
         if (i < CController::Max())
@@ -377,6 +539,16 @@ void CPlayerSelectWorkPool::Draw(void)
         {
             if (m_aPlayerInfo[i].m_state == PLAYERINFO::STATE_ACTIVE)
             {
+                // Compare one fixed drawing at all five team sizes in the
+                // isolated replay. Never pass this preview to input or saves.
+                auto& info=m_aPlayerInfo[i];
+                const bool preview=i==0 && ContinueQA::Preview();
+                const int oldPage=info.m_iPage, oldCursor=info.m_iCursor, oldDisplay=info.m_iCursorDisplay;
+                if (preview)
+                {
+                    info.m_iPage=PLAYERID::ID_ELITE_GUARD/4;
+                    info.m_iCursor=info.m_iCursorDisplay=PLAYERID::ID_ELITE_GUARD%4;
+                }
                 DrawBg(i, false);
                 DrawChr(i);
                 DrawBg(i, true);
@@ -387,6 +559,12 @@ void CPlayerSelectWorkPool::Draw(void)
                 DrawCursor(i);
                 DrawIconEx(i);
                 DrawPlayerLabels(i);
+                if (preview)
+                {
+                    info.m_iPage=oldPage;
+                    info.m_iCursor=oldCursor;
+                    info.m_iCursorDisplay=oldDisplay;
+                }
             }
             else
             {
@@ -423,7 +601,7 @@ void CPlayerSelectWorkPool::Draw(void)
     };
 #endif /* TMNT2_BUILD_EU */
 
-    if (IsDecideCheck())
+    if (IsDecideCheck() && !ContinueQA::Preview())
         DrawDecideCheck();
 
     CSprite::PopRenderStates();
@@ -442,7 +620,7 @@ void CPlayerSelectWorkPool::DrawBg(int32 iPlayerNo, bool bCheckLock)
                 return;
 
             m_sprite.SetTexture(m_pTextureBg[0]);
-            m_sprite.SetRGBA(55, 55, 55, 200);
+            m_sprite.SetRGBA(55, 55, 55, OriginalCards() ? 200 : 96);
         }
         else
         {
@@ -460,8 +638,8 @@ void CPlayerSelectWorkPool::DrawBg(int32 iPlayerNo, bool bCheckLock)
     
     m_sprite.ResetUV();
     m_sprite.SetOffset(0.5f, 0.5f);
-    m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 1.0f);
-    m_sprite.Resize(128.0f, 512.0f);
+    m_sprite.Move(m_panels[iPlayerNo].x,1.f);
+    m_sprite.Resize(128.f*m_panels[iPlayerNo].scale,512.f);
     m_sprite.Draw();
 };
 
@@ -470,73 +648,74 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 {
     PLAYERINFO* pPlayerInfo = &m_aPlayerInfo[iPlayerNo];
 
-    int32 iCursorOffsetMain = (pPlayerInfo->m_iPage * 4);
-    int32 iCursorOffsetSub  = (pPlayerInfo->m_iPage ? 0 : 4);
-    int32 iDisplayMain = Clamp(pPlayerInfo->m_iCursorDisplay + iCursorOffsetMain, 0, PLAYERID::ID_MAX - 1);
-    int32 iDisplaySub  = Clamp(pPlayerInfo->m_iCursorDisplay + iCursorOffsetSub,  0, PLAYERID::ID_MAX - 1);
-    int32 iCurrentMain = Clamp(pPlayerInfo->m_iCursor + iCursorOffsetMain,        0, PLAYERID::ID_MAX - 1);
-    int32 iCurrentSub  = Clamp(pPlayerInfo->m_iCursor + iCursorOffsetSub,         0, PLAYERID::ID_MAX - 1);
-    
-    float fAnimCnt = pPlayerInfo->m_fAnimCharChangeCnt;
-    float fAnimDuration = pPlayerInfo->m_fAnimCharChangeDuration;
-
-    uint8 AlphaBasisOut = Math::LinearTweenAutoRet(255.0f, -255.0f, fAnimCnt, fAnimDuration);
-    uint8 AlphaBasisOutSub = Math::LinearTweenAutoRet(127.0f, -127.0f, fAnimCnt, fAnimDuration);
-    uint8 AlphaBasisIn = Math::LinearTweenAutoRet(0.0f, 255.0f, fAnimCnt, fAnimDuration);
-    uint8 AlphaBasisInSub = Math::LinearTweenAutoRet(0.0f, 127.0f, fAnimCnt, fAnimDuration);
-
-    float fPosX = (-205.0f + (iPlayerNo * 140.0f));
-    float fPosY = 21.0f;
-    float fSubOffset = 10.0f;
-    float move = 0.0f;
-
-    if (pPlayerInfo->m_CursorAnimDir == PLAYERINFO::ANIMDIR_RIGHT)
-        move = 10.0f;
-    else
-        move = -10.0f;
-
-    float fPosOut = Math::LinearTween(fPosX, move, fAnimCnt, fAnimDuration);    
-    float fPosIn = Math::LinearTween(fPosX + -move, move, fAnimCnt, fAnimDuration);
-
+    const int32 iCurrentMain=GetRealCursor(iPlayerNo);
+    if (iCurrentMain<0 || iCurrentMain>=PLAYERID::ID_MAX) return;
+    const auto& panel=m_panels[iPlayerNo];
+    // Fit in physical pixels. The sprite grid is stretched independently on each axis.
+    const float sx=float(CScreen::Width())/CSprite::m_fVirtualScreenW;
+    const float sy=float(CScreen::Height())/CSprite::m_fVirtualScreenH;
+    const float move=pPlayerInfo->m_CursorAnimDir==PLAYERINFO::ANIMDIR_RIGHT ? 3.f : -3.f;
+    const float duration=pPlayerInfo->m_fAnimCharChangeDuration;
+    const float shift=duration>0.f ? Math::LinearTween(0.f,move,pPlayerInfo->m_fAnimCharChangeCnt,duration) : move;
+    static_assert(COUNT_OF(PortraitFrame::roster)==PLAYERID::ID_MAX,"Check portrait order");
+    static_assert(COUNT_OF(PortraitFrame::fallback)==CUSTOM_PORTRAIT_COUNT,"Check fallback order");
+    const int id=iCurrentMain;
+    RwTexture* tex=m_pTextureChr[id];
+    if (!tex || !RwTextureGetRaster(tex) || sx<=0.f || sy<=0.f) return;
+    const auto* raster=RwTextureGetRaster(tex);
+    const int custom=id-PLAYERID::ID_HOMELANDER;
+    const bool full=m_fullSheets[SelectionArt::SheetFor(id)]==tex;
+    const bool external=custom>=0 && RwRasterGetWidth(raster)==cards[custom].w &&
+                        RwRasterGetHeight(raster)==cards[custom].h;
+    m_sprite.SetTexture(tex);
+    m_sprite.SetRGBA(255,255,255,255);
+    m_sprite.SetOffset(.5f,.5f);
     m_sprite.ResetUV();
-    m_sprite.Resize(128.0f, 256.0f);
-    m_sprite.SetOffset(0.5f, 0.5f);
-
-    if (AlphaBasisOut && AlphaBasisOutSub)
+    if (OriginalCards())
     {
-        if (iDisplayMain < PLAYERID::ID_HOMELANDER)
+        float ratio=.5f;
+        if (external)
         {
-            m_sprite.Resize(128.0f, 256.0f);
-            m_sprite.SetTexture(m_pTextureChr[iDisplaySub]);
-            m_sprite.SetRGBA(0, 0, 0, AlphaBasisOutSub);
-            m_sprite.Move(fPosOut - fSubOffset, fPosY);
-            m_sprite.Draw();
-        };
-
-        m_sprite.Resize(128.0f, 256.0f);
-        m_sprite.SetTexture(m_pTextureChr[iDisplayMain]);
-        m_sprite.SetRGBA(255, 255, 255, AlphaBasisOut);
-        m_sprite.Move(fPosOut, fPosY);
+            const auto& c=cards[custom];
+            ratio=float(c.w)/(c.bottom-c.top);
+            m_sprite.SetUV(0.f,float(c.top)/c.h,1.f,float(c.bottom)/c.h);
+        }
+        const float aspect=ratio*sy/sx;
+        const float h=Min(96.f,90.f/aspect);
+        m_sprite.Resize(h*aspect,h);
+        m_sprite.Move(panel.x+shift-move,-98.f+h*.5f);
         m_sprite.Draw();
-    };
-
-    if (AlphaBasisIn && AlphaBasisInSub)
+    }
+    else
     {
-        if (iCurrentMain < PLAYERID::ID_HOMELANDER)
-        {
-            m_sprite.Resize(128.0f, 256.0f);
-            m_sprite.SetTexture(m_pTextureChr[iCurrentSub]);
-            m_sprite.SetRGBA(0, 0, 0, AlphaBasisInSub);
-            m_sprite.Move(fPosIn - fSubOffset, fPosY);
-            m_sprite.Draw();
-        };
-
-        m_sprite.Resize(128.0f, 256.0f);
-        m_sprite.SetTexture(m_pTextureChr[iCurrentMain]);
-        m_sprite.SetRGBA(255, 255, 255, AlphaBasisIn);
-        m_sprite.Move(fPosIn, fPosY);
+        // Use the entire drawing, even when the team already contains players.
+        const auto& art=full ? PortraitFrame::full[id] :
+                        custom>=0 && !external ? PortraitFrame::fallback[custom] : PortraitFrame::roster[id];
+        const auto box=PortraitFrame::Fit(art,sx,sy,panel.scale);
+        m_sprite.SetUV(box.u0,box.v0,box.u1,box.v1);
+        m_sprite.Resize(box.width,box.height);
+        m_sprite.Move(panel.Center(),box.y);
         m_sprite.Draw();
-    };    
+        if (iPlayerNo==0 && ContinueQA::Enabled())
+        {
+            const int frame=SceneQA::Frame()+1;
+            ContinueQA::Observe(frame,pPlayerInfo->m_iCharacterNum,id,box.width*sx,box.height*sy,
+                                box.y*sy,IsDecideCheck() && !ContinueQA::Preview());
+            if (frame>=146 && frame<=226 && frame%20==6)
+                OUTPUT("[QA] navigation frame=%d id=%d enabled=%d\n",frame,id,int(m_aCharacterInfo[id].m_bEnable));
+            if (frame==510 || frame==547 || frame==590 || frame==625)
+                OUTPUT("[QA] team frame=%d picked=%d current=%d pixels=%.2fx%.2f\n",
+                       frame,pPlayerInfo->m_iCharacterNum,id,box.width*sx,box.height*sy);
+        }
+        if (SceneQA::Roster() && !SceneQA::Faces() && iPlayerNo==0 &&
+            SceneQA::Frame()==249+20*id)
+        {
+            OUTPUT("[QA] portrait id=%d frame=%d pixels=%.1fx%.1f source=%dx%d external=%d full=%d\n",
+                   id,SceneQA::Frame()+1,box.width*sx,box.height*sy,
+                   RwRasterGetWidth(raster),RwRasterGetHeight(raster),int(external || full),int(full));
+        }
+    }
+    m_sprite.ResetUV();
 };
 
 
@@ -546,8 +725,8 @@ void CPlayerSelectWorkPool::DrawWaku(int32 iPlayerNo)
     m_sprite.SetTexture(m_pTextureWaku);
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
-    m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 1.0f);
-    m_sprite.Resize(256.0f, 512.0f);
+    m_sprite.Move(m_panels[iPlayerNo].x,1.f);
+    m_sprite.Resize(256.f*m_panels[iPlayerNo].scale,512.f);
     m_sprite.Draw();
 };
 
@@ -574,7 +753,7 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
         if (iSlot >= PLAYERID::ID_MAX || !m_aCharacterInfo[iSlot].m_bEnable)
             m_sprite.SetRGBA(55, 55, 55, 255);        
 
-        m_sprite.Move((-213.0f + (iPlayerNo * 140.0f)) + i * 16.0f, -113.0f);
+        m_sprite.Move(m_panels[iPlayerNo].x-8.f+i*16.f,-113.f);
         m_sprite.Resize(16.0f, 16.0f);
         m_sprite.Draw();
     };
@@ -584,7 +763,7 @@ void CPlayerSelectWorkPool::DrawIcon(int32 iPlayerNo)
     m_sprite.SetRGBA(200, 200, 200, 255);
     m_sprite.Resize(16.0f, 16.0f);
     m_sprite.Move(
-        (-213.0f + (iPlayerNo * 140.0f)) + m_aPlayerInfo[iPlayerNo].m_iCursor * 16.0f,
+        m_panels[iPlayerNo].x-8.f + m_aPlayerInfo[iPlayerNo].m_iCursor * 16.0f,
         -113.0f
     );
     m_sprite.Draw();
@@ -602,7 +781,12 @@ void CPlayerSelectWorkPool::DrawCursor(int32 iPlayerNo)
     float fChange = (pPlayerInfo->m_bAnimCursorAlphaIn ? 255.0f : -255.0f);
     uint8 animAlphaBasis = Math::LinearTweenAutoRet(fStart, fChange, fAnimCnt, fAnimDuration);
 
-    const float fHorOffset = 55.0f;
+    const int id=GetRealCursor(iPlayerNo);
+    const bool reference=OriginalCards();
+    const auto& panel=m_panels[iPlayerNo];
+    const float fHorOffset = reference ? (id==PLAYERID::ID_ELITE_GUARD ? 63.f : 55.f) : 49.f*panel.scale;
+    const float cx=reference ? panel.x : panel.Center();
+    const float cy=PortraitFrame::nameY;
     int32 iCursor = pPlayerInfo->m_iCursor;
 
     for (int32 i = 0; i < 4; ++i)
@@ -620,11 +804,11 @@ void CPlayerSelectWorkPool::DrawCursor(int32 iPlayerNo)
         m_sprite.Resize(32.0f, 32.0f);
         
         m_sprite.SetTexture(m_pTextureCursorLeft);
-        m_sprite.Move((-205.0f + (iPlayerNo * 140.0f)) - fHorOffset, 15.0f);
+        m_sprite.Move(cx-fHorOffset,cy-3.f);
         m_sprite.Draw();
 
         m_sprite.SetTexture(m_pTextureCursorRight);
-        m_sprite.Move((-205.0f + (iPlayerNo * 140.0f)) + fHorOffset, 15.0f);
+        m_sprite.Move(cx+fHorOffset,cy-3.f);
         m_sprite.Draw();
 
         if (i > 2)
@@ -638,8 +822,12 @@ void CPlayerSelectWorkPool::DrawCursor(int32 iPlayerNo)
     ASSERT(iCursor >= 0);
     ASSERT(iCursor < (COUNT_OF(m_aCharacterInfo) / 2));
 
-    if (!m_aCharacterInfo[4 + iCursor].m_bEnable)
-        return;
+    // An unavailable middle page can still be skipped to reach page three.
+    bool canChangePage=false;
+    for (int i=0;i<PLAYERID::ID_MAX;++i)
+        if (i/4!=pPlayerInfo->m_iPage && m_aCharacterInfo[i].m_bEnable)
+            canChangePage=true;
+    if (!canChangePage) return;
 
     for (int32 i = 0; i < 4; ++i)
     {
@@ -657,11 +845,11 @@ void CPlayerSelectWorkPool::DrawCursor(int32 iPlayerNo)
         m_sprite.SetOffset(0.5f, 0.5f);
 
         m_sprite.SetUV(0.0f, 0.0f, 0.5f, 1.0f);
-        m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 3.0f);
+        m_sprite.Move(cx,cy-15.f);
         m_sprite.Draw();
 
         m_sprite.SetUV(0.5f, 0.0f, 1.0f, 1.0f);
-        m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 33.0f);
+        m_sprite.Move(cx,cy+15.f);
         m_sprite.Draw();
 
         if (i > 2)
@@ -682,8 +870,18 @@ void CPlayerSelectWorkPool::DrawNames(int32 iPlayerNo)
     m_sprite.SetTexture(m_pTextureName[iReal]);
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
-    m_sprite.Resize(128.0f, 16.0f);
-    m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 18.0f);
+    if (OriginalCards())
+    {
+        m_sprite.Resize(iReal==PLAYERID::ID_ELITE_GUARD ? 108.f : 128.f, 16.0f);
+        m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 18.0f);
+    }
+    else
+    {
+        const float width=iReal==PLAYERID::ID_ELITE_GUARD ? 84.f : 94.f;
+        m_sprite.Resize(width*m_panels[iPlayerNo].scale,16.f);
+        m_sprite.Move(m_panels[iPlayerNo].Center(),
+                      PortraitFrame::nameY);
+    }
     m_sprite.Draw();
 };
 
@@ -698,6 +896,7 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
         { -207.0f, 139.0f   },
     };
 
+    const auto& panel=m_panels[iPlayerNo];
     PLAYERINFO* pPlayerInfo = GetPlayerInfo(iPlayerNo);
 
     float fAnimCnt = pPlayerInfo->m_fAnimWakuSelCnt;
@@ -724,7 +923,7 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
             ((pPlayerInfo->m_iCharacterNum * 64.0f) + 64.0f) * (1.0f / 256.0f)
         );
         m_sprite.Move(
-            s_aTurnAnchors[pPlayerInfo->m_iCharacterNum].x + (iPlayerNo * 140.0f),
+            panel.x + (s_aTurnAnchors[pPlayerInfo->m_iCharacterNum].x + 205.f) * panel.scale,
             s_aTurnAnchors[pPlayerInfo->m_iCharacterNum].y
         );
         m_sprite.Draw();
@@ -763,7 +962,7 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
                 ((i * 64.0f) + 64.0f) * (1.0f / 256.0f)
             );
             m_sprite.Move(
-                s_aTurnAnchors[i].x + (iPlayerNo * 140.0f),
+                panel.x + (s_aTurnAnchors[i].x + 205.f) * panel.scale,
                 s_aTurnAnchors[i].y
             );
             m_sprite.Draw();
@@ -786,7 +985,7 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
             (((i * 64.0f) + fTextureOffset) + 64.0f) * (1.0f / 512.0f)
         );
         m_sprite.Move(
-            s_aTurnAnchors[i].x + (iPlayerNo * 140.0f),
+            panel.x + (s_aTurnAnchors[i].x + 205.f) * panel.scale,
             s_aTurnAnchors[i].y
         );
         m_sprite.Draw();
@@ -796,8 +995,7 @@ void CPlayerSelectWorkPool::DrawWakuSelect(int32 iPlayerNo)
 
 void CPlayerSelectWorkPool::DrawIconEx(int32 iPlayerNo)
 {
-    static const float fVerOffset = 35.0f;
-    static const float fHorOffset = 22.5f;
+    const float badgeY=OriginalCards()?-14.f:PortraitFrame::nameY-13.f;
 
     if (m_aCharacterInfo[m_aPlayerInfo[iPlayerNo].m_iCursor].m_bLocked)
         return;
@@ -808,13 +1006,14 @@ void CPlayerSelectWorkPool::DrawIconEx(int32 iPlayerNo)
     m_sprite.ResetUV();
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.Resize(32.0f, 32.0f);
+    if (!OriginalCards()) m_sprite.Resize(12.f,12.f);
 
     int32 iCursor = m_aPlayerInfo[iPlayerNo].m_iCursor;
 
     if (IsCostumeTaken(iCursor, GAMETYPES::COSTUME_NEXUS))
     {
         m_sprite.SetTexture(m_pTextureCostumeNex);
-        m_sprite.Move((-228.0f + (iPlayerNo * 140.0f)), -14.0f);
+        m_sprite.Move(m_panels[iPlayerNo].x-23.f,badgeY);
         if (m_aCostumeSelect[iPlayerNo] == GAMETYPES::COSTUME_NEXUS)
             m_sprite.SetRGBA(255, 255, 255, 255);
         else
@@ -825,7 +1024,7 @@ void CPlayerSelectWorkPool::DrawIconEx(int32 iPlayerNo)
     if (IsCostumeTaken(iCursor, GAMETYPES::COSTUME_SAMURAI))
     {
         m_sprite.SetTexture(m_pTextureCostumeSam);
-        m_sprite.Move((-185.0f + (iPlayerNo * 140.0f)), -14.0f);
+        m_sprite.Move(m_panels[iPlayerNo].x+20.f,badgeY);
         if (m_aCostumeSelect[iPlayerNo] == GAMETYPES::COSTUME_SAMURAI)
             m_sprite.SetRGBA(255, 255, 255, 255);
         else
@@ -859,8 +1058,8 @@ void CPlayerSelectWorkPool::DrawPressStart(int32 iPlayerNo)
     m_sprite.SetTexture(m_pTexturePressStart);
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
-    m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), -53.0f);
-    m_sprite.Resize(fPressStartWH, fPressStartWH);
+    m_sprite.Move(m_panels[iPlayerNo].x,-53.f);
+    m_sprite.Resize(fPressStartWH*m_panels[iPlayerNo].scale,fPressStartWH);
     m_sprite.Draw();
 
     if (pPlayerInfo->m_bAnimPressStartHold)
@@ -880,8 +1079,8 @@ void CPlayerSelectWorkPool::DrawPressStart(int32 iPlayerNo)
     m_sprite.SetTexture(m_pTextureStartP[iPlayerNo]);
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
-    m_sprite.Move(-205.0f + (iPlayerNo * 140.0f), 16.0f);
-    m_sprite.Resize(128.0f, 64.0f);
+    m_sprite.Move(m_panels[iPlayerNo].x,16.f);
+    m_sprite.Resize(128.f*m_panels[iPlayerNo].scale,64.f);
     m_sprite.Draw();
 };
 
@@ -892,7 +1091,7 @@ void CPlayerSelectWorkPool::DrawPlayerLabels(int32 iPlayerNo)
     m_sprite.SetOffset(0.5f, 0.5f);
     m_sprite.SetRGBA(255, 255, 255, 255);
     m_sprite.SetTexture(m_pTextureP[iPlayerNo]);
-    m_sprite.Move(-248.0f + (iPlayerNo * 140.0f), -132.0f);
+    m_sprite.Move(m_panels[iPlayerNo].x-43.f*m_panels[iPlayerNo].scale,-132.f);
     m_sprite.Resize(64.0f, 32.0f);
     m_sprite.Draw();
 };
@@ -954,9 +1153,27 @@ void CPlayerSelectWorkPool::Setting(void)
     m_pTextureChr[5]        = CTextureManager::GetRwTexture("chsel_chara_cas");
     m_pTextureChr[6]        = CTextureManager::GetRwTexture("chsel_chara_kar");
     m_pTextureChr[7]        = CTextureManager::GetRwTexture("chsel_chara_spl");
+    if (!OriginalCards())
+    {
+        static_assert(COUNT_OF(PortraitFrame::full)==PLAYERID::ID_MAX,"Check roster order");
+        for (int i=0;i<COUNT_OF(m_fullSheets);++i)
+        {
+            if (!m_fullSheets[i]) m_fullSheets[i]=SelectionArt::Read(i,i<4 ? m_pTextureChr[i] : nullptr);
+            OUTPUT("[DBG][Card] %s loaded=%d\n",SelectionArt::sheets[i],int(m_fullSheets[i]!=nullptr));
+        }
+        for (int id=0;id<PLAYERID::ID_HOMELANDER;++id)
+            if (auto* tex=m_fullSheets[SelectionArt::SheetFor(id)]) m_pTextureChr[id]=tex;
+    }
     for (int32 c = 0; c < CUSTOM_PORTRAIT_COUNT; ++c)
     {
-        if (!m_pTextureCustomOwned[c])
+        const int id=PLAYERID::ID_HOMELANDER+c;
+        auto* full=m_fullSheets[SelectionArt::SheetFor(id)];
+        if (!full && !m_pTextureCustomOwned[c])
+        {
+            m_pTextureCustomOwned[c]=ReadCard(c);
+            OUTPUT("[DBG][Card] %s loaded=%d\n",cards[c].file,int(m_pTextureCustomOwned[c]!=nullptr));
+        }
+        if (!full && !m_pTextureCustomOwned[c])
         {
             RwRaster* pRaster = RwRasterCreate(SHREDDER_PORTRAIT_W,
                                                SHREDDER_PORTRAIT_H,
@@ -976,7 +1193,8 @@ void CPlayerSelectWorkPool::Setting(void)
                     };
                     RwRasterUnlock(pRaster);
                 };
-                m_pTextureCustomOwned[c] = RwTextureCreate(pRaster);
+                m_pTextureCustomOwned[c] = pDst ? RwTextureCreate(pRaster) : nullptr;
+                if (!m_pTextureCustomOwned[c]) RwRasterDestroy(pRaster);
                 if (m_pTextureCustomOwned[c])
                 {
                     RwTextureSetFilterMode(m_pTextureCustomOwned[c], rwFILTERLINEAR);
@@ -984,9 +1202,8 @@ void CPlayerSelectWorkPool::Setting(void)
                 };
             };
         };
-        m_pTextureChr[PLAYERID::ID_HOMELANDER + c] = m_pTextureCustomOwned[c]
-            ? m_pTextureCustomOwned[c]
-            : CTextureManager::GetRwTexture("chsel_chara_leo");
+        m_pTextureChr[id] = full ? full : m_pTextureCustomOwned[c];
+        if (!m_pTextureChr[id]) m_pTextureChr[id]=CTextureManager::GetRwTexture("chsel_chara_leo");
 
         if (!m_pTextureCustomTurnOwned[c])
         {
@@ -1196,6 +1413,9 @@ bool CPlayerSelectWorkPool::Decide(void)
         
         for (int32 j = 0; j < pPlayerInfo->m_iCharacterNum; ++j)
         {
+            if (SceneQA::Faces())
+                OUTPUT("[QA] menu player=%d slot=%d selected=%d expected=%d\n",
+                    i,j,int(pPlayerInfo->m_aStackPlayerID[j]),SceneQA::FaceRow()*4+j);
             CGameData::PlayParam().AddPlayerCharacter(pPlayerInfo->m_iPlayerNo,
                                                       pPlayerInfo->m_aStackPlayerID[j],
                                                       pPlayerInfo->m_aStackCostume[j]);
