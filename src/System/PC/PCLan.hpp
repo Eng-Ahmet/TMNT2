@@ -26,7 +26,7 @@ namespace Lan
     void Stop();
     bool Together(unsigned tag, bool ready);
     void State(unsigned value);
-    void Controls(unsigned char* scan, unsigned length);
+    void Controls(unsigned char* scan, unsigned length, unsigned pad);
     unsigned Pad(unsigned port);
     unsigned Players();
     unsigned Seat();
@@ -51,7 +51,7 @@ namespace Lan
     inline void Stop() {}
     inline bool Together(unsigned, bool ready) { return ready; }
     inline void State(unsigned) {}
-    inline void Controls(unsigned char*, unsigned) {}
+    inline void Controls(unsigned char*, unsigned, unsigned) {}
     inline unsigned Pad(unsigned) { return 0; }
     inline unsigned Players() { return 1; }
     inline unsigned Seat() { return 1; }

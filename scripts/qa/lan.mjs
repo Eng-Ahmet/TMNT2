@@ -68,6 +68,7 @@ try{
       continue;
     }
     assert(log.includes(story?`story ready players=${count}`:'[Training] ready players=2'));
+    if(n) assert(log.includes('[Pad] QA guest attack buttons=20'));
     assert.match(log,/\[State\] P2 .*motion=Run/);
     assert.match(log,/\[State\] P2 .*motion=A/);
     if(roster){

@@ -33,12 +33,14 @@ jobs:
       - name: Build the Release executable
         run: cmake --build build/windows --config Release --target TMNT2
 
-      - name: Test training with assertions enabled
+      - name: Test training and controller mappings with assertions enabled
         shell: cmd
         run: |
           call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars32.bat" || exit /b 1
           cl /nologo /std:c++17 /EHsc /O2 /Isrc /Fo:build\Training.obj /Fe:build\Training.exe tests\Training.cpp || exit /b 1
           build\Training.exe || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /Isrc /Fo:build\PCPad.obj /Fe:build\PCPad.exe tests\PCPad.cpp || exit /b 1
+          build\PCPad.exe || exit /b 1
 
       - name: Test and build both x64 network helpers
         run: ./scripts/build-online.ps1 -RuntimeOnly
@@ -89,5 +91,5 @@ jobs:
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
           sha256sum --check SHA256SUMS.txt
           gh release create "$TAG" --verify-tag --title "TMNT 2 QHD $TAG" \
-            --notes "Expanded Edition is an unofficial fan modification by Ahmet Asaad Hammoud · Eng-Ahmet. Choose English or العربية in setup. The game stays in English. Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/download/$TAG/Setup.exe) and select Install. Setup downloads and verifies the game data, program and images, then prepares a desktop shortcut. No existing game folder is required. This build has empty movie volumes and lacks optional voice and music packs. All original rights remain with their owners. [Installation and credits](https://github.com/Eng-Ahmet/TMNT2#installation)" \
+            --notes "Expanded Edition is an unofficial fan modification by Ahmet Asaad Hammoud · Eng-Ahmet. Choose English or العربية in setup. The game stays in English. Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/download/$TAG/Setup.exe) and select Install. Setup downloads and verifies the game data, program and images, then prepares a desktop shortcut. No existing game folder is required. Connect a Windows gamepad before or during play. Use A or Cross to join and ready up, then Start or Options to launch the match as host. This build has empty movie volumes and lacks optional voice and music packs. All original rights remain with their owners. [Installation and credits](https://github.com/Eng-Ahmet/TMNT2#installation)" \
             Setup.exe TMNT2-Update.zip SHA256SUMS.txt

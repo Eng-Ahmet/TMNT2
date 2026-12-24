@@ -1,3 +1,4 @@
+#include "PCPhysicalController.hpp"
 // Render the room browser on the same camera and game font as the title.
 // Coordinates are on a centred 640 by 360 canvas.
 static void DrawLanLobby()
@@ -132,7 +133,16 @@ static void DrawLanLobby()
         std::snprintf(buf,64,"%s   %06u",names[id%6],id);
     };
     char text[64];
-    label("MULTIPLAYER",48,36,26,312,white);
+    label("MULTIPLAYER",48,36,26,251,white);
+    const char* pad=CPCPhysicalController::PadLayout();
+    const bool sony=pad && pad[0]=='P', usb=pad && pad[0]=='U';
+    const char* confirm=sony?"CROSS":usb?"1":"A";
+    const char* back=sony?"CIRCLE":usb?"3":"B";
+    if (pad)
+    {
+        std::snprintf(text,sizeof(text),"%s PAD",pad);
+        label(text,310,33,11,106,yellow);
+    }
     label("LAN   /   WI-FI",428,33,12,136,lime);
     if(browsing)
     {
@@ -168,10 +178,12 @@ static void DrawLanLobby()
             r.notice==4?"ROOM PORT IN USE  -  CLOSE OTHER HOST":
             r.count>4?"UP / DOWN   MORE ROOMS":"ROOMS UPDATE AUTOMATICALLY";
         label(notice,320,286,10,488,r.notice?yellow:dim,true);
-        label("UP / DOWN   SELECT",48,341,11,152,white);
-        label(r.cursor?"ENTER   JOIN":"ENTER   CREATE",231,341,11,122,yellow);
-        label("R   REFRESH",382,341,11,98,white);
-        label("ESC   BACK",515,341,11,90,white);
+        label(pad?"D-PAD   SELECT":"UP / DOWN   SELECT",48,341,11,152,white);
+        std::snprintf(text,sizeof(text),"%s   %s",pad?confirm:"ENTER",r.cursor?"JOIN":"CREATE");
+        label(text,231,341,11,122,yellow);
+        label(!pad?"R   REFRESH":sony?"TRIANGLE   REFRESH":usb?"4   REFRESH":"Y   REFRESH",376,341,11,120,white);
+        std::snprintf(text,sizeof(text),"%s   BACK",pad?back:"ESC");
+        label(text,515,341,11,90,white);
     }
     else
     {
@@ -192,13 +204,16 @@ static void DrawLanLobby()
             label(i>=r.players?"WAITING":ready?"READY":"NOT READY",x+74,y+36,10,160,ready?lime:dim);
         }
         const bool mine=r.role && (r.ready&(1u<<(r.role-1)));
+        const char* startHint=!pad?"ENTER   START GAME":sony?"OPTIONS   START GAME":usb?"10   START GAME":"PRESS START TO PLAY";
         const char* hint=r.phase==1?"WAITING FOR PLAYERS...":r.phase==2?"JOINING ROOM...":
-            r.ready==(1u<<r.players)-1?(r.role==1?"ENTER   START GAME":"WAITING FOR HOST TO START"):
-            mine?"WAITING FOR OTHER PLAYERS":"PRESS F WHEN READY";
+            r.ready==(1u<<r.players)-1?(r.role==1?startHint:"WAITING FOR HOST TO START"):
+            mine?"WAITING FOR OTHER PLAYERS":pad?"CONFIRM WHEN READY":"PRESS F WHEN READY";
         label(hint,320,268,13,280,yellow,true);
         label(r.players>2?"STORY OR COIN RACE    /    STORY SAVES ON EVERY PC":"STORY SAVES ON EVERY PC    /    TWO UNIQUE FIGHTERS FOR TRAINING",320,291,10,483,dim,true);
-        if(paired) label(mine?"F   CANCEL READY":"F   READY",50,341,11,194,lime);
-        label("ESC   LEAVE ROOM",436,341,11,161,white);
+        std::snprintf(text,sizeof(text),"%s   %s",pad?confirm:"F",mine?"CANCEL READY":"READY");
+        if(paired) label(text,50,341,11,194,lime);
+        std::snprintf(text,sizeof(text),"%s   LEAVE ROOM",pad?back:"ESC");
+        label(text,436,341,11,161,white);
     }
     CGameFont::SetHeight(old);
     CGameFont::SetRGBA(255,255,255,255);

@@ -11,6 +11,11 @@ public:
 public:
     static bool Initialize(void);
     static void Terminate(void);
+    static void DevicesChanged();
+    static void PollPads();
+    static const char* PadLayout();
+    static void SoloStage(bool enabled);
+    static bool MenuTrigger(int32 key);
     static IPhysicalController* Open(int32 iController);
     static void MapDigital(uint32 btn, int32 iDIKey);
     static void MapDigitalFixed(uint32 btn, int32 iDIKey);

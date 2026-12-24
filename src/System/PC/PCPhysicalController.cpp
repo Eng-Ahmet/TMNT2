@@ -13,31 +13,75 @@
 
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
+#include <Xinput.h>
+#include "PCPad.hpp"
+#pragma comment(lib, "xinput9_1_0.lib")
 
 
 struct JOYSTICKSTATE
 {
     GUID                 m_guid;
-#ifdef _DEBUG
-    GUID                 m_guidprod;
-#endif /* _DEBUG */
+    DWORD                m_xinput; // zero for DirectInput, otherwise user index + 1
+    PCPad::Kind          m_kind;
+    PCPad::Sample        m_sample;
+    bool                 m_seen;
     IDirectInputDevice8* m_pDevice;
     DIDEVCAPS            m_deviceCaps;
     bool                 m_bVibrationFeature;
     int32                m_numAxes;
     IDirectInputEffect*  m_pVibrationEffect;
-    TCHAR                m_tszName[MAX_PATH];
 };
 
 
-struct JOYSTICKINFO
+static JOYSTICKSTATE* s_pads[4]={};
+static DWORD s_lastScan=0;
+static bool s_rescan=true;
+static unsigned s_xinputMask=0;
+static unsigned s_localButtons=0, s_padTaps=0;
+static bool s_soloStage=false;
+static int s_activePad=-1;
+
+static int FreePad()
 {
-    JOYSTICKSTATE*  m_apJoystickState[32];
-    int32           m_nJoystickCnt;
-};
+    for (int i=0;i<4;++i)
+        if (!s_pads[i]) return i;
+    return -1;
+}
 
+static void ReleasePad(JOYSTICKSTATE* pad)
+{
+    if (pad->m_pVibrationEffect)
+    {
+        pad->m_pVibrationEffect->Stop();
+        pad->m_pVibrationEffect->Release();
+    }
+    if (pad->m_pDevice)
+    {
+        pad->m_pDevice->Unacquire();
+        pad->m_pDevice->Release();
+    }
+    delete pad;
+}
 
-static JOYSTICKINFO s_JoystickInfo;
+static void Disconnect(int slot)
+{
+    OUTPUT("[Pad] disconnected slot=%d\n",slot+1);
+    ReleasePad(s_pads[slot]);
+    s_pads[slot]=nullptr;
+    if (s_activePad==slot) s_activePad=-1;
+}
+
+static bool XInputMirror(IDirectInputDevice8* device)
+{
+    if (!s_xinputMask) return false;
+    DIPROPGUIDANDPATH path={};
+    path.diph.dwSize=sizeof(path);
+    path.diph.dwHeaderSize=sizeof(path.diph);
+    path.diph.dwHow=DIPH_DEVICE;
+    return SUCCEEDED(device->GetProperty(DIPROP_GUIDANDPATH,&path.diph)) &&
+        (wcsstr(path.wszPath,L"IG_") || wcsstr(path.wszPath,L"ig_"));
+}
+
 static IDirectInput8* s_pDirectInput8 = nullptr;
 static class CPCKeyboardController* s_pPCKeyboardController = nullptr;
 
@@ -113,15 +157,8 @@ public:
     virtual ~CPCGamepadController(void);
     virtual void Close(void) override;
     virtual void Update(void) override;
-    bool IsButtonDown(int32 idx) const;
-    int32 ClampValue(int32 value, int32 clamp) const;
-
 private:
-    int32       m_iPort;
-    DIJOYSTATE2 m_joystate;
-#ifdef _DEBUG
-    bool        m_bAxisCorrection;
-#endif /* _DEBUG */
+    int32 m_iPort;
 };
 
 
@@ -134,6 +171,8 @@ CPCKeyboardController::CPCKeyboardController(int32 iController)
 : m_numUsedFixedDigital(0)
 , m_pDIDevice(nullptr)
 {
+    std::memset(m_keybufferCurr,0,sizeof(m_keybufferCurr));
+    std::memset(m_keybufferPrev,0,sizeof(m_keybufferPrev));
     std::memset(m_aDigitalInfo, 0x00, sizeof(m_aDigitalInfo));
     std::memset(m_aDigitalFixedInfo, 0x00, sizeof(m_aDigitalFixedInfo));
     std::memset(m_aAnalogInfo, 0x00, sizeof(m_aAnalogInfo));
@@ -400,6 +439,7 @@ void CPCKeyboardController::Update(void)
     }
     if (Lan::Active())
     {
+        unsigned pad=s_localButtons;
         if (TrainingQA::Enabled() && Lan::Guest())
         {
             std::memset(m_keybufferCurr,0,sizeof(m_keybufferCurr));
@@ -425,13 +465,15 @@ void CPCKeyboardController::Update(void)
             }
             if (SceneQA::Scene()==4)
             {
-                press(Lan::Seat()==3 ? DIK_UP : Lan::Seat()==4 ? DIK_DOWN : DIK_LEFT,115,22);
-                press(DIK_F,145);
-                press(DIK_SPACE,330);
-                press(DIK_TAB,75);
+                if (f>=115 && f<137)
+                    pad=Lan::Seat()==3?PCPad::Hat(0):Lan::Seat()==4?PCPad::Hat(18000):PCPad::Directions(-30000,0);
+                if (f==145 || f==146) pad=PCPad::XboxButtons(0x1000,0,0);
+                if (f==330 || f==331) pad=PCPad::XboxButtons(0x2000,0,0);
+                if (f==75) pad=PCPad::XboxButtons(0x80,0,0);
+                if (f==145) OUTPUT("[Pad] QA guest attack buttons=%x\n",pad);
             }
         }
-        Lan::Controls(m_keybufferCurr,sizeof(m_keybufferCurr));
+        Lan::Controls(m_keybufferCurr,sizeof(m_keybufferCurr),pad);
     }
     uint32 digital = 0;
     
@@ -468,6 +510,11 @@ void CPCKeyboardController::Update(void)
         };
     };
 
+    // A pad plugged in during a keyboard-led solo stage can take over P1.
+    // Local co-op retains separate ports. LAN has already exchanged this frame.
+    if (s_soloStage && !RemotePlay::Hosting() && CController::GetController(m_info.m_iPhysicalPort)==0)
+        digital|=s_localButtons;
+    if (RemotePlay::Hosting() && !Lan::Active()) digital|=s_localButtons;
     m_info.m_digital = digital;
 
     IPhysicalController::Update();
@@ -527,7 +574,7 @@ bool CPCKeyboardController::Start(void)
     for (int32 i = 0; i < COUNT_OF(m_aDigitalInfo); ++i)
     {
         m_aDigitalInfo[i].m_bEnabled = false;
-        m_aDigitalInfo[i].m_digital = aDigital[i];
+        m_aDigitalInfo[i].m_digital = i<COUNT_OF(aDigital)?aDigital[i]:0;
         m_aDigitalInfo[i].m_scancode = -1;
     };
 
@@ -647,18 +694,9 @@ int32 CPCKeyboardController::GetDownKey(void) const
 
 CPCGamepadController::CPCGamepadController(int32 iController)
 : m_iPort(iController)
-, m_joystate({})
-#ifdef _DEBUG
-, m_bAxisCorrection(false)
-#endif /* _DEBUG */
 {
-    m_info.m_iPhysicalPort = iController;
-
-#ifdef _DEBUG
-    m_bAxisCorrection = CConfigure::CheckArg("padfix");
-#endif /* _DEBUG */
-};
-
+    m_info.m_iPhysicalPort=iController;
+}
 
 CPCGamepadController::~CPCGamepadController(void)
 {
@@ -676,106 +714,22 @@ void CPCGamepadController::Update(void)
 {
     Clear();
 
-    JOYSTICKSTATE* pJoystickState = s_JoystickInfo.m_apJoystickState[m_iPort];
-    
-    IDirectInputDevice8* pDevice = pJoystickState->m_pDevice;
-    if (!pJoystickState || !pDevice)
+    JOYSTICKSTATE* pJoystickState=s_pads[m_iPort];
+    if (!pJoystickState)
     {
-        m_info.m_eState = CController::STATE_UNCONNECT;
+        m_info.m_eState=CController::STATE_UNCONNECT;
+        m_info.m_bVibrate=false;
+        m_info.m_iVibFrame=0;
         IPhysicalController::Update();
         return;
-    };
-
-    if (FAILED(pDevice->Poll()))
-    {
-        if (!AcquireDevice(pDevice))
-        {
-            m_info.m_eState = CController::STATE_UNCONNECT;
-            IPhysicalController::Update();
-            return;
-        };
-    };
-
-    m_info.m_eState = CController::STATE_CONNECT;
-
-    std::memset(&m_joystate, 0x00, sizeof(m_joystate));
-    if (FAILED(pDevice->GetDeviceState(sizeof(DIJOYSTATE2), &m_joystate)))
-    {
-        IPhysicalController::Update();
-        return;
-    };
-
-    uint32 digital = 0;
-
-    if (LOWORD(m_joystate.rgdwPOV[0]) != static_cast<WORD>(0xFFFF))
-    {
-        uint32 PovDigital[] =
-        {
-            CController::DIGITAL_LUP,
-            CController::DIGITAL_LUP 	| CController::DIGITAL_LRIGHT,
-            CController::DIGITAL_LRIGHT,
-            CController::DIGITAL_LRIGHT | CController::DIGITAL_LDOWN,
-            CController::DIGITAL_LDOWN,
-            CController::DIGITAL_LDOWN 	| CController::DIGITAL_LLEFT,
-            CController::DIGITAL_LLEFT,
-            CController::DIGITAL_LLEFT 	| CController::DIGITAL_LUP,
-        };
-
-        int32 Index = static_cast<int32>(m_joystate.rgdwPOV[0] / 4500);
-        
-        if (Index >= 0 && Index < COUNT_OF(PovDigital))
-            digital |= PovDigital[Index];
-    };
-
-    uint32 BtnDigital[] =
-    {
-        CController::DIGITAL_RDOWN,
-        CController::DIGITAL_RLEFT,
-        CController::DIGITAL_RRIGHT,
-        CController::DIGITAL_RUP,
-        CController::DIGITAL_L1,
-        CController::DIGITAL_L2,
-        CController::DIGITAL_R1,
-        CController::DIGITAL_R2,
-        CController::DIGITAL_SELECT,
-        CController::DIGITAL_START,
-        CController::DIGITAL_L3,
-        CController::DIGITAL_R3,		
-    };
-
-    for (int32 i = 0; i < COUNT_OF(BtnDigital); ++i)
-    {
-        if (IsButtonDown(i))
-            digital |= BtnDigital[i];
-    };
-
-#ifdef _DEBUG
-    if (m_bAxisCorrection)
-    {
-        switch (pJoystickState->m_guidprod.Data1)
-        {
-        case MAKELONG(0x0810, 0x0001):
-            {
-                //
-                //	VID_0810&PID_0001 gamepad case:
-                // 		- correcting right stick axis values
-                //
-                m_joystate.rglSlider[0] = m_joystate.lZ;
-            }
-            break;
-
-        default:
-            break;
-        };
-    };
-#endif /* _DEBUG */	
-
-    const LONG DEADZONE = static_cast<LONG>( (static_cast<float>(TYPEDEF::SINT16_MAX) * 0.25f) );
-
-    m_info.m_aAnalog[CController::ANALOG_LSTICK_X] 	= static_cast<int16>(ClampValue(m_joystate.lX, DEADZONE));
-    m_info.m_aAnalog[CController::ANALOG_LSTICK_Y] 	= static_cast<int16>(ClampValue(-1 - m_joystate.lY, DEADZONE));
-    m_info.m_aAnalog[CController::ANALOG_RSTICK_X] 	= static_cast<int16>(ClampValue(m_joystate.lRz, DEADZONE));
-    m_info.m_aAnalog[CController::ANALOG_RSTICK_Y] 	= static_cast<int16>(ClampValue(-1 - m_joystate.rglSlider[0], DEADZONE));
+    }
+    m_info.m_eState=CController::STATE_CONNECT;
+    const auto& sample=pJoystickState->m_sample;
+    const uint32 digital=sample.buttons; // Native stick precision during gameplay, digital conversion in menus.
+    m_info.m_aAnalog[CController::ANALOG_LSTICK_X]=int16(sample.leftX);
+    m_info.m_aAnalog[CController::ANALOG_LSTICK_Y]=int16(sample.leftY);
+    m_info.m_aAnalog[CController::ANALOG_RSTICK_X]=int16(sample.rightX);
+    m_info.m_aAnalog[CController::ANALOG_RSTICK_Y]=int16(sample.rightY);
     m_info.m_aAnalog[CController::ANALOG_RUP] 		= (digital & CController::DIGITAL_RUP 	? TYPEDEF::SINT16_MAX : 0);
     m_info.m_aAnalog[CController::ANALOG_RDOWN] 	= (digital & CController::DIGITAL_RDOWN ? TYPEDEF::SINT16_MAX : 0);
     m_info.m_aAnalog[CController::ANALOG_RLEFT] 	= (digital & CController::DIGITAL_RLEFT ? TYPEDEF::SINT16_MAX : 0);
@@ -787,10 +741,7 @@ void CPCGamepadController::Update(void)
     m_info.m_aAnalog[CController::ANALOG_R2] 		= (digital & CController::DIGITAL_R2 	? TYPEDEF::SINT16_MAX : 0);
     m_info.m_aAnalog[CController::ANALOG_R3] 		= (digital & CController::DIGITAL_R3 	? TYPEDEF::SINT16_MAX : 0);
 
-    //
-    //	TESTME will test it someday
-    //
-    if (m_info.m_bVibEnable)
+    if (m_info.m_bVibEnable && pJoystickState->m_pVibrationEffect)
     {
         if (!m_info.m_bVibrate && (m_info.m_iVibFrame > 0))
         {
@@ -821,7 +772,7 @@ void CPCGamepadController::Update(void)
                 m_info.m_bVibrate = true;
             };
         }
-        else
+        else if (m_info.m_bVibrate && m_info.m_iVibFrame>0)
         {
             if (!--m_info.m_iVibFrame)
             {
@@ -841,18 +792,6 @@ void CPCGamepadController::Update(void)
 };
 
 
-bool CPCGamepadController::IsButtonDown(int32 idx) const
-{
-    return ((m_joystate.rgbButtons[idx] & static_cast<BYTE>(0x80)) != 0);
-};
-
-
-int32 CPCGamepadController::ClampValue(int32 value, int32 clamp) const
-{
-    return ((value < clamp) && (value > -clamp)) ? 0 : value;
-};
-
-
 static BOOL FAR PASCAL EnumAxisCallback(LPCDIDEVICEOBJECTINSTANCE lpObject, LPVOID lpParameter)
 {
     JOYSTICKSTATE* pJoystickState = static_cast<JOYSTICKSTATE*>(lpParameter);
@@ -866,7 +805,8 @@ static BOOL FAR PASCAL EnumAxisCallback(LPCDIDEVICEOBJECTINSTANCE lpObject, LPVO
     range.diph.dwSize = sizeof(range);
     range.diph.dwHeaderSize = sizeof(range.diph);
     
-    return SUCCEEDED(pJoystickState->m_pDevice->SetProperty(DIPROP_RANGE, &range.diph));
+    pJoystickState->m_pDevice->SetProperty(DIPROP_RANGE,&range.diph);
+    return DIENUM_CONTINUE;
 };
 
 
@@ -883,112 +823,216 @@ static BOOL FAR PASCAL EnumFeedbackCallback(LPCDIDEVICEOBJECTINSTANCE lpObject, 
 };
 
 
-static BOOL FAR PASCAL EnumDeviceCallback(LPCDIDEVICEINSTANCE lpDevice, LPVOID lpParameter)
+static BOOL FAR PASCAL EnumDeviceCallback(LPCDIDEVICEINSTANCE lpDevice, LPVOID)
 {
-    DWORD dwDevType = DIDFT_GETTYPE(lpDevice->dwDevType);
+    const DWORD type=GET_DIDEVICE_TYPE(lpDevice->dwDevType);
+    if (type!=DI8DEVTYPE_GAMEPAD && type!=DI8DEVTYPE_JOYSTICK &&
+        !(lpDevice->wUsagePage==1 && (lpDevice->wUsage==4 || lpDevice->wUsage==5)))
+        return DIENUM_CONTINUE;
 
-    if ((dwDevType != DI8DEVTYPE_GAMEPAD) &&
-        (dwDevType != DI8DEVTYPE_JOYSTICK))
-        return TRUE;
-
-    JOYSTICKSTATE* pJoystickState = new JOYSTICKSTATE;
-    std::memset(pJoystickState, 0, sizeof(*pJoystickState));
-
-    _tcscpy(pJoystickState->m_tszName, lpDevice->tszProductName);
-    pJoystickState->m_guid = lpDevice->guidInstance;	
-#ifdef _DEBUG
-    pJoystickState->m_guidprod = lpDevice->guidProduct;
-#endif /* _DEBUG */
-
-    if (FAILED(s_pDirectInput8->CreateDevice(pJoystickState->m_guid, &pJoystickState->m_pDevice, NULL)))
-        goto label_failure;
-
-    if (FAILED(pJoystickState->m_pDevice->SetDataFormat(&c_dfDIJoystick2)))
-        goto label_failure;
-
-    if (FAILED(pJoystickState->m_pDevice->SetCooperativeLevel(CPCSpecific::m_hWnd, DISCL_EXCLUSIVE | DISCL_FOREGROUND)))
-        goto label_failure;
-
-    pJoystickState->m_deviceCaps.dwSize = sizeof(pJoystickState->m_deviceCaps);
-    if (FAILED(pJoystickState->m_pDevice->GetCapabilities(&pJoystickState->m_deviceCaps)))
-        goto label_failure;
-
-    if (FAILED(pJoystickState->m_pDevice->EnumObjects(EnumAxisCallback, pJoystickState, DIDFT_AXIS)))
-        goto label_failure;
-
-    if (FAILED(pJoystickState->m_pDevice->EnumObjects(EnumFeedbackCallback, pJoystickState, DIDFT_FFACTUATOR | DIDFT_AXIS)))
-        goto label_failure;
-
-    if (pJoystickState->m_bVibrationFeature)
+    for (auto* existing : s_pads)
     {
-        DIPROPDWORD prop = {};
-        prop.diph.dwHow = DIPH_DEVICE;
-        prop.diph.dwObj = 0;
-        prop.diph.dwSize = sizeof(prop);
-        prop.diph.dwHeaderSize = sizeof(prop.diph);
-        prop.dwData = 0;
+        if (existing && !existing->m_xinput && IsEqualGUID(existing->m_guid,lpDevice->guidInstance))
+        {
+            existing->m_seen=!XInputMirror(existing->m_pDevice);
+            return DIENUM_CONTINUE;
+        }
+    }
 
-        if (FAILED(pJoystickState->m_pDevice->SetProperty(DIPROP_AUTOCENTER, &prop.diph)))
-            goto label_failure;
-
-        if (pJoystickState->m_numAxes > 2)
-            pJoystickState->m_numAxes = 2;
-
-        LONG direction[2] = { 0, 0 };
-
-        DWORD axes[2] = { DIJOFS_X,
-                          DIJOFS_Y };
-
-        DIEFFECT effect = {};
-        effect.dwGain = 10000; // 100%
-        effect.rglDirection = direction;
-        effect.dwDuration = INFINITE;
-        effect.dwTriggerButton = DIEB_NOTRIGGER;
-        effect.cAxes = pJoystickState->m_numAxes;
-        effect.dwSize = sizeof(effect);
-        effect.dwFlags = DIEFF_CARTESIAN | DIEFF_OBJECTOFFSETS;
-        effect.dwSamplePeriod = 0;
-        effect.dwTriggerRepeatInterval = 0;
-        effect.rgdwAxes = axes;
-        effect.lpEnvelope = nullptr;
-        effect.dwStartDelay = 0;
-
-        DICONSTANTFORCE constantForce = {};
-        constantForce.lMagnitude = 10000;
-
-        effect.cbTypeSpecificParams = sizeof(constantForce);
-        effect.lpvTypeSpecificParams = &constantForce;
-
-        if (FAILED(pJoystickState->m_pDevice->CreateEffect(GUID_ConstantForce, &effect, &pJoystickState->m_pVibrationEffect, NULL)))
-            goto label_failure;
-    };
-
-    s_JoystickInfo.m_apJoystickState[s_JoystickInfo.m_nJoystickCnt++] = pJoystickState;
-
-    return (s_JoystickInfo.m_nJoystickCnt < COUNT_OF(s_JoystickInfo.m_apJoystickState));
-
-label_failure:
-    if (pJoystickState->m_pVibrationEffect)
+    int slot=FreePad();
+    if (slot<0) return DIENUM_CONTINUE;
+    auto* pad=new JOYSTICKSTATE{};
+    pad->m_guid=lpDevice->guidInstance;
+    pad->m_kind=LOWORD(lpDevice->guidProduct.Data1)==0x054c ?
+        PCPad::Kind::PlayStation : PCPad::Kind::Generic;
+    pad->m_seen=true;
+    if (FAILED(s_pDirectInput8->CreateDevice(pad->m_guid,&pad->m_pDevice,nullptr)))
     {
-        pJoystickState->m_pVibrationEffect->Release();
-        pJoystickState->m_pVibrationEffect = nullptr;
-    };
-
-    if (pJoystickState->m_pDevice)
+        ReleasePad(pad);
+        return DIENUM_CONTINUE;
+    }
+    auto* device=pad->m_pDevice;
+    pad->m_deviceCaps.dwSize=sizeof(pad->m_deviceCaps);
+    if (XInputMirror(device) || FAILED(device->SetDataFormat(&c_dfDIJoystick2)) ||
+        FAILED(device->GetCapabilities(&pad->m_deviceCaps)) ||
+        FAILED(device->SetCooperativeLevel(CPCSpecific::m_hWnd,DISCL_NONEXCLUSIVE|DISCL_FOREGROUND)))
     {
-        pJoystickState->m_pDevice->Release();
-        pJoystickState->m_pDevice = nullptr;
-    };
-
-    if (pJoystickState)
+        ReleasePad(pad);
+        return DIENUM_CONTINUE;
+    }
+    device->EnumObjects(EnumAxisCallback,pad,DIDFT_AXIS);
+    // Force feedback is optional. Many USB pads advertise it but reject effects.
+    if (pad->m_deviceCaps.dwFlags&DIDC_FORCEFEEDBACK)
     {
-        delete pJoystickState;
-        pJoystickState = nullptr;
-    };
-    
-    return TRUE;
-};
+        device->EnumObjects(EnumFeedbackCallback,pad,DIDFT_FFACTUATOR|DIDFT_AXIS);
+        if (pad->m_numAxes>0 && SUCCEEDED(device->SetCooperativeLevel(CPCSpecific::m_hWnd,DISCL_EXCLUSIVE|DISCL_FOREGROUND)))
+        {
+            if (pad->m_numAxes>2) pad->m_numAxes=2;
+            LONG direction[2]={0,0};
+            DWORD axes[2]={DIJOFS_X,DIJOFS_Y};
+            DICONSTANTFORCE force={10000};
+            DIEFFECT effect={};
+            effect.dwSize=sizeof(effect);
+            effect.dwFlags=DIEFF_CARTESIAN|DIEFF_OBJECTOFFSETS;
+            effect.dwGain=10000;
+            effect.dwDuration=INFINITE;
+            effect.dwTriggerButton=DIEB_NOTRIGGER;
+            effect.cAxes=pad->m_numAxes;
+            effect.rgdwAxes=axes;
+            effect.rglDirection=direction;
+            effect.cbTypeSpecificParams=sizeof(force);
+            effect.lpvTypeSpecificParams=&force;
+            if (FAILED(device->CreateEffect(GUID_ConstantForce,&effect,&pad->m_pVibrationEffect,nullptr)))
+                device->SetCooperativeLevel(CPCSpecific::m_hWnd,DISCL_NONEXCLUSIVE|DISCL_FOREGROUND);
+        }
+    }
+    s_pads[slot]=pad;
+    OUTPUT("[Pad] connected slot=%d driver=DirectInput layout=%s buttons=%u axes=%u\n",slot+1,
+        pad->m_kind==PCPad::Kind::PlayStation?"PlayStation":"USB",
+        unsigned(pad->m_deviceCaps.dwButtons),unsigned(pad->m_deviceCaps.dwAxes));
+    return DIENUM_CONTINUE;
+}
 
+static void DiscoverPads()
+{
+    s_xinputMask=0;
+    for (DWORD i=0;i<4;++i)
+    {
+        XINPUT_STATE state={};
+        if (XInputGetState(i,&state)!=ERROR_SUCCESS) continue;
+        s_xinputMask|=1u<<i;
+        bool present=false;
+        for (auto* pad:s_pads) if (pad && pad->m_xinput==i+1) present=true;
+        const int slot=FreePad();
+        if (present || slot<0) continue;
+        auto* pad=new JOYSTICKSTATE{};
+        pad->m_xinput=i+1;
+        pad->m_kind=PCPad::Kind::Xbox;
+        s_pads[slot]=pad;
+        OUTPUT("[Pad] connected slot=%d driver=XInput index=%u\n",slot+1,unsigned(i));
+    }
+
+    for (auto* pad:s_pads) if (pad) pad->m_seen=false;
+    if (SUCCEEDED(s_pDirectInput8->EnumDevices(DI8DEVCLASS_GAMECTRL,EnumDeviceCallback,nullptr,DIEDFL_ATTACHEDONLY)))
+    {
+        for (int i=0;i<4;++i)
+            if (s_pads[i] && !s_pads[i]->m_xinput && !s_pads[i]->m_seen)
+                Disconnect(i);
+    }
+}
+
+static int Stick(LONG value)
+{
+    return value<-32768 ? -32768 : value>32767 ? 32767 :
+        (value>-8192 && value<8192) ? 0 : int(value);
+}
+
+static bool ReadPad(JOYSTICKSTATE& pad)
+{
+    auto& out=pad.m_sample;
+    if (pad.m_xinput)
+    {
+        XINPUT_STATE state={};
+        if (XInputGetState(pad.m_xinput-1,&state)!=ERROR_SUCCESS) return false;
+        const auto& g=state.Gamepad;
+        out.buttons=PCPad::XboxButtons(g.wButtons,g.bLeftTrigger,g.bRightTrigger);
+        out.leftX=Stick(g.sThumbLX);
+        out.leftY=Stick(g.sThumbLY);
+        out.rightX=Stick(g.sThumbRX);
+        out.rightY=Stick(g.sThumbRY);
+        return true;
+    }
+    auto* device=pad.m_pDevice;
+    DIJOYSTATE2 state={};
+    state.rgdwPOV[0]=0xffffffffu;
+    // Poll can return DI_NOEFFECT on an unacquired, event-driven HID.
+    // Retry once on either failure, including after focus changes.
+    if (FAILED(device->Poll()) || FAILED(device->GetDeviceState(sizeof(state),&state)))
+    {
+        if (!AcquireDevice(device)) return false;
+        device->Poll();
+        if (FAILED(device->GetDeviceState(sizeof(state),&state))) return false;
+    }
+    out.buttons=PCPad::DirectButtons(state.rgbButtons,pad.m_kind);
+    if (pad.m_deviceCaps.dwPOVs) out.buttons|=PCPad::Hat(state.rgdwPOV[0]);
+    out.leftX=Stick(state.lX);
+    out.leftY=Stick(-1-state.lY);
+    out.rightX=Stick(pad.m_kind==PCPad::Kind::PlayStation?state.lZ:state.lRz);
+    out.rightY=Stick(-1-(pad.m_kind==PCPad::Kind::PlayStation?state.lRz:state.rglSlider[0]));
+    return true;
+}
+
+void CPCPhysicalController::DevicesChanged()
+{
+    s_rescan=true;
+}
+
+void CPCPhysicalController::PollPads()
+{
+    const DWORD now=GetTickCount();
+    if (TrainingQA::Enabled()) { s_padTaps=s_localButtons=0; return; }
+    if (s_rescan || now-s_lastScan>=3000)
+    {
+        s_rescan=false;
+        s_lastScan=now;
+        DiscoverPads();
+    }
+    const unsigned previous=s_localButtons;
+    const bool focused=GetForegroundWindow()==CPCSpecific::m_hWnd;
+    s_localButtons=0;
+    for (int i=0;i<4;++i)
+    {
+        auto* pad=s_pads[i];
+        if (!pad) continue;
+        pad->m_sample={};
+        if (!focused) continue;
+        if (!ReadPad(*pad))
+        {
+            if (pad->m_xinput) Disconnect(i);
+            continue;
+        }
+        const unsigned buttons=PCPad::Local(pad->m_sample);
+        if (buttons || s_activePad<0) s_activePad=i;
+        s_localButtons|=buttons;
+    }
+    s_padTaps=s_localButtons&~previous;
+}
+
+void CPCPhysicalController::SoloStage(bool enabled)
+{
+    s_soloStage=enabled;
+}
+
+bool CPCPhysicalController::MenuTrigger(int32 key)
+{
+    if (IsKeyTrigger(key)) return true;
+    // In a LAN game, only synchronized input may affect menu state.
+    if (Lan::Active()) return false;
+    switch (key)
+    {
+    case DIK_RETURN: return (s_padTaps&CController::DIGITAL_START)!=0;
+    case DIK_ESCAPE: return (s_padTaps&(CController::DIGITAL_SELECT|CController::DIGITAL_RRIGHT))!=0;
+    case DIK_UP:     return (s_padTaps&CController::DIGITAL_LUP)!=0;
+    case DIK_DOWN:   return (s_padTaps&CController::DIGITAL_LDOWN)!=0;
+    case DIK_LEFT:   return (s_padTaps&CController::DIGITAL_LLEFT)!=0;
+    case DIK_RIGHT:  return (s_padTaps&CController::DIGITAL_LRIGHT)!=0;
+    case DIK_F:      return (s_padTaps&CController::DIGITAL_RDOWN)!=0;
+    case DIK_D:      return (s_padTaps&CController::DIGITAL_RLEFT)!=0;
+    case DIK_R:      return (s_padTaps&CController::DIGITAL_RUP)!=0;
+    case DIK_E:      return (s_padTaps&CController::DIGITAL_L1)!=0;
+    case DIK_S:      return (s_padTaps&CController::DIGITAL_R1)!=0;
+    default:         return false;
+    }
+}
+
+const char* CPCPhysicalController::PadLayout()
+{
+    const auto* pad=s_activePad<0?nullptr:s_pads[s_activePad];
+    if (!pad) return nullptr;
+    if (pad->m_kind==PCPad::Kind::Xbox) return "XBOX";
+    if (pad->m_kind==PCPad::Kind::PlayStation) return "PS";
+    return "USB";
+}
 
 // A remote guest is an in-game physical port. No operating-system key
 // events are sent. The host keyboard stays on port zero while hosting.
@@ -1017,20 +1061,16 @@ public:
                                     reinterpret_cast<LPVOID*>(&s_pDirectInput8), NULL);
     if (SUCCEEDED(hr))
     {
-        if (!RemotePlay::Start())
-            hr = s_pDirectInput8->EnumDevices(DI8DEVCLASS_ALL, EnumDeviceCallback, NULL, 0);
-        if (SUCCEEDED(hr))
-        {
-            s_pPCKeyboardController = new CPCKeyboardController(s_JoystickInfo.m_nJoystickCnt);
-            if (s_pPCKeyboardController)
-            {
-                if (s_pPCKeyboardController->Start())
-                {
-                    PHYSICALCONTROLLER_MAX = Lan::Active() ? 4 : RemotePlay::Hosting() ? 2 : ++s_JoystickInfo.m_nJoystickCnt;
-                    return true;
-                };
-            };
-        };
+        RemotePlay::Start();
+        // Keep physical slots stable across device changes. In a network game
+        // physical pads feed this PC's seat, never the remote players' ports.
+        const bool remote=RemotePlay::Hosting();
+        const int keyboardPort=remote?0:COUNT_OF(s_pads);
+        PHYSICALCONTROLLER_MAX=Lan::Active()?4:remote?2:keyboardPort+1;
+        s_rescan=true;
+        OUTPUT("[Pad] XInput + DirectInput hotplug enabled, keyboard=%d LAN=%d\n",keyboardPort,int(Lan::Active()));
+        s_pPCKeyboardController=new CPCKeyboardController(keyboardPort);
+        if (s_pPCKeyboardController->Start()) return true;
     };
 
     if (s_pPCKeyboardController)
@@ -1039,7 +1079,7 @@ public:
         s_pPCKeyboardController = nullptr;
     };
 
-    s_pDirectInput8->Release();
+    if (s_pDirectInput8) s_pDirectInput8->Release();
     s_pDirectInput8 = nullptr;
 
     return false;
@@ -1048,31 +1088,10 @@ public:
 
 /*static*/ void CPCPhysicalController::Terminate(void)
 {
-    for (int32 i = 0; i < s_JoystickInfo.m_nJoystickCnt; ++i)
-    {
-        JOYSTICKSTATE* pJoystickState = s_JoystickInfo.m_apJoystickState[i];
-        if (!pJoystickState)
-            continue;
-
-        ASSERT(pJoystickState->m_pDevice);
-
-        pJoystickState->m_pDevice->Unacquire();
-
-        if (pJoystickState->m_pVibrationEffect)
-        {
-            pJoystickState->m_pVibrationEffect->Stop();
-            pJoystickState->m_pVibrationEffect->Release();
-            pJoystickState->m_pVibrationEffect = nullptr;
-        };
-
-        pJoystickState->m_pDevice->Release();
-        pJoystickState->m_pDevice = nullptr;
-
-        delete pJoystickState;
-        s_JoystickInfo.m_apJoystickState[i] = nullptr;
-    };
-
-    s_JoystickInfo.m_nJoystickCnt = 0;
+    for (int i=0;i<4;++i)
+        if (s_pads[i]) Disconnect(i);
+    s_localButtons=s_padTaps=0;
+    s_soloStage=false;
 
     if (s_pPCKeyboardController)
     {

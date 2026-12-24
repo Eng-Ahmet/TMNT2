@@ -2040,8 +2040,12 @@ void CCharacterSelectSequence::OnMove(bool bRet, const void* pReturnValue)
             auto& t = Training::Current();
             if (t.Selecting())
             {
-                auto tap = CPCPhysicalController::IsKeyTrigger;
-                auto key = [](int mask) { return CController::GetDigitalTrigger(0,mask); };
+                auto tap = CPCPhysicalController::MenuTrigger;
+                auto key = [](int mask) {
+                    if (CController::GetDigitalTrigger(0,mask)) return true;
+                    return !RemotePlay::Hosting() &&
+                        CController::GetDigitalTrigger(CController::CONTROLLER_UNLOCKED_ON_VIRTUAL,mask);
+                };
                 const bool picking=t.step==Training::Fighter || t.step==Training::Rival;
                 const bool catalog=picking && Training::Entry(t.Cursor());
                 const bool local=!Lan::Active() && !RemotePlay::Hosting();
@@ -2075,6 +2079,7 @@ void CCharacterSelectSequence::OnMove(bool bRet, const void* pReturnValue)
                 }
                 else if (t.searching && catalog)
                 {
+                    // Controller face buttons must never type letters into search.
                     if (tap(DIK_ESCAPE)) t.ClearSearch();
                     else if (tap(DIK_RETURN)) t.searching=false;
                     else if (tap(DIK_BACK)) t.Search(0);
@@ -2083,7 +2088,7 @@ void CCharacterSelectSequence::OnMove(bool bRet, const void* pReturnValue)
                         const int letters[]={DIK_A,DIK_B,DIK_C,DIK_D,DIK_E,DIK_F,DIK_G,DIK_H,DIK_I,
                             DIK_J,DIK_K,DIK_L,DIK_M,DIK_N,DIK_O,DIK_P,DIK_Q,DIK_R,DIK_S,DIK_T,
                             DIK_U,DIK_V,DIK_W,DIK_X,DIK_Y,DIK_Z,DIK_SPACE};
-                        for(int i=0;i<27;++i) if(tap(letters[i])) t.Search(i==26?' ':char('A'+i));
+                        for(int i=0;i<27;++i) if(CPCPhysicalController::IsKeyTrigger(letters[i])) t.Search(i==26?' ':char('A'+i));
                     }
                 }
                 else if (picking && t.seats==2 && tap(DIK_D)) t.ToggleCatalog();

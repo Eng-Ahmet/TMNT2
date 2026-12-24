@@ -12,6 +12,24 @@ Install matching builds and the same retail region. Each computer needs the full
 4. The host operates the menus. On a guest selection turn that guest can also browse and confirm a pick. Use the default bindings on each computer. The arrows move, F confirms or attacks, D performs a heavy attack, Space jumps, R shoots, E dashes, S guards and left Shift switches characters.
 5. Tab toggles a local panel with player slots, ping, synchronized frame, local FPS and save status. F10 leaves the match and reopens multiplayer. A lost connection or a detected mismatch stops the match. Close the game normally to exit the launcher.
 
+## Controllers on Windows
+
+The game checks XInput and DirectInput on startup, after Windows device notifications and every three seconds. Keep the game window focused. Look for `[Pad]` in `game/tmnt2_debug.log` to see connection and disconnect events. DirectInput uses the PlayStation button layout for Sony devices. If a translation tool presents another controller to Windows, the game sees its exposed layout.
+
+| Action | Xbox | PlayStation | Generic USB default |
+| --- | --- | --- | --- |
+| Select | D-pad or left stick | D-pad or left stick | D-pad or left stick |
+| Confirm / toggle ready / light attack | A | Cross | 1 |
+| Back in rooms / jump in combat | B | Circle | 3 |
+| Create directly / heavy attack | X | Square | 2 |
+| Refresh / shoot | Y | Triangle | 4 |
+| Start when everyone is ready | Start / Menu | Options | 10 |
+| Toggle local network panel | Right stick click | R3 | 12 |
+
+[`PCPhysicalController.cpp`](../../src/System/PC/PCPhysicalController.cpp) keeps physical ports separate in local play. In LAN the keyboard and attached pads supply the single local seat on each PC. Additional controllers do not claim remote seats. [Button mappings](../../src/System/PC/PCPad.hpp) feed [the synchronized input path](../../src/System/PC/PCLan.cpp) before the guest mask. Preserve the existing wire format. A held confirm must never toggle Ready twice or carry through to a match. Keep the network panel local. Gamepad and keyboard actions remain available together in the lobby.
+
+[Device mapping tests](../../tests/PCPad.cpp) run in Windows CI. The isolated LAN replay uses simulated Xbox and PlayStation input for the lobby and movement and attacks for the guest. The log marker `[Pad] QA guest attack` indicates simulated input. Also check real USB and Bluetooth devices, focus loss and reconnection on a Windows machine with controllers available.
+
 ## Story and progress
 
 Choose **New Game** or **Continue** from the host's campaign. Each occupied seat is already connected at character select. Select four characters in total, with at least one per player. With two or three players, choose extra characters from a controller with space for them. Story uses the game's original stage rules and rewards. The four expansion characters use the original rider model in the corresponding roster column during board and ship stages. Their campaign IDs stay unchanged.

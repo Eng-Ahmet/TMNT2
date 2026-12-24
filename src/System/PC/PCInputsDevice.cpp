@@ -37,6 +37,7 @@ void CPCInputsDevice::SyncVirtualController(void)
 void CPCInputsDevice::Sync(void)
 {
     ASSERT(m_ppPhysicalController);
+    CPCPhysicalController::PollPads();
     
     for (int32 i = 0; i < m_iControllerMax; ++i)
     {

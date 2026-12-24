@@ -37,6 +37,8 @@ Existing installations and saves stay in place. The available game data has empt
 2. اترك مجلد التثبيت المقترح أو اختر مجلدًا جديدًا ثم اضغط **تثبيت**. سينزّل المثبّت بيانات اللعبة والبرنامج والصور ويتحقق منها ويفك ضغطها تلقائيًا. لا تحتاج إلى نسخة سابقة أو تنزيل أرشيف يدويًا.
 3. اضغط **تشغيل اللعبة** أو استخدم اختصار **TMNT 2 QHD** على سطح المكتب. يفحص المشغّل التحديثات قبل بدء اللعبة بدقة 2560 × 1440.
 
+يمكن توصيل يد التحكم أثناء تشغيل اللعبة. في شاشة الغرف استخدم الأسهم أو العصا اليسرى، واضغط **A** أو **×** للانضمام وتأكيد الجاهزية. يبدأ المضيف المباراة بزر **Start** أو **Options** بعد جاهزية الجميع.
+
 تبقى النسخة القديمة وملفات الحفظ في مكانها. ملفات الفيديو المتاحة فارغة، والنسخة لا تتضمن حزم الموسيقى والأصوات الاختيارية.
 
 هذا تعديل مستقل غير رسمي. أتمنى أن يصل إلى فريق اللعبة الأصلي، مع حفظ حقوق أصحاب اللعبة والشخصيات والعلامات.
@@ -46,6 +48,7 @@ Existing installations and saves stay in place. The available game data has empt
 ## Play
 
 - **Training** offers 87 roster choices, including variants. Some actions are adapted for player control. Fugitoid has movement only. See the [roster](.agent/skills/tmnt-maintenance/references/ALL_CHARACTER_ROSTER.md) and [known limitations](.agent/skills/tmnt-maintenance/references/KNOWN_ISSUES.md).
+- **Gamepads** can connect after launch. In Multiplayer use the D-pad or left stick to select a room. Press **A / Cross** to join or toggle readiness, **B / Circle** to go back and **Start / Options** to start as host. Click the right stick for connection details. [USB and controller bindings](.agent/rules/lan.md#controllers-on-windows).
 - **Multiplayer** discovers rooms on the same LAN or Wi-Fi. Each PC needs a full matching installation and renders locally. Up to four players can join story sessions. Press **Tab** to inspect the connection and checkpoint status.
 - **Coin races** use collected medals to decide the result. A shared top score is a tie. See the [room and control guide](.agent/rules/lan.md).
 

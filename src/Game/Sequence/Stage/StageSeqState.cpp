@@ -325,7 +325,7 @@ bool CPlayStageSeqState::OnMove(CStageBaseSequence* pSeq)
                 const float dt=CGameProperty::GetElapsedTime();
                 t.elapsed+=dt;
                 if (TrainingQA::Strikes()) { ExerciseTechniques();break; }
-                auto tap=CPCPhysicalController::IsKeyTrigger;
+                auto tap=CPCPhysicalController::MenuTrigger;
                 if (t.preview)
                 {
                     auto* actor=CGameProperty::Player(t.view)->GetCurrentCharacter();

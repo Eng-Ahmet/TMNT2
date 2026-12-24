@@ -1,6 +1,7 @@
 #include "System/PC/PCLan.hpp"
 #include "System/Common/TrainingQA.hpp"
 #include "PCSystem.hpp"
+#include "PCPhysicalController.hpp"
 #include "PCFramework.hpp"
 #include "PCSpecific.hpp"
 #include "resources.hpp"
@@ -12,6 +13,10 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 {
     switch (uMsg)
     {
+    case WM_DEVICECHANGE:
+        CPCPhysicalController::DevicesChanged();
+        return DefWindowProc(hWnd,uMsg,wParam,lParam);
+
     case WM_ACTIVATE:
         {
             CPCSystem::Instance().SetFocused(wParam != WA_INACTIVE);            

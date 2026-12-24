@@ -3,6 +3,7 @@
 #if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
 #include "PCSpecific.hpp"
 #include "PCPhysicalControllerKey.hpp"
+#include "PCPad.hpp"
 #include "System/Common/Configure.hpp"
 #include "System/Common/TrainingQA.hpp"
 #include <cstdio>
@@ -48,7 +49,7 @@ namespace Lan
 
     // Window messages and input ticks run on the game thread. Do not mix
     // these menu presses with DirectInput, which would toggle Ready twice.
-    static unsigned pendingTaps=0;
+    static unsigned pendingTaps=0,lobbyHeld=0;
     void LobbyKey(unsigned key)
     {
         if (!loaded || !lobby) return;
@@ -57,9 +58,10 @@ namespace Lan
             if (key==codes[i]) pendingTaps|=1u<<i;
     }
 
-    static void LobbyTick(unsigned char* scan, unsigned length)
+    static void LobbyTick(unsigned char* scan, unsigned length, unsigned pad)
     {
-        if (!loaded || failed) { std::memset(scan,0,length); return; }
+        static unsigned previousPad=0;
+        if (!loaded || failed) { previousPad=pad; std::memset(scan,0,length); return; }
         static unsigned qaFrames=0, qaStable=0, qaState=~0u;
         static bool confirmed=false, joined=false, created=false, started=false;
         unsigned keys=pendingTaps;
@@ -73,18 +75,25 @@ namespace Lan
             const unsigned v=view.phase*1000+view.players*100+view.ready*2+(view.count!=0);
             if (qaState!=v) {qaState=v;qaStable=0;}
             ++qaStable;
+            // Exercise the same button edges as the lobby, including a held
+            // confirm across the readiness transition. No window messages.
             keys=0;
-            if (view.phase==0 && !join && !created && qaStable>=45) { keys=32;created=true; }
+            unsigned xbox=0;
+            unsigned char sony[12]={};
+            if (view.phase==0 && !join && !created && qaStable>=45) { xbox=0x4000;created=true; }
             if (view.phase==0 && join && view.count && !joined)
             {
-                if (qaStable==9) keys=2;
-                if (qaStable==50) { keys=4;joined=true; }
+                if (qaStable==9) pad=PCPad::Directions(0,-30000);
+                if (qaStable==50) { sony[1]=0x80;joined=true; }
             }
-            if (view.phase==3 && view.players==target && !confirmed && qaStable>=(join?40u:18u)) {keys=8;confirmed=true;}
-            if (view.phase==3 && !join && view.ready==(1u<<target)-1 && !started && qaStable>=50) { keys=4;started=true; }
+            static unsigned hold=0;
+            if (view.phase==3 && view.players==target && !confirmed && qaStable>=(join?40u:18u)) {hold=4;confirmed=true;}
+            if (hold) { --hold; if (join) sony[1]=0x80; else xbox=0x1000; }
+            if (view.phase==3 && !join && view.ready==(1u<<target)-1 && !started && qaStable>=50) { xbox=0x0010;started=true; }
+            pad|=PCPad::XboxButtons(xbox,0,0)|PCPad::DirectButtons(sony,PCPad::Kind::PlayStation);
             if (++qaFrames>1400) {OUTPUT("[LAN] Lobby test timeout\n"); Request(1);}
         }
-        const unsigned tap=keys;
+        const unsigned tap=keys|PCPad::LobbyTaps(pad,previousPad);
         unsigned cmd=0,id=0;
         if (tap & (16|128))
         {
@@ -131,6 +140,7 @@ namespace Lan
         {
             guest=view.role>1;
             lobby=false;
+            lobbyHeld=pad;
             SceneQA::Frame()=0;
             OUTPUT("[LAN] local renderer P%d pipe=1\n",int(view.role));
         }
@@ -180,18 +190,20 @@ namespace Lan
 
     void State(unsigned value) { state = value; }
 
-    void Controls(unsigned char* scan, unsigned length)
+    void Controls(unsigned char* scan, unsigned length, unsigned pad)
     {
-        if (lobby) { LobbyTick(scan,length); return; }
+        if (lobby) { LobbyTick(scan,length,pad); return; }
+        lobbyHeld&=pad;
+        pad&=~lobbyHeld;
         if (scan[DIK_F10] & 0x80) { Request(44); return; }
         // Only these in-game actions cross the wire. Tab stays local.
         const int codes[] = {DIK_UP,DIK_DOWN,DIK_LEFT,DIK_RIGHT,DIK_R,DIK_F,DIK_D,DIK_SPACE,
             DIK_ESCAPE,DIK_RETURN,DIK_E,DIK_LSHIFT,DIK_F1,DIK_S,DIK_F2,DIK_F5,
             DIK_NUMPAD8,DIK_NUMPAD2,DIK_NUMPAD4,DIK_NUMPAD6};
-        const bool tab = scan[DIK_TAB] != 0;
+        const bool tab = scan[DIK_TAB] != 0 || (pad&CController::DIGITAL_R3);
         if (tab && !lastTab) show = !show;
         lastTab = tab;
-        unsigned local = 0;
+        unsigned local = PCPad::Network(pad);
         for (unsigned i=0; i<COUNT_OF(codes); ++i)
             if (scan[codes[i]] & 0x80) local |= 1u << i;
         if (guest) local &= 0x2eff;
