@@ -135,12 +135,16 @@ function Invoke-GameUpdate {
             $selected=Read-InstalledRelease $current
         }
         $local=$selected
-        if (!$local) {
-            $stamp=Join-Path $store 'base.txt'
-            if (Test-Path -LiteralPath $stamp) {
-                $lines=[IO.File]::ReadAllLines($stamp)
-                if ($lines.Count -eq 2 -and $lines[0] -cmatch '^v\d+\.\d+\.\d+$' -and $lines[1] -match '^[a-f0-9]{64}$') {
-                    $local=[pscustomobject]@{Version=[version]$lines[0].Substring(1);Digest=$lines[1]}
+        # Setup can upgrade the base in place while an earlier startup
+        # update is still cached. Prefer that base even when offline.
+        $stamp=Join-Path $store 'base.txt'
+        if (Test-Path -LiteralPath $stamp) {
+            $lines=[IO.File]::ReadAllLines($stamp)
+            if ($lines.Count -eq 2 -and $lines[0] -cmatch '^v\d+\.\d+\.\d+$' -and $lines[1] -match '^[a-f0-9]{64}$') {
+                $baseVersion=[version]$lines[0].Substring(1)
+                if (!$local -or $baseVersion -ge $local.Version) {
+                    $local=[pscustomobject]@{Version=$baseVersion;Digest=$lines[1]}
+                    $selected=$null
                 }
             }
         }

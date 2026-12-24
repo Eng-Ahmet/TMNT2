@@ -71,6 +71,61 @@ try {
 } finally { $zip.Dispose() }
 Test-Import $nested "$work\From ZIP" 0
 if (Test-Path -LiteralPath "$work\escape.txt") {throw 'Unexpected file outside installation'}
+# Re-run public setup in the same folder. No network or personal data needed.
+function Test-Upgrade([string]$target,[int]$expected) {
+    $p=Start-Process -FilePath $web -ArgumentList "--test ""$target"" ""$old"" ""$update""" -RedirectStandardError "$work\upgrade.log" -PassThru -Wait -WindowStyle Hidden
+    if ($p.ExitCode -ne $expected) {throw "Unexpected upgrade result for $target ($($p.ExitCode)) $(Get-Content -LiteralPath "$work\upgrade.log")"}
+    if (Get-ChildItem -LiteralPath $work -Directory -Filter '*.part-*') {throw 'Staging directory leaked'}
+}
+$installed="$work\From folder"
+$keep=@{
+    'game\tmntsave.dat'='local progress'
+    'game\coop\shared.sav'='team progress'
+    'game\TMNT2.ini'='custom settings'
+    'game\TMNT2_HD.ini'='controller settings'
+    'game\TMNT2_original.exe'='original'
+    'game\TMNT2V00.DAT'='keep this movie'
+    'game\voice0.bin'='optional'
+    'game\logs\session.txt'='my log'
+    'notes.txt'='local notes'
+}
+foreach ($key in $keep.Keys) {
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent "$installed\$key"))
+    [IO.File]::WriteAllText("$installed\$key",$keep[$key])
+}
+[void][IO.Directory]::CreateDirectory("$installed\build\updates")
+[IO.File]::WriteAllText("$installed\run_tmnt2.bat",'previous launcher')
+[IO.File]::WriteAllText("$installed\scripts\lan.ps1",'previous updater')
+[IO.File]::WriteAllText("$installed\game\TMNT2_HD.exe",'previous game')
+Test-Upgrade $old 1
+foreach ($path in 'build\updates\check.lock','game\TMNT2_HD.exe','scripts\lan.ps1') {
+    # Allow verification but deny the final move on the updater to exercise rollback.
+    $share=if ($path -eq 'scripts\lan.ps1') {'ReadWrite'} else {'None'}
+    $handle=[IO.File]::Open("$installed\$path",'OpenOrCreate','ReadWrite',$share)
+    try { Test-Upgrade $installed 1 } finally { $handle.Dispose() }
+    if ([IO.File]::ReadAllText("$installed\run_tmnt2.bat") -ne 'previous launcher' -or
+        [IO.File]::ReadAllText("$installed\scripts\lan.ps1") -ne 'previous updater' -or
+        [IO.File]::ReadAllText("$installed\game\TMNT2_HD.exe") -ne 'previous game') {throw 'Failed upgrade changed installed files'}
+}
+[IO.File]::Move("$installed\game\TMNTE.DAT","$work\saved-data")
+Test-Upgrade $installed 0
+$backups=@(Get-ChildItem -LiteralPath "$installed\build\updates" -Directory -Filter 'backup-*' |
+    Where-Object {Test-Path -LiteralPath "$($_.FullName)\run_tmnt2.bat"})
+if ($backups.Count -ne 1 -or [IO.File]::ReadAllText("$($backups[0].FullName)\run_tmnt2.bat") -ne 'previous launcher') {
+    throw 'Missing backup of changed files'
+}
+Test-Upgrade $installed 0
+if ([IO.File]::ReadAllText("$installed\game\TMNTE.DAT") -ne 'game/TMNTE.DAT' -or
+    [IO.File]::ReadAllText("$installed\game\TMNT2_HD.exe") -ne 'bin/win/d3d9/release/TMNT2.exe' -or
+    [IO.File]::ReadAllText("$installed\run_tmnt2.bat") -ne '@echo ready>launched.txt' -or
+    [IO.File]::ReadAllText("$installed\scripts\lan.ps1") -ne 'scripts/lan.ps1') {throw 'Incomplete upgrade'}
+[IO.File]::WriteAllText("$installed\game\TMNTE.DAT",'unsupported')
+Test-Upgrade $installed 1
+if ([IO.File]::ReadAllText("$installed\game\TMNTE.DAT") -ne 'unsupported') {throw 'Changed unsupported data'}
+foreach ($key in $keep.Keys) {
+    if ([IO.File]::ReadAllText("$installed\$key") -ne $keep[$key]) {throw "Replaced user file $key"}
+}
+"PASS: reinstallation, locks, rollback, backup, missing data, preserved saves, settings and other files."
 [IO.File]::WriteAllText("$old\game\TMNTE.DAT",'damaged')
 Test-Import $old "$work\Damaged" 1
 "PASS: old settings, missing config, movies, saves, nested ZIP, launcher and damaged core files."

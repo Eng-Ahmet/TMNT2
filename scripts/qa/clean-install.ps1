@@ -37,11 +37,19 @@ try {
 # Call the same shortcut creation method as the form without modifying the real Desktop.
 $type=[Reflection.Assembly]::LoadFile($setup).GetType('OnlineSetup')
 $method=$type.GetMethod('CreateShortcut',[Reflection.BindingFlags]'Static,NonPublic')
-$method.Invoke($null,@($target,$desktop))
-$method.Invoke($null,@($target,$desktop))
 $shell=New-Object -ComObject WScript.Shell
-foreach ($file in 'TMNT 2 QHD.lnk','TMNT 2 QHD (2).lnk') {
-    $link=$shell.CreateShortcut("$desktop\$file")
-    if ($link.TargetPath -ne "$target\TMNT2.exe" -or $link.WorkingDirectory -ne $target) {throw "Bad desktop shortcut: $file"}
+$other=$shell.CreateShortcut("$desktop\TMNT 2 QHD.lnk")
+$other.TargetPath="$work\Other\TMNT2.exe"
+$other.Save()
+$legacy=$shell.CreateShortcut("$desktop\TMNT 2 QHD (2).lnk")
+$legacy.TargetPath="$target\run_tmnt2.bat"
+$legacy.Save()
+$method.Invoke($null,@($target,$desktop))
+$method.Invoke($null,@($target,$desktop))
+$link=$shell.CreateShortcut("$desktop\TMNT 2 QHD (2).lnk")
+if ($link.TargetPath -ne "$target\TMNT2.exe" -or $link.WorkingDirectory -ne $target -or
+    $shell.CreateShortcut("$desktop\TMNT 2 QHD.lnk").TargetPath -ne "$work\Other\TMNT2.exe" -or
+    @(Get-ChildItem -LiteralPath $desktop -File).Count -ne 2) {
+    throw 'Wrong, replaced or duplicate desktop shortcut'
 }
 "PASS: Internet setup $($release[0]), clean install, images, verified game executable and desktop shortcuts in $work"

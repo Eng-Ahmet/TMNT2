@@ -11,8 +11,9 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
-internal sealed class OnlineSetup : Form
+internal sealed partial class OnlineSetup : Form
 {
     static string T(string en,string ar) { return EditionBrand.T(en,ar); }
     const string Asset = "TMNT2-Update.zip";
@@ -294,10 +295,11 @@ internal sealed class OnlineSetup : Form
         return entries;
     }
 
-    static void ImportMovies(string stage,string source,Dictionary<string,ZipArchiveEntry> entries)
+    static void ImportMovies(string stage,string source,Dictionary<string,ZipArchiveEntry> entries,string existing)
     {
         foreach (string name in SetupFiles.Movies)
         {
+            if (existing!=null && File.Exists(CheckedPath(existing,name))) continue;
             ZipArchiveEntry entry=null;
             string path=entries==null?DataPath(source,name):null;
             if (entries!=null) entries.TryGetValue(name,out entry);
@@ -313,15 +315,26 @@ internal sealed class OnlineSetup : Form
     static string Install(string dest,string source,bool online,string test,Action<int,string> progress)
     {
         string target=Path.GetFullPath(dest.Trim()).TrimEnd('\\','/');
+        bool upgrade=IsInstallation(target);
         if (target.Length<4 || target.Length>155 || target.StartsWith(@"\\") ||
-            target.IndexOfAny(new char[]{'%','!'})>=0 || Directory.Exists(target) || File.Exists(target))
-            throw new IOException(T("Choose a new, short local path. Existing folders are preserved.","اختر مسارًا محليًا جديدًا وقصيرًا. لن يتم استبدال أي مجلد موجود."));
+            target.IndexOfAny(new char[]{'%','!'})>=0 || (Directory.Exists(target) && !upgrade) || File.Exists(target))
+            throw new IOException(Embedded?T("Choose a new local folder.","اختر مجلدًا محليًا جديدًا."):
+                T("Choose a new local folder or the Expanded Edition folder containing run_tmnt2.bat.",
+                  "اختر مجلدًا محليًا جديدًا أو مجلد النسخة المعدّلة الذي يحتوي على run_tmnt2.bat."));
+        CheckedPath(target,"");
+        using (upgrade?LockInstallation(target):null)
+            return Prepare(target,source,online,test,progress,upgrade);
+    }
+
+    static string Prepare(string target,string source,bool online,string test,Action<int,string> progress,bool upgrade)
+    {
         if (new DriveInfo(Path.GetPathRoot(target)).AvailableFreeSpace<1073741824L)
             throw new IOException(T("At least 1 GiB of free space is required.","يلزم توفير جيجابايت واحدة على الأقل"));
         source=source.Trim().Trim('"');
         bool automatic=!Embedded && source.Length==0;
         if (automatic && (!online || test!=null))
             throw new IOException(T("Internet setup requires an online installation.","يلزم الاتصال بالإنترنت للتثبيت."));
+        if (upgrade && automatic) source=target;
         if (!Embedded && !automatic) CheckSource(source);
         var stage=target+".part-"+Guid.NewGuid().ToString("N");
         string result=T("Installed the included version offline.","تم تثبيت النسخة المدمجة بدون إنترنت");
@@ -353,8 +366,9 @@ internal sealed class OnlineSetup : Form
         created.Clear();
         try
         {
-            using (patch)
-            using (var seed=Embedded?Self.GetManifestResourceStream("Seed"):automatic?DownloadData(stage,progress):File.Exists(source)?File.OpenRead(source):null)
+            if (upgrade) CheckVersion(target,fetched);
+            bool missing=!upgrade || CheckExistingData(target,progress);
+            using (var seed=Embedded?Self.GetManifestResourceStream("Seed"):automatic && missing?DownloadData(stage,progress):File.Exists(source)?File.OpenRead(source):null)
             using (var zip=seed==null?null:new ZipArchive(seed,ZipArchiveMode.Read))
             {
                 var entries=zip==null?null:IndexArchive(zip);
@@ -363,6 +377,7 @@ internal sealed class OnlineSetup : Form
                 foreach (var item in Data)
                 {
                     if (item.Key==SetupImages.Name || (!Embedded && !CoreFile(item.Key))) continue;
+                    if (upgrade && File.Exists(Path.Combine(target,item.Key))) continue;
                     progress(42+19*i++/Data.Count,T("Checking game data   ","جارٍ التحقق من بيانات اللعبة   ")+item.Key);
                     using (var src=entries!=null?entries[item.Key].Open():File.OpenRead(DataPath(source,item.Key)))
                         Write(stage,item.Key,src,item.Value);
@@ -370,12 +385,12 @@ internal sealed class OnlineSetup : Form
                 if (!Embedded)
                 {
                     progress(62,T("Preparing QHD settings and copying available movies","جارٍ إعداد دقة QHD ونسخ ملفات الفيديو المتاحة"));
-                    SetupFiles.WriteConfig(stage,created);
-                    ImportMovies(stage,source,entries);
+                    if (!upgrade || !File.Exists(CheckedPath(target,SetupFiles.Config))) SetupFiles.WriteConfig(stage,created);
+                    ImportMovies(stage,source,entries,upgrade?target:null);
                 }
                 string images=SetupImages.Name;
                 string expected=Data[images];
-                string local=zip==null?DataPath(source,images):null;
+                string local=upgrade?CheckedPath(target,images):zip==null?DataPath(source,images):null;
                 ZipArchiveEntry entry=null;
                 if (entries!=null) entries.TryGetValue(images,out entry);
                 progress(64,T("Checking game images","جارٍ التحقق من صور اللعبة"));
@@ -408,15 +423,23 @@ internal sealed class OnlineSetup : Form
             {
                 string state=Path.Combine(stage,@"build\updates");
                 Directory.CreateDirectory(state);
-                File.WriteAllLines(Path.Combine(state,"base.txt"),new[]{fetched.Tag,fetched.digest.Substring(7)});
+                string stamp=Path.Combine(stage,Stamp);
+                created.Add(stamp);
+                File.WriteAllLines(stamp,new[]{fetched.Tag,fetched.digest.Substring(7)});
+            }
+            if (upgrade)
+            {
+                progress(96,T("Updating your installation","جارٍ تحديث النسخة المثبّتة"));
+                ApplyUpgrade(stage,target);
+                return T("Update complete. Your saves and settings are ready.","اكتمل التحديث مع الاحتفاظ بالحفظ والإعدادات.");
             }
             Directory.Move(stage,target);
             return result;
         }
-        catch
+        finally
         {
-            foreach (string f in created) try { File.Delete(f); } catch (IOException) {}
-            throw;
+            if (patch!=null) patch.Dispose();
+            if (Directory.Exists(stage)) CleanStage(stage);
         }
     }
     readonly TextBox folder=new TextBox();
@@ -443,16 +466,21 @@ internal sealed class OnlineSetup : Form
             using (var d=new FolderBrowserDialog()) {
                 d.Description=T("Choose where to install the game","اختر مكان تثبيت اللعبة");
                 if (d.ShowDialog()==DialogResult.OK)
-                    box.Text=Path.Combine(d.SelectedPath,"TMNT2-QHD");
+                    box.Text=BrowseDestination(d.SelectedPath);
             }
         };
     }
     void Hint()
     {
+        bool upgrade=installed==null && IsInstallation(folder.Text);
+        go.Text=installed!=null?T("Play","تشغيل اللعبة"):upgrade?T("Update","تحديث"):T("Install","تثبيت");
         if (installed!=null)
             state.Text=shortcutFailed?T("Installed. Open TMNT2.exe in your game folder. The shortcut could not be created.",
                 "اكتمل التثبيت وتعذر إنشاء الاختصار. افتح TMNT2.exe من مجلد اللعبة."):
                 T("Installation complete. The game is ready.","اكتمل التثبيت. اللعبة جاهزة للتشغيل.");
+        else if (upgrade)
+            state.Text=T("Close the game, then choose Update. Your saves and settings will stay in this folder.",
+                "أغلق اللعبة ثم اضغط تحديث. ستبقى ملفات الحفظ والإعدادات في هذا المجلد.");
         else if (Embedded)
             state.Text=T("All game data is included. You can install offline.","كل بيانات اللعبة مدمجة. يمكنك التثبيت دون إنترنت.");
         else
@@ -469,10 +497,8 @@ internal sealed class OnlineSetup : Form
         var title=new Label{Font=new Font("Segoe UI",16,FontStyle.Bold),ForeColor=Color.FromArgb(179,249,75)};
         Place(title,22,17,422,42);
         Place(destinationLabel,26,64,578,25);
-        var home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TMNT2-QHD");
-        var target=home;
-        for(int i=2;Directory.Exists(target) || File.Exists(target);++i) target=home+"-"+i;
-        PathRow(folder,pickFolder,94,target);
+        PathRow(folder,pickFolder,94,SuggestedFolder());
+        folder.TextChanged+=delegate { Hint(); };
         if (Embedded) Place(online,26,138,580,28);
         else {
             downloadLabel.ForeColor=Color.FromArgb(153,219,253);
@@ -497,13 +523,13 @@ internal sealed class OnlineSetup : Form
                 T("TMNT 2   /   ONLINE SETUP","TMNT 2   /   التثبيت عبر الإنترنت");
             foreach (Control c in new Control[]{destinationLabel,online,downloadLabel,shortcut,state})
                 c.RightToLeft=EditionBrand.Direction;
-            destinationLabel.Text=T("New installation folder","مجلد التثبيت الجديد");
+            destinationLabel.Text=Embedded?T("New installation folder","مجلد التثبيت الجديد"):
+                T("Installation or update folder","مجلد التثبيت أو التحديث");
             pickFolder.Text=T("Browse","تصفح");
             online.Text=T("Download the latest update from GitHub during setup","تنزيل آخر تحديث من GitHub أثناء التثبيت");
-            downloadLabel.Text=T("Internet required. Setup downloads and extracts all required files.",
-                "يلزم الاتصال بالإنترنت. ينزّل المثبّت الملفات المطلوبة ويفك ضغطها تلقائيًا.");
+            downloadLabel.Text=T("Internet required. Setup checks existing files and downloads what you need.",
+                "يلزم الاتصال بالإنترنت. يفحص المثبّت الملفات الموجودة وينزّل ما تحتاج إليه.");
             shortcut.Text=T("Create a desktop shortcut","إنشاء اختصار على سطح المكتب");
-            go.Text=installed==null?T("Install","تثبيت"):T("Play","تشغيل اللعبة");
             Hint();
         });
         ActiveControl=go;
@@ -522,6 +548,11 @@ internal sealed class OnlineSetup : Form
                 pickFolder.Enabled=shortcut.Enabled=folder.Enabled=true; online.Enabled=Embedded; return;
             }
             bar.Value=100; state.Text=(string)e.Result; go.Text=T("Play","تشغيل اللعبة");
+            if (!Embedded)
+            {
+                try { Registry.SetValue(InstallKey,"InstallDir",installed); }
+                catch (Exception) { } // The installation works without a remembered path.
+            }
             if (shortcut.Checked)
             {
                 try { CreateShortcut(installed,Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)); }
@@ -543,8 +574,18 @@ internal sealed class OnlineSetup : Form
         if (String.IsNullOrEmpty(desktop)) throw new DirectoryNotFoundException();
         string name=Path.Combine(desktop,"TMNT 2 QHD");
         var link=name+".lnk";
-        for (int i=2;File.Exists(link);++i) link=name+" ("+i+").lnk";
         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
+        for (int i=2;File.Exists(link);++i)
+        {
+            try
+            {
+                string path=shell.CreateShortcut(link).TargetPath;
+                if (String.Equals(path,Path.Combine(installed,"TMNT2.exe"),StringComparison.OrdinalIgnoreCase) ||
+                    String.Equals(path,Path.Combine(installed,"run_tmnt2.bat"),StringComparison.OrdinalIgnoreCase)) break;
+            }
+            catch (System.Runtime.InteropServices.COMException) { }
+            link=name+" ("+i+").lnk";
+        }
         dynamic entry=shell.CreateShortcut(link);
         entry.TargetPath=Path.Combine(installed,"TMNT2.exe");
         entry.IconLocation=Path.Combine(installed,"TMNT2.exe")+",0";

@@ -4,6 +4,8 @@
 
 **Windows fan modification by [Ahmet Asaad Hammoud · Eng-Ahmet](https://github.com/Eng-Ahmet)**
 
+[![Estimated README views](https://hits.sh/github.com/Eng-Ahmet/TMNT2.svg?label=README%20views&color=83c732)](https://hits.sh/github.com/Eng-Ahmet/TMNT2/ "Approximate badge loads since v1.0.5")
+
 [Latest release](https://github.com/Eng-Ahmet/TMNT2/releases/latest) · [Installation](#installation) · [التثبيت بالعربية](#arabic) · [Development](#development) · [Builds](https://github.com/Eng-Ahmet/TMNT2/actions/workflows/windows-release.yml)
 
 I worked on this edition to bring friends back to Battle Nexus, whether they share a keyboard or play from separate PCs. My contributions include training and roster tools, local network play, QHD presentation, and the Windows installer and updater. I hope the original team and the rights holders get to see what their work inspired.
@@ -19,10 +21,12 @@ This is an independent fan project. The original game, characters, artwork, name
 **[Download Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe)** · Windows x64 · Internet required · Allow 1.2 GiB of free space
 
 1. Run **Setup.exe** and choose **English** or **العربية**. The game stays in English.
-2. Keep the suggested new folder or choose a writable destination. Click **Install**. Setup downloads and verifies the [game data](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1), program and images, then extracts them. You need only the installer, even on an empty PC.
+2. On a new PC, click **Install**. Setup downloads and verifies the [game data](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1), program and images, then extracts them.
 3. Click **Play** or open the **TMNT 2 QHD** desktop shortcut. The installed **TMNT2.exe** checks for updates before starting at 2560 × 1440. If an update check fails, the installed game remains available offline.
 
-Existing installations and saves stay in place. The available game data has empty movie volumes and lacks optional music and voice packs. Setup cannot restore those recordings.
+**Already installed?** Close the game and run the latest Setup.exe. You can put it next to `run_tmnt2.bat` for automatic detection. If needed, use **Browse** to select the existing Expanded Edition folder. Click **Update** to keep your saves, co-op progress, settings and movies in place. Setup reuses verified data, backs up replaced files under `build/updates/backup-*` and reuses the desktop shortcut. A separate new folder starts with fresh progress.
+
+The downloadable data has empty movie volumes and lacks optional music and voice packs. Setup cannot restore those recordings.
 
 ![Online installer in English](docs/screenshots/online-setup-en.png)
 
@@ -34,12 +38,14 @@ Existing installations and saves stay in place. The available game data has empt
 اختر **العربية** أو **English** أعلى نافذة التثبيت. ستبقى اللعبة بالإنجليزية.
 
 1. حمّل [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe) وحده على جهاز ويندوز 64 بت. يلزم اتصال بالإنترنت ومساحة فارغة لا تقل عن 1.2 جيجابايت.
-2. اترك مجلد التثبيت المقترح أو اختر مجلدًا جديدًا ثم اضغط **تثبيت**. سينزّل المثبّت بيانات اللعبة والبرنامج والصور ويتحقق منها ويفك ضغطها تلقائيًا. لا تحتاج إلى نسخة سابقة أو تنزيل أرشيف يدويًا.
+2. على جهاز جديد، اضغط **تثبيت**. سينزّل المثبّت بيانات اللعبة والبرنامج والصور ويتحقق منها ويفك ضغطها تلقائيًا.
 3. اضغط **تشغيل اللعبة** أو استخدم اختصار **TMNT 2 QHD** على سطح المكتب. يفحص المشغّل التحديثات قبل بدء اللعبة بدقة 2560 × 1440.
+
+**اللعبة مثبّتة بالفعل؟** أغلقها وشغّل أحدث ملف Setup.exe. يمكنك وضعه بجوار `run_tmnt2.bat` ليتعرّف على النسخة تلقائيًا. إذا لزم الأمر، اضغط **تصفح** واختر مجلد النسخة المعدّلة الحالية. اضغط **تحديث** للاحتفاظ بالحفظ الفردي والجماعي والإعدادات والفيديوهات. يستخدم المثبّت ملفات البيانات السليمة والاختصار الموجود ويحفظ نسخة من الملفات المستبدلة داخل `build/updates/backup-*`. اختيار مجلد جديد يبدأ بحفظ جديد.
 
 يمكن توصيل يد التحكم أثناء تشغيل اللعبة. في شاشة الغرف استخدم الأسهم أو العصا اليسرى، واضغط **A** أو **×** للانضمام وتأكيد الجاهزية. يبدأ المضيف المباراة بزر **Start** أو **Options** بعد جاهزية الجميع.
 
-تبقى النسخة القديمة وملفات الحفظ في مكانها. ملفات الفيديو المتاحة فارغة، والنسخة لا تتضمن حزم الموسيقى والأصوات الاختيارية.
+ملفات الفيديو المتاحة للتنزيل فارغة، والنسخة لا تتضمن حزم الموسيقى والأصوات الاختيارية.
 
 هذا تعديل مستقل غير رسمي. أتمنى أن يصل إلى فريق اللعبة الأصلي، مع حفظ حقوق أصحاب اللعبة والشخصيات والعلامات.
 

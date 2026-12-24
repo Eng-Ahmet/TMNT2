@@ -40,6 +40,7 @@ internal static class SetupFiles
             src.CopyTo(output);
         }
         string hd=Path.Combine(stage,@"game\TMNT2_HD.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(hd));
         File.Copy(Path.Combine(stage,@"bin\win\d3d9\release\TMNT2.exe"),hd,false);
         created.Add(hd);
     }

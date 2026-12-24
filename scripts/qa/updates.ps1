@@ -97,4 +97,15 @@ $script:offline=$true
 Assert-ActiveVersion 'v1.1.0'
 [IO.File]::WriteAllText("$current\scripts\lan.ps1",'broken')
 Assert-ActiveVersion 'v1.0.0'
-"PASS: startup, no-op, bad hash, timeout, ZIP validation, upgrade, downgrade, offline, recovery, save. $script:requests requests."
+# A newer in-place installation must outrank the cached startup update.
+[IO.File]::WriteAllLines("$store\base.txt",@('v1.2.0',$script:hash))
+if (Invoke-GameUpdate) {throw 'Older cache selected offline after setup'}
+$script:offline=$false
+$script:version='v1.2.0'
+$before=$script:downloads
+if ((Invoke-GameUpdate) -or $script:downloads -ne $before) {throw 'Reinstalled existing base'}
+$script:version='v1.3.0'
+Assert-ActiveVersion 'v1.3.0'
+$script:offline=$true
+Assert-ActiveVersion 'v1.3.0'
+"PASS: startup, no-op, bad hash, timeout, ZIP validation, upgrade, downgrade, offline, recovery, newer base, save. $script:requests requests."

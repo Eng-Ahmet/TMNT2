@@ -2,7 +2,7 @@
 
 ## Public installation
 
-Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe) on Windows x64. Keep the proposed new destination and choose Install. Internet setup retrieves the latest verified code update, the pinned [data release](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1) and the image archive at the stable code tag. The initial download requires an internet connection. No original folder or separate ZIP is required. The Play button and the default desktop shortcut start the installed `TMNT2.exe`.
+Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe) on Windows x64. For a new installation, keep the suggested destination and choose Install. Internet setup retrieves the latest verified code update, the pinned [data release](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1) and the image archive at the stable code tag. The initial download requires an internet connection. No original folder or separate ZIP is required. The Play button and the default desktop shortcut start the installed `TMNT2.exe`.
 
 The data release is separate from stable code tags. Keep it marked as a prerelease so it stays out of the startup update feed. [OnlineSetup.cs](../../scripts/installer/OnlineSetup.cs) pins its tag, size and digest. Use a new data tag for a new payload and review distribution permission before publication. Include only the exact game data allowlist. Keep personal files, logs, saves, other executables and credentials out. The current payload has six empty movie volumes and lacks optional voice and music packs.
 
@@ -17,7 +17,13 @@ The [public project page](../../README.md) includes English and Arabic setup ins
 
 The online import requires the five North American PC data files listed in [base.sha256](../../scripts/installer/base.sha256). Only these and the image bundle have fixed public hashes. [SetupFiles.cs](../../scripts/installer/SetupFiles.cs) creates QHD settings and lists the six optional movie volumes. Copy available volumes byte for byte, allowing up to 2 GiB each. Absent volumes produce empty placeholders in the new folder. Never use the empty volume digest as a retail version check. Private embedded packages still verify their original file hashes. Keep user executables and saves out of the import.
 
-All installers create a fresh directory, preserve existing copies and exclude progress, logs and network credentials. They do not import personal saves. Allow 1.2 GiB free plus space for any extra movies, the x64 .NET Framework and a writable local folder. Online installation expands verified images before publishing the installation. Startup recovers missing images.
+The private installers require a new directory. A new copy starts without personal saves, logs or credentials. Allow 1.2 GiB free plus space for any extra movies, the x64 .NET Framework and a writable local folder. Online installation expands verified images before publishing the installation. Startup recovers missing images.
+
+## In-place updates
+
+Close the game. Run the current public Setup.exe beside `run_tmnt2.bat` or browse to the existing Expanded Edition installation. The public form also checks the last successful interactive destination under `HKCU\Software\Eng-Ahmet\TMNT2`, the default folder and the desktop shortcut. The action changes to Update. The command `Setup.exe --online "D:\Games\TMNT2-QHD"` uses the same upgrade logic without writing desktop shortcuts or preferences.
+
+[Upgrade.cs](../../scripts/installer/Upgrade.cs) recognizes the installed layout and rejects unrelated destinations, source checkouts and linked paths. It locks the startup updater, verifies installed core data, retrieves missing data when needed and leaves incompatible originals untouched. It stages the release, preserves settings, saves and optional media, and backs up only replaced files under `build/updates/backup-*`. A failed move triggers rollback. The release stamp is written last. The launcher prefers that installation over an older cached update even offline. Keep the backup if a rollback error is reported.
 
 ## Prepare a release
 
@@ -38,9 +44,9 @@ powershell -STA -NoProfile -ExecutionPolicy Bypass -File scripts/qa/setup-ui.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/qa/installer.ps1 -Folder build/Installer -Seed build/TMNT2-Skills-QHD.zip -Network
 ```
 
-[Legacy import checks](../../scripts/qa/legacy.ps1) build a separate synthetic test fixture and exercise old settings, missing files, nonempty movies, nested ZIPs, protected source files, a damaged core file and the installed launcher. They run in CI without retail data.
+[Legacy import checks](../../scripts/qa/legacy.ps1) build a separate synthetic test fixture and exercise old settings, missing files, nonempty movies, nested ZIPs, protected source files, a damaged core file, the installed launcher, same-folder updates, locked files, rollback and save preservation. They run in CI without retail data.
 
-[Installer checks](../../scripts/qa/installer.ps1) run in new test folders. They verify offline installation and local overlay files, compare SHA-256 values and reject existing targets, modified files and unexpected paths. The optional network run uses the real latest-release endpoint and verifies automatic image retrieval from a folder with only game data. [Language checks](../../scripts/qa/setup-ui.ps1) switch both ways and verify that paths are preserved. A successful offline fallback alone cannot prove a live download.
+[Installer checks](../../scripts/qa/installer.ps1) run in new test folders. They verify offline installation and local overlay files, compare SHA-256 values and reject existing private-install targets, modified files and unexpected paths. The optional network run uses the real latest-release endpoint and verifies automatic image retrieval from a folder with only game data. [Language checks](../../scripts/qa/setup-ui.ps1) switch both ways and verify that paths are preserved. A successful offline fallback alone cannot prove a live download.
 
 ## Automated releases and startup checks
 
@@ -50,4 +56,4 @@ Only push a version tag when the owner authorizes a release. Tag the tested comm
 
 [The launcher](../../run_tmnt2.bat) uses [the network script](../../scripts/lan.ps1) before deployment in all launch modes. It checks the [latest stable release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), skips an installed or older version, and verifies the expected asset URL, HTTPS redirects, byte count, SHA-256 digest and exact set of paths. The trust boundary is the release account. No separate publisher signature is present. The launcher never asks players for credentials.
 
-Update files are staged under `build/updates`. After validation the launcher activates `current` and preserves the previous version for recovery. The root game folder, user progress and artwork are shared. If GitHub is unavailable the current verified copy or original installation remains playable. Set `TMNT2_LOCAL_BUILD=1` in a developer shell to run the local build directly for testing. Clear that variable before checking automatic updates. A client installed from an older ZIP without the startup check can use the current online installer once to import its compatible base data into a fresh folder. Keep the old folder for existing progress.
+Update files are staged under `build/updates`. After validation the launcher activates `current` and preserves the previous version for recovery. The root game folder, user progress and artwork are shared. If GitHub is unavailable the current verified copy or original installation remains playable. Set `TMNT2_LOCAL_BUILD=1` in a developer shell to run the local build directly for testing. Clear that variable before checking automatic updates. Use the current public installer to add startup checks to recognized older installations. Keep any unrecognized old folder for existing progress.
