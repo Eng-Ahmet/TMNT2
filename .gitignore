@@ -16,3 +16,13 @@
 *.bt
 *.json
 *.log
+# Local audit captures, build intermediates and backup archives
+/UltraAudit/*
+!/UltraAudit/ULTRA_HD_*.md
+!/UltraAudit/QHD-check.csv
+/Phase1/
+*.obj
+*.pdb
+*.ilk
+*.bak
+__pycache__/

@@ -1,0 +1,11 @@
+/build/
+/bin/
+/game/
+/UltraAudit/live/
+/UltraAudit/frames/
+/UltraAudit/baseline/
+/UltraAudit/game/
+/Phase1/
+*.obj
+*.pdb
+*.log
