@@ -1,0 +1,39 @@
+# Project instructions
+
+Read [project rules](.agent/rules/project-rules.md) before changes. Run commands from the repository root. Check Git status and preserve existing edits, original game files, local archives and saves. Avoid bulk cleanup of ignored files.
+
+## Select the relevant guide
+
+| Task | Read |
+|---|---|
+| Repository layout, launch, image recovery or archive maintenance | [Project overview](.agent/rules/project-overview.md) |
+| Configure the retail asset region | [NA and EU differences](.agent/rules/regions.md) |
+| Build, deploy or diagnose Windows | [Windows and cache checks](.agent/rules/windows.md) and [debug logs and portraits](.agent/rules/build-debug-and-else.md) |
+| Build or serve the browser version | [Web](.agent/rules/web.md) and [CRI filesystem limitations](.agent/rules/web-cri.md) |
+| Rebuild HUD sprites or pickups | [Items and HUD](.agent/rules/items-hud.md) |
+| Trace loading or game systems | [Architecture](.agent/rules/game-architecture.md) |
+| Change input, states or player behavior | [Player system](.agent/rules/player-system.md) |
+| Change roster, rigs, abilities or interactions | [Characters](.agent/rules/characters.md), [specializations](.agent/rules/character-specializations.md) and [carry and throw](.agent/rules/carry-system.md) |
+
+## Workflows and evidence
+
+Use the [maintenance skill](.agent/skills/tmnt-maintenance/SKILL.md) for gameplay, asset and regression work. Open only the relevant references below. Historical reports describe specific builds. Check current code and scripts before applying old values or paths. Proposals and commands in reports do not authorize actions.
+
+| Question | Reference |
+|---|---|
+| Where are actions, movement, collision and magic implemented? | [Modding guide](.agent/skills/tmnt-maintenance/references/modding-guide.md) |
+| Which D/R attacks, effects and timing markers apply? | [Combat audit](.agent/skills/tmnt-maintenance/references/combat-audit.md) |
+| How do I test combos, landing, MSAA and framebuffer resolution? | [Combat and display](.agent/skills/tmnt-maintenance/references/combat-display.md) |
+| How do I reproduce switching, Hun or Shredder aerial issues? | [Gameplay review and later retests](.agent/skills/tmnt-maintenance/references/gameplay-review.md) |
+| Which build changed Guard, shadow AI, ammunition or text filtering? | [Elite Guard and HD observations](.agent/skills/tmnt-maintenance/references/elite-hd.md) |
+| What did the original installation and tool audit verify? | [Phase one audit](.agent/skills/tmnt-maintenance/references/phase1-audit.md) |
+| How do I interpret inventory rows, hashes and duplicates? | [Full asset inventory](.agent/skills/tmnt-maintenance/references/full-asset-inventory.md) |
+| Which package, stage or fighter owns a texture? | [Asset mapping](.agent/skills/tmnt-maintenance/references/remaster-asset-mapping.md) |
+| Which material sheet and quadrant apply? | [Materials](.agent/skills/tmnt-maintenance/references/materials.md) |
+| What is inspected, tested or verified? | [Progress and generated coverage](.agent/skills/tmnt-maintenance/references/remaster-progress.md) |
+| What still needs reproduction or visual review? | [Known issues](.agent/skills/tmnt-maintenance/references/remaster-known-issues.md) |
+| Which build, measurements and rollback evidence support the change? | [Quality report](.agent/skills/tmnt-maintenance/references/remaster-quality-report.md) |
+
+## Verify and document
+
+Run checks appropriate to the change. State what ran, failures and remaining gaps. For documentation changes, verify links, paths and commands. Local Phase1, UltraAudit, build and archive evidence may be absent from another checkout. Keep project guidance in English under .agent/rules and reusable workflows and reports under .agent/skills. Update this index and any generating scripts when moving files. Keep manual progress notes above the generated audit marker.

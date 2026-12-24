@@ -8,6 +8,13 @@
 #include "Game/Component/GameMain/GameProperty.hpp"
 #include "Game/System/Misc/Gamepad.hpp"
 #include "System/Common/Camera.hpp"
+#include "System/Common/SceneQA.hpp"
+#include "Game/Component/GameMain/GamePlayer.hpp"
+#include "Game/Component/Player/CarryConfig.hpp"
+#include "Game/Component/Player/PlayerCharacter.hpp"
+#include "Game/System/Misc/ScreenFade.hpp"
+#include "Game/System/Model/Model.hpp"
+#include "rphanim.h"
 
 #ifdef _DEBUG
 #include "Game/Component/GameMain/GameStageDebug.hpp"
@@ -276,6 +283,54 @@ CMapCamera::~CMapCamera(void)
 };
 
 
+// QA changes only the render camera, never the player pose, scale or world camera path.
+static bool FaceView(RwV3d& eye, RwV3d& at)
+{
+    const auto& run=SceneQA::Face();
+    if (run.settled<5 || run.slot>=4 || CScreenFade::IsFading() || CGameProperty::GetPlayerNum()<1)
+        return false;
+    IGamePlayer* player=CGameProperty::Player(0);
+    CPlayerCharacter* chr=player ? player->GetCurrentCharacter() : nullptr;
+    if (!chr || int(chr->GetID())!=run.id || chr->GetStatus()!=PLAYERTYPES::STATUS_IDLE)
+        return false;
+    CModel* model=chr->GetModel();
+    if (!model || !model->IsDrawEnable())
+        return false; // wait for a visible frame during spawn protection
+    if (run.view==SceneQA::FaceRun::GAME)
+        return true;
+
+    RpHAnimHierarchy* skeleton=model->GetHierarchyCurrent();
+    if (!skeleton || !skeleton->pNodeInfo || !skeleton->pMatrixArray)
+        return false;
+    const auto* rig=CarryConfig::Find(chr->GetID());
+    const int head=RpHAnimIDGetIndex(skeleton,rig ? rig->m_idHeadBone : 10);
+    RwV3d root;
+    chr->GetPosition(&root);
+    at=root;
+    at.y+=1.4f;
+    if (head>=0 && head<skeleton->numNodes)
+    {
+        const auto& joint=skeleton->pMatrixArray[head].pos;
+        if (joint.y>root.y+0.65f && joint.y<root.y+3.0f)
+            at=joint;
+    }
+    at.y+=0.06f;
+    const bool body=run.view==SceneQA::FaceRun::BODY;
+    const bool angle=run.view==SceneQA::FaceRun::ANGLE;
+    const float height=at.y-root.y+(chr->GetID()==PLAYERID::ID_USAGI ? 0.63f : 0.32f);
+    if (body)
+    {
+        at=root;
+        at.y+=height*0.5f;
+    }
+    const RwV3d local={ angle ? 0.86f : 0.0f, 0.0f, body ? height*2.15f : angle ? 1.12f : 1.32f };
+    RwV3d offset;
+    chr->RotateVectorByDirection(&offset,&local);
+    Math::Vec3_Add(&eye,&at,&offset);
+    eye.y+=body ? 0.36f : -0.07f;
+    return true;
+}
+
 bool CMapCamera::BeginScene(void)
 {
 #ifdef _DEBUG
@@ -283,7 +338,18 @@ bool CMapCamera::BeginScene(void)
     CDebug::SupressRwDebugAssert(true);
 #endif /* _DEBUG */    
 
+    RwV3d eye,at;
+    const bool inspect=SceneQA::Faces() && SceneQA::Scene()==4 && IsIntroductionEnd() && FaceView(eye,at);
+    const bool overrideView=inspect && SceneQA::Face().view!=SceneQA::FaceRun::GAME;
+    if (overrideView)
+        LookAt(&eye,&at,&Math::VECTOR3_AXIS_Y);
     bool bResult = m_pCamera->BeginScene();
+    if (inspect)
+    {
+        SceneQA::Face().ready=bResult;
+        if (!bResult && overrideView)
+            LookAt(&m_vEye,&m_vAt,&Math::VECTOR3_AXIS_Y);
+    }
 
 #ifdef _DEBUG
     CDebug::SupressRwDebugAssert(false);
@@ -296,6 +362,8 @@ bool CMapCamera::BeginScene(void)
 void CMapCamera::EndScene(void)
 {
     m_pCamera->EndScene();
+    if (SceneQA::Faces() && SceneQA::Face().ready && SceneQA::Face().view!=SceneQA::FaceRun::GAME)
+        LookAt(&m_vEye,&m_vAt,&Math::VECTOR3_AXIS_Y);
 };
 
 

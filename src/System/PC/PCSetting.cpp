@@ -34,6 +34,12 @@
     std::string Path;
     GetIniPath(Path);
 
+    // Renamed builds inherit the installation's settings on first launch.
+    if (GetFileAttributesA(Path.c_str())==INVALID_FILE_ATTRIBUTES)
+    {
+        const auto sep=Path.find_last_of("/\\");
+        Path=Path.substr(0,sep+1)+"TMNT2.ini";
+    }
     char szBuff[256];
     szBuff[0] = '\0';
 

@@ -1372,6 +1372,13 @@ CBaseAI6045::CDecisionUnitMove::Update(void) /*override*/
     {
         const CAIUtils::NEARER_PLAYERDATA& nearerPlayerData = DecisionUnitCommonParameter().GetViewData(i);
         float fViewValue = CAIUtils::GetAimTargetValueForNearerPlayerData(&EnemyChr(), &nearerPlayerData, 1.0f);
+        auto* target=CAIUtils::GetActivePlayer(nearerPlayerData.no);
+        if (!target) continue;
+        const auto flags=CAIUtils::GetPlayerStateFlag(target->GetStatus());
+        // Prefer actionable targets. Keep the existing perception cone and move orders.
+        if (flags & CAIUtils::PLAYER_STATE_IMPOSSIBLE) fViewValue+=8.0f;
+        else if ((flags & CAIUtils::PLAYER_STATE_ATTACK) && nearerPlayerData.distance<3.f)
+            fViewValue-=0.35f;
         if (fViewValue < fNearerView)
         {
             fNearerView = fViewValue;
@@ -1379,7 +1386,6 @@ CBaseAI6045::CDecisionUnitMove::Update(void) /*override*/
         };        
     };
 
-    ASSERT(nearerViewDataNo != -1);
     if (nearerViewDataNo == -1)
         return false;
 

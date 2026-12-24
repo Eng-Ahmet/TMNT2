@@ -67,8 +67,8 @@ CAIUtils::GetPlayerStateFlag(PLAYERTYPES::STATUS eStatus)
         flag |= PLAYER_STATE_KNIFE;
     };
 
-    if (((eStatus >= PLAYERTYPES::STATUS_JUMP_READY) && (eStatus <= PLAYERTYPES::STATUS_JUMP_READY)) ||
-         (eStatus == PLAYERTYPES::STATUS_ATTACK_JUMP))
+    if (((eStatus >= PLAYERTYPES::STATUS_JUMP_READY) && (eStatus <= PLAYERTYPES::STATUS_AERIAL_MOVE)) ||
+         (eStatus == PLAYERTYPES::STATUS_ATTACK_JUMP || eStatus == PLAYERTYPES::STATUS_ATTACK_KNIFE_JUMP))
     {
         flag |= PLAYER_STATE_AERIAL;
     };
@@ -134,27 +134,15 @@ CAIUtils::GetPlayerStateFlag(PLAYERTYPES::STATUS eStatus)
 
 /*static*/ int32 CAIUtils::MakeNearerPlayerData(const RwV3d* vecPos)
 {
-    CPlayerCharacter* apPlayerChr[GAMETYPES::PLAYERS_MAX];
-    int32 numActivePlayer = 0;
-
-    int32 playerNum = CGameProperty::GetPlayerNum();
-    for (int32 i = 0; i < playerNum; ++i)
-    {
-        IGamePlayer* pGameplayer = CGameProperty::Player(i);
-
-        CPlayerCharacter* pPlayerChr = pGameplayer->GetCurrentCharacter();
-        if (!pPlayerChr)
-            continue;
-
-        if (pPlayerChr->IsActive())
-            apPlayerChr[numActivePlayer++] = pPlayerChr;
-    };
-
     s_iNearerPlayerDataNum = 0;
-    for (int32 i = 0; i < numActivePlayer; ++i)
+    const int32 playerNum = GetPlayerNum();
+    for (int32 i=0; i<playerNum && i<GAMETYPES::PLAYERS_MAX; ++i)
     {
+        // Keep the controller slot even when preceding slots are inactive.
+        CPlayerCharacter* player=GetActivePlayer(i);
+        if (!player) continue;
         RwV3d vecPlayerPos = Math::VECTOR3_ZERO;
-        apPlayerChr[i]->GetFootPosition(&vecPlayerPos);
+        player->GetFootPosition(&vecPlayerPos);
 
         float distance = CEnemyUtils::GetDistance(vecPos, &vecPlayerPos);
 
@@ -175,7 +163,7 @@ CAIUtils::GetPlayerStateFlag(PLAYERTYPES::STATUS eStatus)
     NEARER_PLAYERDATA** itEnd   = std::begin(s_apNearerPlayerDataList) + s_iNearerPlayerDataNum;
 
     std::sort(itBegin, itEnd, [](const NEARER_PLAYERDATA* a, const NEARER_PLAYERDATA* b) {
-        return (a->distance < b->distance);
+        return a->distance == b->distance ? a->no < b->no : a->distance < b->distance;
     });
     
     return s_iNearerPlayerDataNum;
@@ -206,7 +194,7 @@ CAIUtils::GetPlayerStateFlag(PLAYERTYPES::STATUS eStatus)
 
     float fDist = (fDistanceOfSuitable + fViewDistance);
 
-    if (fJudgeWait == 0.0f)
+    if (fJudgeWait <= 0.0f || fDist <= 0.0001f)
         return fDirDiffRatio;
 
     return (pData->distance / (fDist * fJudgeWait * 0.2f)) + fDirDiffRatio;

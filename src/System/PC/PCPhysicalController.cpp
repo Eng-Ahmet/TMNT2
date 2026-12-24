@@ -1,5 +1,7 @@
 #include "PCPhysicalController.hpp"
 #include "PCSpecific.hpp"
+#include "System/Common/SceneQA.hpp"
+#include "System/Common/ContinueQA.hpp"
 
 #ifdef _DEBUG
 #include "System/Common/Configure.hpp"
@@ -45,12 +47,9 @@ static inline CPCKeyboardController& KeyboardController(void)
 
 static inline bool AcquireDevice(IDirectInputDevice8* pDevice)
 {
-    HRESULT hResult = S_OK;
-    
-    do
-    {
-        hResult = pDevice->Acquire();
-    } while (hResult == DIERR_INPUTLOST);
+    if (!pDevice) return false;
+    // Retry on the next update when focus is lost. Never spin in the frame loop.
+    const HRESULT hResult = pDevice->Acquire();
 
     return SUCCEEDED(hResult);
 };
@@ -182,6 +181,98 @@ void CPCKeyboardController::Update(void)
         return;
     };
 
+    if (SceneQA::Enabled())
+    {
+        // Keep desktop keystrokes out of the isolated replay. Normal play
+        // and all other test modes retain the actual DirectInput buffer.
+        if (ContinueQA::Enabled()) std::memset(m_keybufferCurr,0,sizeof(m_keybufferCurr));
+        // Test the real mappings without sending system-wide input.
+        const int scene=SceneQA::Scene(), f=SceneQA::Frame();
+        auto press=[&](int code,int first,int length=4){ if (f>=first && f<first+length) m_keybufferCurr[code]=0x80; };
+        if (scene==1 && ContinueQA::Enabled())
+        {
+            const auto& run=ContinueQA::State();
+            if (run.menu<0)
+            {
+                if (f%55==30) m_keybufferCurr[DIK_RETURN]=0x80;
+            }
+            else if (!run.failed && !run.continued)
+            {
+                press(DIK_DOWN,run.menu+10,2);
+                if (run.highlighted>=0) press(DIK_F,run.highlighted+50,2);
+            }
+        }
+        else
+        {
+            if (scene<=1 && f%55==30) m_keybufferCurr[DIK_RETURN]=0x80;
+            if (scene==1 && f%60==45) m_keybufferCurr[DIK_F]=0x80;
+        }
+        if (scene==2 && SceneQA::Roster()) {
+            // Join P1 before the card sweep even if the title sequence left
+            // the controller unassigned. Selection is gated by RosterStart.
+            if (ContinueQA::Enabled())
+            {
+                auto& run=ContinueQA::State();
+                if (!run.continued) run.failed=true;
+                // Exercise ordinary cursor inputs before the full asset sweep.
+                if (run.joined>=0)
+                {
+                    press(DIK_UP,154,2);
+                    press(DIK_RIGHT,174,2);
+                    press(DIK_RIGHT,194,2);
+                    press(DIK_RIGHT,214,2);
+                }
+                if (!run.failed && run.joined<0)
+                {
+                    if (run.enter>=0 && CController::Max()>0 && CController::IsLocked(0))
+                    {
+                        run.joined=f;
+                        OUTPUT("[QA] continue joined=%d player=1\n",f);
+                    }
+                    else if (f==132 || f==192)
+                    {
+                        run.enter=f;
+                        press(DIK_RETURN,f,1);
+                        OUTPUT("[QA] continue enter=%d player=1\n",f);
+                    }
+                    else if (f>220)
+                    {
+                        run.failed=true;
+                        OUTPUT("[QA] continue failed join=%d\n",f);
+                    }
+                }
+            }
+            else
+            {
+                press(DIK_F,104,2);
+                press(DIK_F,154,2);
+            }
+            const int elapsed=f-SceneQA::RosterStart();
+            if(elapsed>0 && f<950 && elapsed%40==5) press(DIK_F,f,1);
+            if(elapsed>175 && f<950 && f%75==10) press(DIK_RETURN,f,1);
+        } else if (scene==2) {
+            press(DIK_UP,76); press(DIK_RIGHT,122); press(DIK_RIGHT,170);
+            if(f>220 && f<700 && f%40==25) m_keybufferCurr[DIK_F]=0x80;
+            if(f>280 && f<700 && f%75==10) m_keybufferCurr[DIK_RETURN]=0x80;
+        }
+        if (scene==3 && f<580 && f%65==35) m_keybufferCurr[DIK_F]=0x80;
+        if (scene==4 && SceneQA::Faces()) {
+            // Advance the stage introduction before collecting the idle poses.
+            press(DIK_F,201); press(DIK_F,212); press(DIK_F,223);
+        } else if (scene==4 && SceneQA::Roster()){
+            press(DIK_F,201);press(DIK_F,212);press(DIK_F,223);
+            // From rest, with no camera or movement input. The open-arm cast
+            // uses the C animation after the Tengu slash.
+            press(DIK_F,368);press(DIK_F,380);press(DIK_F,394);
+            press(DIK_F,558,40);
+            press(DIK_F,701);press(DIK_F,711);press(DIK_F,721);
+        } else if (scene==4){
+            press(DIK_F,140); press(DIK_F,149); press(DIK_F,158);
+            press(DIK_SPACE,290,9); press(DIK_F,300); press(DIK_R,350);
+            press(DIK_D,460,7); press(DIK_D,510,94); press(DIK_S,616,40);
+            press(DIK_NUMPAD4,660,54); press(DIK_F,687); press(DIK_F,704); press(DIK_E,775);
+        }
+    }
     uint32 digital = 0;
     
     for (int32 i = 0; i < m_numUsedFixedDigital; ++i)
@@ -252,6 +343,7 @@ bool CPCKeyboardController::Start(void)
         m_aDigitalFixedInfo[i].m_scancode = -1;
     };
 
+    m_numUsedFixedDigital=0;
     uint32 aDigital[] =
     {
         CController::DIGITAL_LUP,
@@ -308,7 +400,11 @@ void CPCKeyboardController::MapDigital(uint32 btn, int32 iDIKey)
 
 void CPCKeyboardController::MapDigitalFixed(uint32 btn, int32 iDIKey)
 {
-    ASSERT(m_numUsedFixedDigital < FIXED_DIGITAL_MAX);
+    if (iDIKey<0 || iDIKey>=KEYBUFFER_SIZE) return;
+    for (int32 i=0;i<m_numUsedFixedDigital;++i)
+        if (m_aDigitalFixedInfo[i].m_scancode==iDIKey && m_aDigitalFixedInfo[i].m_digital==btn)
+            return;
+    if (m_numUsedFixedDigital>=FIXED_DIGITAL_MAX) return;
     
     m_aDigitalFixedInfo[m_numUsedFixedDigital].m_bEnabled = true;
     m_aDigitalFixedInfo[m_numUsedFixedDigital].m_digital = btn;

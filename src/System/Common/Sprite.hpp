@@ -43,6 +43,7 @@ public:
     void ResizeRealScreen(float w, float h);
     void Move(float x, float y);
 	void Draw(void) const;
+    void DrawFadedBottom(float fraction) const;
     void DrawRotate(void) const;
 
 private:    

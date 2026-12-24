@@ -11,6 +11,7 @@
 #include "Game/Component/Gimmick/GimmickDebug.hpp"
 #include "Game/Component/Gimmick/GimmickInfo.hpp"
 #include "Game/Component/Enemy/CharacterCompositor.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
 #include "Game/System/Character/Character.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
 #include "Game/System/Map/MapCamera.hpp"
@@ -775,6 +776,13 @@ bool CEnemyAreaCheckGimmick::CheckArea(void)
         
         if (pCharacter->GetCharacterType() == CCharacter::TYPE_ENEMY)
         {
+            CCharacterCompositor* pComp = static_cast<CCharacterCompositor*>(pCharacter);
+            if (pComp->EnemyChr().IsFriendlyAlly())
+            {
+                pGameObject = CGameObjectManager::GetNext(GAMEOBJECTTYPE::CHARACTER, pGameObject);
+                continue;
+            };
+
             RwV3d vPosition = Math::VECTOR3_ZERO;
             pCharacter->GetPosition(&vPosition);
 

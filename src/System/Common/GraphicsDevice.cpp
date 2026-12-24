@@ -294,6 +294,8 @@ bool CGraphicsDevice::CreateFrameBuffer(void)
     if (!m_pFrameBuffer)
         return false;
 
+    OUTPUT("[DBG][Video] Screen=%dx%d framebuffer=%dx%d\n", scw, sch,
+           RwRasterGetWidth(m_pFrameBuffer), RwRasterGetHeight(m_pFrameBuffer));
     m_pZBuffer = RwRasterCreate(vmw, vmh, 0, rwRASTERTYPEZBUFFER);
     ASSERT(m_pZBuffer);
 

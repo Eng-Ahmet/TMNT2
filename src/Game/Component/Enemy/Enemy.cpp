@@ -1,4 +1,7 @@
 #include "Enemy.hpp"
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+#include "System/Common/EnemyQA.hpp"
+#endif
 #include "EnemyCharacter.hpp"
 
 #ifdef _DEBUG
@@ -430,6 +433,14 @@ void CEnemy::Kill(void)
 void CEnemy::Start(void)
 {
     Character().Start();
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    if (EnemyQA::Selected() && EnemyQA::State().entered)
+    {
+        ++EnemyQA::State().started;
+        OUTPUT("[QA] enemy stage=%s started=%03d frame=%d\n",
+               EnemyQA::Selected()->name, int(GetID()), SceneQA::Frame());
+    }
+#endif
 };
 
 

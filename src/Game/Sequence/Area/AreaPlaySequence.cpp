@@ -1,4 +1,7 @@
 #include "AreaPlaySequence.hpp"
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+#include "System/Common/EnemyQA.hpp"
+#endif
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/StageInfo.hpp"
@@ -359,6 +362,10 @@ void CAreaPlaySequence::callUnlockSequence(void)
 
 void CAreaPlaySequence::callMovieSequence(MVNAME mvname)
 {
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    if (EnemyQA::Selected())
+        return;
+#endif
 #ifdef _DEBUG
     if (m_bSkipAllMovies)
         return;

@@ -19,6 +19,11 @@
 #include "System/Common/Screen.hpp"
 #include "System/Common/Configure.hpp"
 #include "System/Common/SystemText.hpp"
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+#include "System/Common/EnemyQA.hpp"
+#include "System/Common/GalleryQA.hpp"
+#include "Game/Sequence/Menu/DatabaseSequence.hpp"
+#endif
 
 #if defined(TARGET_WEB)
 #include "System/Web/WebSpecific.hpp"
@@ -260,6 +265,18 @@ int32 CGameMainSequence::Branch(int32 iLabel)
 		break;
 
     case PROCLABEL_SEQ_SAVELOADCHECK:
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+        if (GalleryQA::Enabled())
+        {
+            CDatabaseSequence::SetDBViewerNo(GalleryQA::Viewer());
+            GalleryQA::State().entered=true;
+            // Scene 5 has no synthetic input. Keep the requested sheet still.
+            SceneQA::Scene()=5;
+            SceneQA::Frame()=0;
+            OUTPUT("[QA] gallery selected=%d sheet=%d\n",GalleryQA::Viewer(),GalleryQA::Sheet()+1);
+            return PROCLABEL_SEQ_DATABASEVIEWER;
+        }
+#endif
 #ifdef _DEBUG
         return PROCLABEL_SEQ_TITLE;
 #else /* _DEBUG */
@@ -272,12 +289,40 @@ int32 CGameMainSequence::Branch(int32 iLabel)
     case PROCLABEL_SEQ_TITLE:
         return PROCLABEL_SEQ_CHARASELECT;
 
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    case PROCLABEL_SEQ_DATABASEVIEWER:
+        if (GalleryQA::NextViewer())
+        {
+            CDatabaseSequence::SetDBViewerNo(GalleryQA::Viewer());
+            OUTPUT("[QA] gallery selected=%d sheet=1\n",GalleryQA::Viewer());
+            return PROCLABEL_SEQ_DATABASEVIEWER;
+        }
+        if (GalleryQA::Enabled())
+            GalleryQA::State().mismatch=true; // Exited before scheduled readback.
+        return PROCLABEL_SEQ_TITLE;
+#endif
+
     case PROCLABEL_SEQ_PLAYDEMO:
     case PROCLABEL_SEQ_ENDING:
         return PROCLABEL_SEQ_TITLE;
 
     case PROCLABEL_SEQ_CHARASELECT:
         {
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+            if (const auto* stage = EnemyQA::Selected())
+            {
+                // One ordinary turtle, so no boss model is loaded as a player.
+                auto& play = CGameData::PlayParam();
+                play.Clear();
+                play.AddPlayerCharacter(0, PLAYERID::ID_LEO);
+                play.SetStage(stage->id);
+                play.SetAreaPlaymode(CGamePlayParam::AREAPLAYMODE_ONE_STAGE);
+                CGameData::ClearNewGameFlag();
+                EnemyQA::State().entered = true;
+                OUTPUT("[QA] enemy stage=%s selected\n", stage->name);
+                return PROCLABEL_SEQ_AREAPLAY;
+            }
+#endif
             if (!CGameData::IsNewGame())
                 return PROCLABEL_SEQ_AREA;
             

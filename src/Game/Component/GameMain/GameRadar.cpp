@@ -1,6 +1,7 @@
 #include "GameRadar.hpp"
 
 #include "Game/Component/Enemy/Enemy.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
 #include "Game/Component/GameMain/GameEnemy.hpp"
 #include "Game/System/Texture/TextureManager.hpp"
@@ -145,7 +146,7 @@ void CGameRadarImpl::Update(void)
     for (int32 i = 0; i < EnemyCnt; ++i)
     {
         CEnemy* pEnemy = CGameProperty::GetEnemy(i);
-        if(!pEnemy)
+        if (!pEnemy || !pEnemy->Character().IsHostileEnemy())
             continue;
 
         RwV3d vEnemyPos = Math::VECTOR3_ZERO;

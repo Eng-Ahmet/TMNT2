@@ -1,4 +1,5 @@
 #include "PlayerStatusDamage.hpp"
+#include "../ConcretePlayerCharacter/CombatTiming.hpp"
 
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/Component/Effect/EffectGeneric.hpp"
@@ -66,7 +67,7 @@ namespace PlayerStatus
         Character().SetVelocity(&vecAttackVel);
 
         RwV3d vecAccel = Math::VECTOR3_ZERO;
-        Math::Vec3_Scale(&vecAccel, &vecAttackVel, -(1.0f / Character().GetMotionEndTime()));        
+        Math::Vec3_Scale(&vecAccel, &vecAttackVel, -(1.0f / CombatTiming::RecoveryDuration(Character().GetMotionEndTime())));        
         Character().SetAcceleration(&vecAccel);
 
         IGamepad::StartVibration(Character().GetPadID(), IGamepad::VIBRATIONTYPE_LOW, 0.2f);        
@@ -81,7 +82,9 @@ namespace PlayerStatus
 
     void CKnockCommon::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        if (Character().IsMotionEnd() ||
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER &&
+             CombatTiming::RecoveryExpired(StateMachine().GetStatusDuration(), Character().GetMotionEndTime())))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -259,7 +262,7 @@ namespace PlayerStatus
 
         RwV3d vVelocity = Math::VECTOR3_ZERO;
         Character().GetVelocity(&vVelocity);
-        Math::Vec3_Scale(&vVelocity, &vVelocity, -(1.0f / Character().GetMotionEndTime()));
+        Math::Vec3_Scale(&vVelocity, &vVelocity, -(1.0f / CombatTiming::RecoveryDuration(Character().GetMotionEndTime())));
         Character().SetAcceleration(&vVelocity);
 
         Character().ClearPlayerFlag(PLAYERTYPES::FLAG_AERIAL_STATUS);
@@ -304,7 +307,9 @@ namespace PlayerStatus
         }
         else
         {
-            if (Character().IsMotionEnd())
+            if (Character().IsMotionEnd() ||
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER &&
+             CombatTiming::RecoveryExpired(StateMachine().GetStatusDuration(), Character().GetMotionEndTime())))
                 StateMachine().ChangeStatus(GetNextStatus());
         };
     };
@@ -531,7 +536,9 @@ namespace PlayerStatus
 
     void CCrashWallTouchdownCommon::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        if (Character().IsMotionEnd() ||
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER &&
+             CombatTiming::RecoveryExpired(StateMachine().GetStatusDuration(), Character().GetMotionEndTime())))
             StateMachine().ChangeStatus(GetNextStatus());
     };
 
@@ -649,6 +656,8 @@ namespace PlayerStatus
 
     void CStatusDamage::OnDetach(void)
     {
+        if (GetID() == PLAYERTYPES::STATUS_STUN && Character().GetID() >= PLAYERID::ID_HOMELANDER)
+            Character().ClearMotionCtrlTime();
         Character().SetEnableBodyHitSelfToOther(true);
     };
 
@@ -710,6 +719,17 @@ namespace PlayerStatus
     {
         CStatusDamage::OnAttach();
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::STUN);
+        // Expanded rigs have no Piyori. Stretch the native reaction across the stun
+        // instead of freezing its final frame. Recovery input still shortens the stun.
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            const float duration = Character().AttackParameter().m_fTroubleTime;
+            if (duration > Character().GetMotionEndTime() && Character().GetMotionEndTime() > 0.0f)
+            {
+                Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+                Character().SetMotionSpeed(Character().GetMotionEndTime() / duration);
+            }
+        }
         Character().ApplyStatusEffect();
     };    
 

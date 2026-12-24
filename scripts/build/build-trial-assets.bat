@@ -1,5 +1,6 @@
 @echo off
 setlocal enabledelayedexpansion
+cd /d "%~dp0..\.." || exit /b 1
 
 set "game_dir=Z:\tmnt2_na"
 if not "%~1"=="" set "game_dir=%~1"
@@ -14,12 +15,12 @@ set "fnametable_name=FnameTable_PC_TRIAL.hpp"
 
 
 ::  Prepare trial data dir
-rd /s /q %data_dir%
-mkdir %data_dir%
+if exist "%data_dir%" rd /s /q "%data_dir%"
+mkdir "%data_dir%"
 
 
 ::  Make and move trial dat assets
-pushd %dat_dir%
+pushd "%dat_dir%" || exit /b 1
 call "%dat_script%" "%game_dir%\TMNT.DAT" ^
                     "%dat_dir%\fname_na_common.txt" ^
                     "%game_dir%\TMNTE.DAT" ^
@@ -32,7 +33,7 @@ move /y "%dat_dir%\trial\*.hpp" "%src_dir%\System\Common\File\%fnametable_name%"
 
 
 ::  Make and move trial sd assets
-pushd %sd_dir%
+pushd "%sd_dir%" || exit /b 1
 call "%sd_script%" "%game_dir%"                       
 popd
 move /y "%sd_dir%\trial\*.bin" "%data_dir%"

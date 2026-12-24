@@ -18,6 +18,9 @@
 #include "System/Common/System2D.hpp"
 #include "System/Common/RenderState.hpp"
 #include "System/Common/Screen.hpp"
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+#include "System/Common/GalleryQA.hpp"
+#endif
 
 
 struct DBVIEWERINFO
@@ -180,6 +183,10 @@ void CDatabaseViewer_Container::Initialize(void)
     m_bSettingFlag = false;
     m_eMovedir = MOVEDIR_NONE;
     m_iImgCursor = 0;
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    if (GalleryQA::Enabled() && GalleryQA::Sheet() >= 0 && GalleryQA::Sheet() < m_iTexNum)
+        m_iImgCursor = GalleryQA::Sheet();
+#endif
     m_bFlagImgChange = false;
     m_bFlagImgZoom = false;
     m_vImgPos = Math::VECTOR2_ZERO;
@@ -281,6 +288,10 @@ void CDatabaseViewer_Container::Setting(void)
 
 bool CDatabaseViewer_Container::Run(void)
 {
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    if (GalleryQA::All())
+        return GalleryQA::Update(m_iImgCursor,m_iTexNum);
+#endif
     const float ZoomMin = 1.0f;
     const float ZoomMax = 3.0f;
     const float ZoomStep = 0.05f;
@@ -485,27 +496,59 @@ void CDatabaseViewer_Container::Draw(void)
     int32 indexStart = 7;
 #endif /* TMNT2_BUILD_EU */
     
-    m_sprite.SetOffset(0.5f, 0.5f);
-    m_sprite.SetTexture(m_apTexture[GetViewerCGPos(MOVEDIR_LEFT) + indexStart]);
-    m_sprite.Move(m_vImgPos.x - 640.0f, m_vImgPos.y - 50.0f);
-    m_sprite.Resize(640.0, 524.0f);
-    m_sprite.SetAlpha(255);
-    m_sprite.Draw();
-    
-    m_sprite.SetOffset(0.5f, 0.5f);
-    m_sprite.SetTexture(m_apTexture[GetViewerCGPos(MOVEDIR_RIGHT) + indexStart]);
-    m_sprite.Move(m_vImgPos.x + 640.0f, m_vImgPos.y - 50.0f);
-    m_sprite.Resize(640.0, 524.0f);
-    m_sprite.SetAlpha(255);
-    m_sprite.Draw();
+    // Fit each measured page above the control strip. Keep the 640:524
+    // authored pixel aspect on wide screens and the original slide distance.
+    struct Bounds { int x,y,w,h; };
+    struct Gallery { const char* prefix; int count; Bounds pages[12]; };
+    static const Gallery galleries[] = {
+#include "DatabaseBounds.inc"
+    };
+    const Gallery* gallery = nullptr;
+    static const bool original = CConfigure::CheckArg("originalskins");
+    if (!original && sw > 0 && sh > 0)
+        for (const Gallery& group : galleries)
+            if (group.count == m_iTexNum && !std::strcmp(group.prefix, DBViewerInfo(m_iDbViewerNo).pszTexPrefix))
+            {
+                gallery = &group;
+                break;
+            }
 
-    m_sprite.SetOffset(0.5f, 0.5f);
-    m_sprite.SetTexture(m_apTexture[GetViewerCGPos(MOVEDIR_NONE) + indexStart]);
-    m_sprite.Move(m_vImgPos.x, m_vImgPos.y - 50.0f);
-    m_sprite.Resize((fAnimStep * m_fImageZoom) * 640.0f,
-                    (fAnimStep * m_fImageZoom) * 524.0f);
-    m_sprite.SetAlpha(uint8(fAnimStep * 255.0f));
-    m_sprite.Draw();
+    const auto drawPage = [&](MOVEDIR direction, float dx, float zoom, uint8 alpha)
+    {
+        const int page = GetViewerCGPos(direction);
+        m_sprite.SetTexture(m_apTexture[page + indexStart]);
+        m_sprite.ResetUV();
+        if (gallery && page >= 0 && page < gallery->count)
+        {
+            const auto& b = gallery->pages[page];
+            // [-240,138] is unobstructed. CLAMP extends only the blank outer
+            // margin if the viewport is wider than the original 512 px sheet.
+            const float ratio = (sw / sh) * (480.f / 378.f) * (524.f / 640.f);
+            const float height = Max(float(b.h + 12), (b.w + 12.f) / ratio);
+            const float width = height * ratio;
+            const float left = b.x + (b.w - width) * .5f;
+            const float top = b.y + (b.h - height) * .5f;
+            m_sprite.SetUV(left/512.f, top/512.f, (left+width)/512.f, (top+height)/512.f);
+            m_sprite.Move(m_vImgPos.x + dx, m_vImgPos.y - 51.f);
+            m_sprite.Resize(zoom * 640.f, zoom * 378.f);
+        }
+        else
+        {
+            m_sprite.Move(m_vImgPos.x + dx, m_vImgPos.y - 50.f);
+            m_sprite.Resize(zoom * 640.f, zoom * 524.f);
+        }
+        m_sprite.SetAlpha(alpha);
+        m_sprite.Draw();
+    };
+    drawPage(MOVEDIR_LEFT, -640.f, 1.f, 255);
+    drawPage(MOVEDIR_RIGHT, 640.f, 1.f, 255);
+    drawPage(MOVEDIR_NONE, 0.f, fAnimStep * m_fImageZoom, uint8(fAnimStep * 255.f));
+    m_sprite.ResetUV();
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    if (GalleryQA::Enabled() && !CScreenFade::IsFading() && fAnimStep>=1.f &&
+        m_apTexture[indexStart + m_iImgCursor])
+        GalleryQA::Presented(m_iDbViewerNo,m_iImgCursor);
+#endif
 
     m_sprite.SetOffset(0.0f, 0.5f);
     m_sprite.Resize(640.0f, 128.0f);
@@ -528,9 +571,11 @@ void CDatabaseViewer_Container::Draw(void)
             
             CSystem2D::PushRenderState();
 
-            CGameFont::SetHeightScaled(3.0f);
+            CGameFont::SetHeightScaled(gallery ? 2.25f : 3.0f);
             CGameFont::SetRGBA(255, 180, 0, 255);
-            CGameFont::Show(szBuff, -260.0f, -152.0f);
+            // The page counter belongs on the lower control strip. Wide art
+            // (including the Leonardo model sheet) fills its old position.
+            CGameFont::Show(szBuff, -260.0f, gallery ? 218.0f : -152.0f);
 
             CSystem2D::PopRenderState();
         };

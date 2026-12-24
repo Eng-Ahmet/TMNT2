@@ -29,13 +29,19 @@ CPCSoundDevice::~CPCSoundDevice(void)
 
 bool CPCSoundDevice::Initialize(void)
 {
+    const auto releasePartial=[this](){
+        if (m_pDsBuffer) { m_pDsBuffer->Release(); m_pDsBuffer=nullptr; }
+        if (m_pDs) { m_pDs->Release(); m_pDs=nullptr; }
+        OUTPUT("[Audio] DirectSound setup failed before ADX startup\n");
+        return false;
+    };
     DWORD level = DSSCL_PRIORITY;
 
     if (FAILED(DirectSoundCreate8(0, &m_pDs, 0)))
         return false;
 
     if (FAILED(m_pDs->SetCooperativeLevel(CPCSpecific::m_hWnd, level)))
-        return false;
+        return releasePartial();
 
     DSBUFFERDESC dsbd;
     std::memset(&dsbd, 0, sizeof(dsbd));
@@ -43,7 +49,7 @@ bool CPCSoundDevice::Initialize(void)
     dsbd.dwFlags = DSBCAPS_PRIMARYBUFFER;
     
     if (FAILED(m_pDs->CreateSoundBuffer(&dsbd, &m_pDsBuffer, 0)))
-        return false;
+        return releasePartial();
 
     if (level == DSSCL_PRIORITY)
     {
@@ -64,7 +70,7 @@ bool CPCSoundDevice::Initialize(void)
             wfex.nAvgBytesPerSec = (wfex.nSamplesPerSec * wfex.nBlockAlign);
 
             if (FAILED(m_pDsBuffer->SetFormat(&wfex)))
-                return false;
+                return releasePartial();
         };
     };
 
@@ -104,6 +110,7 @@ bool CPCSoundDevice::StartupFramework(void)
     const char* pszSdPath = nullptr;	
     if (CConfigure::CheckArgValue("afspath", &pszSdPath))
     {
+        if (!pszSdPath || std::strlen(pszSdPath)>=sizeof(szPath)) return false;
         std::strcpy(szPath, pszSdPath);
         CFilename::ConvPathPlatform(szPath);		
     };
@@ -121,7 +128,7 @@ bool CPCSoundDevice::StartupFramework(void)
     SdDrvFirstLoad();
 
     while (SdDrvGetLoadInfo())
-        ;
+        Sleep(1);
 
     return true;
 };

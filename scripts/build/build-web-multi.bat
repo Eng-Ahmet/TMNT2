@@ -1,10 +1,11 @@
 ::
 ::  Example of usage:
-::      build_web_multi.bat debug
+::      build-web-multi.bat debug
 ::
 
 @echo off
 setlocal enabledelayedexpansion
+cd /d "%~dp0..\.." || exit /b 1
 
 set "CMAKE_BUILD_TYPE=%1" & rem arg[1]: Build type (debug OR release)
 set "CMAKE_BUILD_PRESET=web-%CMAKE_BUILD_TYPE%"
@@ -18,7 +19,7 @@ set "BUILD_DIR=build\web_multi"
 
 if "%CMAKE_BUILD_TYPE%"=="" (
     echo Please specify build type for exec: release or debug
-    echo Example: build_web_multi.bat debug
+    echo Example: build-web-multi.bat debug
     exit /b
 )
 

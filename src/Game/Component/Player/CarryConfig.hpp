@@ -37,16 +37,17 @@ namespace CarryConfig
     {
         PLAYERID::VALUE m_idPlayer;
         int32           m_idHeadBone;
-        float           m_fAboveHeadBone;
-        bool            m_bHasNativeLiftMotion;   // enemy rig owns a Nage1 grab motion with a THROW-type hit
+        float           m_fAboveHeadBone;        // vertical offset above head bone when carrying a CHARACTER
+        float           m_fGimmickAboveHead;     // vertical offset above head bone when carrying a GIMMICK (gimmick adds fOffsetH)
+        bool            m_bHasNativeLiftMotion;  // enemy rig owns a Nage1 grab motion with a THROW-type hit
     };
 
     static const ENTRY s_aEntry[] =
     {
-        { PLAYERID::ID_HOMELANDER,  10, 0.500f, true  },    // Shredder
-        { PLAYERID::ID_USAGI,       10, 0.776f, false },    // Usagi (ears)
-        { PLAYERID::ID_ELITE_GUARD, 10, 0.368f, false },    // Elite Guard (kasa hat)
-        { PLAYERID::ID_HUN,         11, 0.410f, true  },    // Hun
+        { PLAYERID::ID_HOMELANDER,  10, 0.450f, 0.280f, true  },    // Shredder
+        { PLAYERID::ID_USAGI,       10, 0.550f, 0.320f, false },    // Usagi (ears)
+        { PLAYERID::ID_ELITE_GUARD, 10, 0.380f, 0.280f, false },    // Elite Guard (kasa hat)
+        { PLAYERID::ID_HUN,         11, 0.400f, 0.280f, true  },    // Hun
     };
 
     static inline const ENTRY* Find(PLAYERID::VALUE idPlayer)

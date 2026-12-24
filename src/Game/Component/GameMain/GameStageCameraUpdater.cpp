@@ -7,6 +7,7 @@
 #endif /* _DEBUG */
 
 #include "Game/Component/Enemy/CharacterCompositor.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
 #include "Game/System/Map/MapCamera.hpp"
 #include "Game/System/GameObject/GameObject.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
@@ -94,7 +95,8 @@ void CBossBattleCameraUpdater::Update(CMapCamera* pMapCamera)
         {
             CCharacterCompositor* pChrCompositor = static_cast<CCharacterCompositor*>(pChr);
 
-            if ((pChrCompositor->GetID() >= ENEMYID::BOSSBEGIN) &&
+            if (!pChrCompositor->EnemyChr().IsFriendlyAlly() &&
+                (pChrCompositor->GetID() >= ENEMYID::BOSSBEGIN) &&
                 (pChrCompositor->GetID() <  ENEMYID::BOSSEND))
             {
                 ++enemyNum;

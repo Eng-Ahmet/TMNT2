@@ -1,0 +1,4 @@
+interface:
+  display_name: "TMNT Maintenance"
+  short_description: "Trace gameplay changes and verify remaster coverage"
+  default_prompt: "Use $tmnt-maintenance to trace the affected system and verify the requested project change."

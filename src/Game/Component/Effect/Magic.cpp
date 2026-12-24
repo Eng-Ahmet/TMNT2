@@ -5,6 +5,8 @@
 #include "MagicParameter.hpp"
 
 #include "Game/Component/Shot/Shot.hpp"
+#include "Game/Component/Enemy/CharacterCompositor.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/System/Particle/ParticleSet.hpp"
@@ -25,15 +27,36 @@
 //  so the explosion of a player-cast boss ability is retargeted to enemies (no friendly fire).
 //  Enemy-cast magics keep their original behavior (no parent).
 //
-static CGameObject* PlayerOwnerOrNull(CGameObject* pParent)
+static CGameObject* PlayerOwnerOrNull(uint32 hParentObj)
 {
+    CGameObject* pParent = hParentObj ? CGameObjectManager::GetObject(hParentObj) : nullptr;
     if (pParent && (pParent->GetType() == GAMEOBJECTTYPE::CHARACTER))
     {
-        if (static_cast<CCharacter*>(pParent)->GetCharacterType() == CCharacter::TYPE_PLAYER)
+        CCharacter* pChr = static_cast<CCharacter*>(pParent);
+        if (pChr->GetCharacterType() == CCharacter::TYPE_PLAYER)
             return pParent;
     };
 
     return nullptr;
+};
+
+
+static bool IsPlayerTeamCaster(const CGameObject* pParent)
+{
+    if (!pParent || (pParent->GetType() != GAMEOBJECTTYPE::CHARACTER))
+        return false;
+
+    const CCharacter* pChr = static_cast<const CCharacter*>(pParent);
+    if (pChr->GetCharacterType() == CCharacter::TYPE_PLAYER)
+        return true;
+
+    if (pChr->GetCharacterType() == CCharacter::TYPE_ENEMY)
+    {
+        const CCharacterCompositor* pComp = static_cast<const CCharacterCompositor*>(pChr);
+        return const_cast<CCharacterCompositor*>(pComp)->EnemyChr().IsFriendlyAlly();
+    };
+
+    return false;
 };
 
 
@@ -54,6 +77,7 @@ CMagic::CMagic(const char* pszName)
 , m_nMapObjectHitNum(0)
 , m_pParent(nullptr)
 , m_hParentObj(0)
+, m_bCastByPlayer(false)
 , m_pTarget(nullptr)
 , m_fChangeSize(0.0f)
 , m_fInitBodyRadius(0.0f)
@@ -245,6 +269,8 @@ CMagic* CMagic::Clone(void)
     pMagic->m_fHitTimingEnd     = m_fHitTimingEnd;
     pMagic->m_nReflectNumMax    = m_nReflectNumMax;
     pMagic->m_pParent           = m_pParent;
+    pMagic->m_hParentObj        = m_hParentObj;
+    pMagic->m_bCastByPlayer     = m_bCastByPlayer;
     pMagic->m_fChangeSize       = m_fChangeSize;
     pMagic->m_bFinish           = m_bFinish;
     pMagic->m_bFinishStart      = m_bFinishStart;
@@ -436,8 +462,8 @@ void CMagic::SetLive(float fLivetime)
 void CMagic::SetParent(CGameObject* pParent)
 {
     m_pParent = pParent;
-    if (m_pParent)
-        m_hParentObj = m_pParent->GetHandle();
+    m_hParentObj = m_pParent ? m_pParent->GetHandle() : 0;
+    m_bCastByPlayer = IsPlayerTeamCaster(m_pParent);
 };
 
 
@@ -865,43 +891,50 @@ bool CMagic::CheckAttack(void)
 				hitAttack.SetFlyawayParameter(m_collisionAttack.m_fFlyawayX, m_collisionAttack.m_fFlyawayY);
 		};
 
-        bool bCastByPlayer = false;
-        if (m_pParent && (m_pParent->GetType() == GAMEOBJECTTYPE::CHARACTER))
-        {
-            const CCharacter* pCasterChr = static_cast<const CCharacter*>(m_pParent);
-            bCastByPlayer = (pCasterChr->GetCharacterType() == CCharacter::TYPE_PLAYER);
-        };
+        const bool bCastByPlayer = m_bCastByPlayer;
 
         MAGICTYPES::FEATURE featureAttack = (m_feature & MAGICTYPES::FEATURE_MASK_ATTACK_TO);
-        switch (featureAttack)
+        if (bCastByPlayer)
         {
-        case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER:
-            hitAttack.SetTarget(bCastByPlayer ? CHitAttackData::TARGET_ENEMY_GIMMICK : CHitAttackData::TARGET_PLAYER);
-            break;
+            if (featureAttack == MAGICTYPES::FEATURE_ATTACK_TO_MAPOBJ)
+                hitAttack.SetTarget(CHitAttackData::TARGET_GIMMICK);
+            else if (featureAttack == MAGICTYPES::FEATURE_ATTACK_TO_ENEMY)
+                hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY);
+            else
+                hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY_GIMMICK);
+        }
+        else
+        {
+            switch (featureAttack)
+            {
+            case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER:
+                hitAttack.SetTarget(CHitAttackData::TARGET_PLAYER);
+                break;
 
-        case MAGICTYPES::FEATURE_ATTACK_TO_ENEMY:
-            hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY);
-            break;
+            case MAGICTYPES::FEATURE_ATTACK_TO_ENEMY:
+                hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY);
+                break;
 
-        case MAGICTYPES::FEATURE_ATTACK_TO_MAPOBJ:
-            hitAttack.SetTarget(CHitAttackData::TARGET_GIMMICK);
-            break;
+            case MAGICTYPES::FEATURE_ATTACK_TO_MAPOBJ:
+                hitAttack.SetTarget(CHitAttackData::TARGET_GIMMICK);
+                break;
 
-        case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER_MAPOBJ:
-            hitAttack.SetTarget(bCastByPlayer ? CHitAttackData::TARGET_ENEMY_GIMMICK : CHitAttackData::TARGET_PLAYER_GIMMICK);
-            break;
+            case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER_MAPOBJ:
+                hitAttack.SetTarget(CHitAttackData::TARGET_PLAYER_GIMMICK);
+                break;
 
-        case MAGICTYPES::FEATURE_ATTACK_TO_ENEMY_MAPOBJ:
-            hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY_GIMMICK);
-            break;
+            case MAGICTYPES::FEATURE_ATTACK_TO_ENEMY_MAPOBJ:
+                hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY_GIMMICK);
+                break;
 
-        case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER_ENEMY:
-            hitAttack.SetTarget(CHitAttackData::TARGET_PLAYER | CHitAttackData::TARGET_ENEMY);
-            break;
+            case MAGICTYPES::FEATURE_ATTACK_TO_PLAYER_ENEMY:
+                hitAttack.SetTarget(CHitAttackData::TARGET_PLAYER | CHitAttackData::TARGET_ENEMY);
+                break;
 
-        default:
-            hitAttack.SetTarget(CHitAttackData::TARGET_ALL_EXCEPT_SELF);
-            break;
+            default:
+                hitAttack.SetTarget(CHitAttackData::TARGET_ALL_EXCEPT_SELF);
+                break;
+            };
         };
 
         CHitAttackManager::RegistAttack(&hitAttack);
@@ -1067,12 +1100,12 @@ void CMagic::VanishingHorizontal(RwV3d* pvNormal, RwV3d* pvPosition)
                 &Math::VECTOR3_ZERO
             );
 
-            uint32 hMagic = CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, PlayerOwnerOrNull(m_pParent), true);
+            uint32 hMagic = CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, PlayerOwnerOrNull(m_hParentObj), true);
             CMagicManager::SetDirection(hMagic, &matrix);
         }
         else
         {
-            CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, PlayerOwnerOrNull(m_pParent), true);
+            CMagicManager::Play(m_szVanishMagicName, pvPosition, &vDirection, PlayerOwnerOrNull(m_hParentObj), true);
             VanishingSE();
         };
     };
@@ -1181,6 +1214,12 @@ bool CMagic::IsRivalAttack(CHitAttackData* pAttack, const CGameObject* pObject)
 uint32 CMagic::GetParent(void) const
 {
     return m_hParentObj;
+};
+
+
+bool CMagic::IsCastByPlayer(void) const
+{
+    return m_bCastByPlayer;
 };
 
 

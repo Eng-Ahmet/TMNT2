@@ -190,7 +190,9 @@ public:
     void StartAI(void);
     void StopAI(void);
     void SetFriendlyAlly(float fLifetime = 12.0f);
+    void SetFriendlyAllySplit(const RwV3d& rvSplitVel, float fSplitTime = 0.32f);
     bool IsFriendlyAlly(void) const;
+    bool IsHostileEnemy(void) const;
     void SetFlag(ENEMYTYPES::FLAG flag);
     void ClearFlag(ENEMYTYPES::FLAG flag);
     bool TestFlag(ENEMYTYPES::FLAG flag) const;
@@ -230,4 +232,7 @@ private:
     float                           m_fAllyLifeTimer;
     float                           m_fAllyAttackCooldown;
     int32                           m_nAllyComboStep;
+    float                           m_fAllySplitTimer;
+    float                           m_fAllySplitDuration;
+    RwV3d                           m_vAllySplitVel;
 };

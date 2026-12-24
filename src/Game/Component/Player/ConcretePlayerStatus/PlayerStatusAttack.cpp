@@ -7,6 +7,7 @@
 #include "Game/Component/Player/PlayerCharacter.hpp"
 #include "Game/Component/Player/PlayerTracer.hpp"
 #include "Game/Component/Player/PlayerUtil.hpp"
+#include "Game/Component/Player/ConcretePlayerCharacter/ExpansionCombatSystem.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/System/Sound/GameSound.hpp"
 
@@ -24,7 +25,10 @@ namespace PlayerStatus
 
     void CAttackCommon::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        // A looping attack has a duration limit, never an end-of-clip flag.
+        const bool spin = Character().GetID() == PLAYERID::ID_ELITE_GUARD &&
+                          std::strcmp(Character().GetMotionName(), "AAA") == 0;
+        if (spin ? StateMachine().GetStatusDuration() >= 0.60f : Character().IsMotionEnd())
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -36,7 +40,8 @@ namespace PlayerStatus
 
     DEFINE_ENABLED_STATUS_FOR(CAttackA, { PLAYERTYPES::STATUS_IDLE,
                                           PLAYERTYPES::STATUS_WALK,
-                                          PLAYERTYPES::STATUS_RUN, });
+                                          PLAYERTYPES::STATUS_RUN,
+                                          PLAYERTYPES::STATUS_ATTACK_B });
 
 
     void CAttackA::OnAttach(void)
@@ -47,6 +52,7 @@ namespace PlayerStatus
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_A);
 
         CAttackCommon::OnAttach();
+        Character().BeginComboStep(false);
     };
 
     
@@ -58,50 +64,20 @@ namespace PlayerStatus
     
     void CAttackA::OnRun(void)
     {
+        const bool bExpansion = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
         uint32 mask = PLAYERTYPES::FLAG_REQUEST_ATTACK_A;
+        if (bExpansion && ExpansionCombat::IsMixupComboUnlocked(Character().GetPlayerNo()))
+            mask |= PLAYERTYPES::FLAG_REQUEST_ATTACK_B;
         uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
 
         if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_A)
+        {
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AA);
-
-        CAttackCommon::OnRun();
-    };
-
-
-    //
-    // *********************************************************************************
-    //
-
-
-    DEFINE_ENABLED_STATUS_FOR(CAttackAA, { PLAYERTYPES::STATUS_ATTACK_A });
-
-
-    void CAttackAA::OnAttach(void)
-    {
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_AA);
-
-        CAttackCommon::OnAttach();    
-    };
-
-    
-    void CAttackAA::OnDetach(void)
-    {
-        ;
-    };
-
-    
-    void CAttackAA::OnRun(void)
-    {
-        uint32 mask   = PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK;
-        uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
-
-        if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
-        {
-            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAB);
         }
-        else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+        else if (bExpansion && (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B))
         {
-            if (CGameData::Record().Secret().GetAttackLevel() >= 1)
+            // F -> D mixup combo (unlocked at Intermediate progression tier)
+            if (ExpansionCombat::IsMixupComboUnlocked(Character().GetPlayerNo()))
                 StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAC);
         };
 
@@ -114,7 +90,75 @@ namespace PlayerStatus
     //
 
 
-    DEFINE_ENABLED_STATUS_FOR(CAttackAAB, { PLAYERTYPES::STATUS_ATTACK_AA });
+    DEFINE_ENABLED_STATUS_FOR(CAttackAA, { PLAYERTYPES::STATUS_ATTACK_A,
+                                           PLAYERTYPES::STATUS_ATTACK_RUN });
+
+
+    void CAttackAA::OnAttach(void)
+    {
+        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_AA);
+
+        CAttackCommon::OnAttach();
+        Character().BeginComboStep(true);    
+    };
+
+    
+    void CAttackAA::OnDetach(void)
+    {
+        ;
+    };
+
+    
+    void CAttackAA::OnRun(void)
+    {
+        const bool bExpansion = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        uint32 mask = PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK;
+        if (bExpansion && !ExpansionCombat::IsMixupComboUnlocked(Character().GetPlayerNo()))
+            mask &= ~PLAYERTYPES::FLAG_REQUEST_ATTACK_C;
+        uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
+
+        if (bExpansion)
+        {
+            if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_A)
+            {
+                // F -> F -> F sequential 3-hit chain
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAB);
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+            {
+                // F -> F -> D distinct heavy branch
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAC);
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+            {
+                if (ExpansionCombat::IsMixupComboUnlocked(Character().GetPlayerNo()))
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAC);
+            };
+        }
+        else
+        {
+            if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+            {
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAB);
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+            {
+                if (CGameData::Record().Secret().GetAttackLevel() >= 1)
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAC);
+            };
+        };
+
+        CAttackCommon::OnRun();
+    };
+
+
+    //
+    // *********************************************************************************
+    //
+
+
+    DEFINE_ENABLED_STATUS_FOR(CAttackAAB, { PLAYERTYPES::STATUS_ATTACK_AA,
+                                            PLAYERTYPES::STATUS_ATTACK_AAC });
 
     
     void CAttackAAB::OnAttach(void)
@@ -133,18 +177,52 @@ namespace PlayerStatus
     
     void CAttackAAB::OnRun(void)
     {
-        uint32 mask   = PLAYERTYPES::FLAG_REQUEST_ATTACK_C | PLAYERTYPES::FLAG_REQUEST_ATTACK_B;
+        const bool bExpansion = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        uint32 mask = bExpansion
+                    ? PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK
+                    : (PLAYERTYPES::FLAG_REQUEST_ATTACK_C | PLAYERTYPES::FLAG_REQUEST_ATTACK_B);
         uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
 
-        if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+        if (bExpansion)
         {
-            if (CGameData::Record().Secret().GetAttackLevel() >= 2)
-                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABB);
+            const int32 nPlr = Character().GetPlayerNo();
+            if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+            {
+                // F -> F -> F -> D : energy-empowered finisher when unlocked & energized,
+                // otherwise heavy 4-hit chain (STATUS_ATTACK_AABB)
+                if (ExpansionCombat::IsAdvancedFinisherUnlocked(nPlr) &&
+                    (ExpansionCombat::GetAvailableEnergyLevel(nPlr) >= 1))
+                {
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBC);
+                }
+                else if (ExpansionCombat::IsHeavyChainUnlocked(nPlr))
+                {
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABB);
+                };
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_A)
+            {
+                if (ExpansionCombat::IsHeavyChainUnlocked(nPlr))
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABB);
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+            {
+                if (ExpansionCombat::IsAdvancedFinisherUnlocked(nPlr))
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABC);
+            };
         }
-        else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+        else
         {
-            if (CGameData::Record().Secret().GetDefenceLevel() >= 2)
-                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABC);
+            if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+            {
+                if (CGameData::Record().Secret().GetAttackLevel() >= 2)
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABB);
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+            {
+                if (CGameData::Record().Secret().GetDefenceLevel() >= 2)
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABC);
+            };
         };
 
         CAttackCommon::OnRun();
@@ -156,12 +234,18 @@ namespace PlayerStatus
     //
 
 
-    DEFINE_ENABLED_STATUS_FOR(CAttackAAC, { PLAYERTYPES::STATUS_ATTACK_AA });
+    DEFINE_ENABLED_STATUS_FOR(CAttackAAC, { PLAYERTYPES::STATUS_ATTACK_A,
+                                            PLAYERTYPES::STATUS_ATTACK_AA,
+                                            PLAYERTYPES::STATUS_ATTACK_RUN });
 
     
     void CAttackAAC::OnAttach(void)
     {
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_AAC);
+        if (Character().GetID() == PLAYERID::ID_ELITE_GUARD &&
+            std::strcmp(Character().GetMotionName(), "AAC") == 0)
+            Character().ChangeMotion("A", true);
+        else
+            Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_AAC);
 
         CAttackCommon::OnAttach();
     };
@@ -173,12 +257,39 @@ namespace PlayerStatus
     };
 
 
+    void CAttackAAC::OnRun(void)
+    {
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            const int32 nPlr = Character().GetPlayerNo();
+            uint32 mask = PLAYERTYPES::FLAG_REQUEST_ATTACK_A | PLAYERTYPES::FLAG_REQUEST_ATTACK_B;
+            uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
+
+            if ((result == PLAYERTYPES::FLAG_REQUEST_ATTACK_A) &&
+                ExpansionCombat::IsMixupComboUnlocked(nPlr))
+            {
+                // F -> D -> F sequential follow-up
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAB);
+            }
+            else if ((result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B) &&
+                     ExpansionCombat::IsHeavyChainUnlocked(nPlr))
+            {
+                // F -> F -> D -> D heavy chain
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABB);
+            };
+        };
+
+        CAttackCommon::OnRun();
+    };
+
+
     //
     // *********************************************************************************
     //
 
 
-    DEFINE_ENABLED_STATUS_FOR(CAttackAABB, { PLAYERTYPES::STATUS_ATTACK_AAB });
+    DEFINE_ENABLED_STATUS_FOR(CAttackAABB, { PLAYERTYPES::STATUS_ATTACK_AAB,
+                                             PLAYERTYPES::STATUS_ATTACK_AAC });
     
     
     void CAttackAABB::OnAttach(void)
@@ -197,18 +308,43 @@ namespace PlayerStatus
     
     void CAttackAABB::OnRun(void)
     {
-        uint32 mask = PLAYERTYPES::FLAG_REQUEST_ATTACK_C | PLAYERTYPES::FLAG_REQUEST_ATTACK_B;
+        const bool bExpansion = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        uint32 mask = bExpansion
+                    ? PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK
+                    : (PLAYERTYPES::FLAG_REQUEST_ATTACK_C | PLAYERTYPES::FLAG_REQUEST_ATTACK_B);
         uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
 
-        if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+        if (bExpansion)
         {
-            if (CGameData::Record().Secret().GetAerialLevel() >= 3)
-                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBB);
+            const int32 nPlr = Character().GetPlayerNo();
+            if (ExpansionCombat::IsMasterFinisherUnlocked(nPlr))
+            {
+                if ((result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B) ||
+                    (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C))
+                {
+                    if (ExpansionCombat::GetAvailableEnergyLevel(nPlr) >= 1)
+                        StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBC);
+                    else
+                        StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBB);
+                }
+                else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_A)
+                {
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBB);
+                };
+            };
         }
-        else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+        else
         {
-            if (CGameData::Record().Secret().GetChargeLevel() >= 3)
-                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBC);
+            if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B)
+            {
+                if (CGameData::Record().Secret().GetAerialLevel() >= 3)
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBB);
+            }
+            else if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_C)
+            {
+                if (CGameData::Record().Secret().GetChargeLevel() >= 3)
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AABBC);
+            };
         };
 
         CAttackCommon::OnRun();
@@ -260,7 +396,8 @@ namespace PlayerStatus
         RwV3d vOffset = Math::VECTOR3_ZERO;
         Math::Vec3_Sub(&vOffset, &vPosBody, &vPosChr);
         
-        CEffectManager::PlayTrace(EFFECTID::ID_ALL_TAME_FLASH, new CPlayerTracer(m_pPlayerChr), &vOffset);
+        if (Character().GetID() < PLAYERID::ID_HOMELANDER)
+            CEffectManager::PlayTrace(EFFECTID::ID_ALL_TAME_FLASH, new CPlayerTracer(m_pPlayerChr), &vOffset);
 
         PlayerUtil::CallVoiceOfAABBB(m_pPlayerChr);
     };
@@ -277,7 +414,8 @@ namespace PlayerStatus
     //
 
 
-    DEFINE_ENABLED_STATUS_FOR(CAttackAABBC, { PLAYERTYPES::STATUS_ATTACK_AABB });
+    DEFINE_ENABLED_STATUS_FOR(CAttackAABBC, { PLAYERTYPES::STATUS_ATTACK_AAB,
+                                              PLAYERTYPES::STATUS_ATTACK_AABB });
     
     
     void CAttackAABBC::OnAttach(void)
@@ -389,10 +527,14 @@ namespace PlayerStatus
     
     void CAttackBCharge::OnAttach(void)
     {
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_B);
-        
+        // The guard charges from the native guard stance, never a slowed aerial B strike.
+        if (Character().GetID() == PLAYERID::ID_ELITE_GUARD)
+            Character().ChangeMotion("G2", true);
+        else
+            Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_B);
+
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-        Character().SetMotionSpeed(0.05f);
+        Character().SetMotionSpeed(Character().GetID() == PLAYERID::ID_ELITE_GUARD ? 1.0f : 0.05f);
 
         Character().ResetVelocity();
         Character().ResetAcceleration();
@@ -561,7 +703,11 @@ namespace PlayerStatus
     
     void CAttackKnifeJump::OnRun(void)
     {
-        if (Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING))
+        // Enemy clips lack the turtles' projectile marker. Release once per request.
+        const bool expansion = Character().GetID() >= PLAYERID::ID_HOMELANDER;
+        const bool release = Character().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING) ||
+            (expansion && StateMachine().GetStatusDuration() >= 0.12f);
+        if (release && Character().TestPlayerFlag(PLAYERTYPES::FLAG_DISABLE_THROW_KNIFE))
         {
             CGameSound::PlayObjectSE(m_pPlayerChr, SDCODE_SE(4128));
             Character().ShootingKnife();
@@ -577,15 +723,35 @@ namespace PlayerStatus
     //
 
 
-    DEFINE_ENABLED_STATUS_FOR(CAttackRun, { PLAYERTYPES::STATUS_RUN });    
+    DEFINE_ENABLED_STATUS_FOR(CAttackRun, { PLAYERTYPES::STATUS_RUN,
+                                            PLAYERTYPES::STATUS_WALK });    
 
     
     void CAttackRun::OnAttach(void)
     {
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_RUN);
-
-        Character().ResetVelocity();
+        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::ATTACK_RUN,
+                                 (Character().GetID() >= PLAYERID::ID_HOMELANDER));
         Character().ResetAcceleration();
+
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            // Keep smooth forward momentum in the exact movement direction during moving-F attack
+            // and allow seamless combo chaining (Walk+F -> F -> F -> D)
+            Character().ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK);
+            Character().SetPlayerFlag(PLAYERTYPES::FLAG_ENABLE_ATTACK_CONNECT);
+
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_DIRECTION);
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.15f);
+
+            RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 0.85f };
+            Character().RotateVectorByDirection(&vVel, &vVel);
+            Character().SetVelocity(&vVel);
+        }
+        else
+        {
+            Character().ResetVelocity();
+        };
         
         CGameSound::PlayAttackSE(&Character());
 	};
@@ -593,6 +759,50 @@ namespace PlayerStatus
     
     void CAttackRun::OnDetach(void)
     {
-        ;
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_FIXED_DIRECTION);
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().ResetVelocity();
+        };
+    };
+
+
+    void CAttackRun::OnRun(void)
+    {
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            uint32 mask = PLAYERTYPES::FLAG_REQUEST_ATTACK_A;
+            if (ExpansionCombat::IsMixupComboUnlocked(Character().GetPlayerNo()))
+                mask |= PLAYERTYPES::FLAG_REQUEST_ATTACK_B;
+            uint32 result = Character().CheckAttackConnect(static_cast<PLAYERTYPES::FLAG>(mask));
+            if (result == PLAYERTYPES::FLAG_REQUEST_ATTACK_A)
+            {
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AA);
+                return;
+            }
+            else if ((result == PLAYERTYPES::FLAG_REQUEST_ATTACK_B) &&
+                     ExpansionCombat::IsMixupComboUnlocked(Character().GetPlayerNo()))
+            {
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_AAC);
+                return;
+            };
+
+            const CCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
+            if (pWallInfo && pWallInfo->m_bHit)
+            {
+                Character().ResetVelocity();
+            }
+            else
+            {
+                const float fEnd = Character().GetMotionEndTime();
+                const float fRatio = (fEnd > 0.05f) ? Clamp(1.0f - (Character().GetMotionTime() / fEnd), 0.25f, 1.0f) : 0.5f;
+                RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 0.85f * fRatio };
+                Character().RotateVectorByDirection(&vVel, &vVel);
+                Character().SetVelocity(&vVel);
+            };
+        };
+
+        CAttackCommon::OnRun();
     };
 };

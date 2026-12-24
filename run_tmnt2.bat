@@ -4,7 +4,7 @@ setlocal EnableExtensions
 set "ROOT_DIR=%~dp0"
 set "SRC_EXE=%ROOT_DIR%bin\win\d3d9\release\TMNT2.exe"
 set "GAME_DIR=%ROOT_DIR%game"
-set "DST_EXE=%GAME_DIR%\TMNT2.exe"
+set "DST_EXE=%GAME_DIR%\TMNT2_HD.exe"
 set "BAK_EXE=%GAME_DIR%\TMNT2_original.exe"
 
 if not exist "%SRC_EXE%" (
@@ -27,11 +27,18 @@ if not exist "%GAME_DIR%\TMNT.DAT" (
     exit /b 1
 )
 
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%scripts\assets\images.ps1" Ensure
+if errorlevel 1 (
+    echo [ERROR] Could not restore game images. Check archives\runtime-images.zip.
+    pause
+    exit /b 1
+)
+
 REM Backup original TMNT2.exe once if not already backed up
 if not exist "%BAK_EXE%" (
-    if exist "%DST_EXE%" (
+    if exist "%GAME_DIR%\TMNT2.exe" (
         echo Backing up original TMNT2.exe to TMNT2_original.exe ...
-        copy /Y "%DST_EXE%" "%BAK_EXE%" >nul
+        copy /Y "%GAME_DIR%\TMNT2.exe" "%BAK_EXE%" >nul
     )
 )
 
@@ -45,7 +52,11 @@ if errorlevel 1 (
 
 echo Starting TMNT 2: Battle Nexus - Expanded Edition ^(windowed debug-log mode^)...
 cd /d "%GAME_DIR%"
-start "" "%DST_EXE%" -wnd -noeval -dbg
+set "AA=-msaa4"
+set "DETAIL=-detail2x"
+if /I "%~1"=="native" set "DETAIL=-native"
+if /I "%~1"=="noaa" set "AA="
+start "" "%DST_EXE%" -wnd -noeval -dbg %AA% %DETAIL%
 
 endlocal
 exit /b 0

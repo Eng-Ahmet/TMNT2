@@ -6,9 +6,12 @@
 #include "Game/Component/GameMain/GameProperty.hpp"
 #include "Game/System/Misc/Gamepad.hpp"
 #include "Game/System/Texture/TextureManager.hpp"
+#include "System/Common/Camera.hpp"
 #include "System/Common/RenderState.hpp"
 #include "System/Common/Screen.hpp"
 #include "System/Common/Sprite.hpp"
+
+#include <cmath>
 
 
 static inline bool rect_intersect(float r1_x, float r1_y, float r1_w, float r1_h,
@@ -72,8 +75,6 @@ public:
     void ExGaugeDispSet(int32 no, CGaugeStatus::EX_GAUGE_TYPE type, int32 value);
     void StatusWakuDisp(void);
     float StatusWakuDispSub(int32 nPlayerNo, float fX, float fY);
-    void StatusWakuDispSub_Parts(int32 index, int32 no, float fX, float fY, float fW, float fH);
-    void CharacterIconDisp(int32 nPlayerNo, IGamePlayer* pGameplayer, float fX, float fY);
     void PlayerMarkerDisp(int32 nPlayerNo);
     float GetMarkerPosY(int32 nPlayerNo) const;
     void TimerDispProc(void);
@@ -91,6 +92,7 @@ private:
     bool        m_bGaugeSetting;
     RwV2d       m_aScreenPosBuff[4];
     CSprite     m_aSprite[12];
+    RwRGBA      m_digitColor[2];
     float       m_fWakuStartX;
     float       m_fWakuStartY;
     float       m_fCondStartX;
@@ -147,17 +149,14 @@ void CGaugeStatus_Container::Period(void)
         m_fWakuStartY = -200.0f;
 
         CTextureManager::SetCurrentTextureSet("gg_status");
-        m_aSprite[1].SetTexture(CTextureManager::GetRwTexture("gg_chara2_bg"));
         m_aSprite[2].SetTexture(CTextureManager::GetRwTexture("gg_chara1_bg_hikari"));
         m_aSprite[3].SetTexture(CTextureManager::GetRwTexture("gg_face"));
         m_aSprite[4].SetTexture(CTextureManager::GetRwTexture("gg_icon_shuriken"));
-        m_aSprite[5].SetTexture(CTextureManager::GetRwTexture("gg_chara_p"));
 
         m_SpriteMarker.SetTexture(CTextureManager::GetRwTexture("gg_marker"));
         m_SpriteMarkerArr.SetTexture(CTextureManager::GetRwTexture("gg_chara_ya"));
 
         m_aSprite[6].SetTexture(CTextureManager::GetRwTexture("gg_cond"));
-        m_aSprite[7].SetTexture(CTextureManager::GetRwTexture("gg_icon"));
         m_aSprite[8].SetTexture(CTextureManager::GetRwTexture("gg_chara_shuri_num"));
         m_aSprite[9].SetTexture(CTextureManager::GetRwTexture("gg_chara_dame_num"));
         m_aSprite[10].SetTexture(CTextureManager::GetRwTexture("gg_cond_num"));
@@ -289,177 +288,167 @@ void CGaugeStatus_Container::StatusWakuDisp(void)
 };
 
 
+namespace
+{
+    // One untextured batch per player. Coordinates follow the same virtual
+    // screen and right anchor as the damage and shuriken digits.
+    void DrawPlayerPlate(int32 playerNo, const IGamePlayer& player, float x, float y, float width)
+    {
+        RwCamera* camera = CCamera::CameraCurrent();
+        if (!camera)
+            return;
+
+        const float sx = CScreen::Width() / CSprite::m_fVirtualScreenW;
+        const float sy = CScreen::Height() / CSprite::m_fVirtualScreenH;
+        CSprite::GetRealScreenPos(&x, &y);
+        const float rhw = 1.0f / RwCameraGetNearClipPlane(camera);
+        const float z = RwIm2DGetNearScreenZ();
+        // Five panel quads, four gems (18 triangles each), nine glyph
+        // strokes drawn twice for the ink outline and the coloured face.
+        RwIm2DVertex vertices[(5 * 2 + 4 * 18 + 9 * 4) * 3];
+        int32 count = 0;
+        auto point = [&](float u, float v, const RwRGBA& c)
+        {
+            ASSERT(count < COUNT_OF(vertices));
+            RwIm2DVertex& p = vertices[count++];
+            RwIm2DVertexSetScreenX(&p, std::floor(x + u * sx + 0.5f));
+            RwIm2DVertexSetScreenY(&p, std::floor(y + v * sy + 0.5f));
+            RwIm2DVertexSetScreenZ(&p, z);
+            RwIm2DVertexSetRecipCameraZ(&p, rhw);
+            RwIm2DVertexSetU(&p, 0.0f, rhw);
+            RwIm2DVertexSetV(&p, 0.0f, rhw);
+            RwIm2DVertexSetIntRGBA(&p, c.red, c.green, c.blue, c.alpha);
+        };
+        auto band = [&](float l, float t, float r, float b, RwRGBA top, RwRGBA bottom, float cut = 0.0f)
+        {
+            point(l,t,top); point(r,t,top); point(l+cut,b,bottom);
+            point(l+cut,b,bottom); point(r,t,top); point(r,b,bottom);
+        };
+        auto tint = [](RwRGBA color, int light, int opacity = 255)
+        {
+            auto channel = [light](int c) -> uint8
+            {
+                return static_cast<uint8>(c + (light > 0 ? 255 - c : c) * light / 100);
+            };
+            return RwRGBA{channel(color.red), channel(color.green), channel(color.blue), static_cast<uint8>(opacity)};
+        };
+
+        const RwRGBA ink = {6, 5, 16, 255};
+        const RwRGBA team = PLAYERID::GetColor(player.GetCurrentCharacterID());
+        const float left = 1.0f - width;
+        band(left, 2, -1, 21, tint(team,-21,216), tint(team,-62,224));
+        band(left, 21, -1, 22, tint(team,39), team);
+        band(left, 22, -1, 42, tint(team,-64,210), tint(team,-78,212));
+        band(left, 42, -1, 51, tint(team,-78,212), tint(team,-70,220), 9);
+        band(left, 2, -1, 3, tint(team,28), team);
+
+        // Start one slot behind the active character, then draw the active
+        // icon last and larger. Use the character palette for every roster.
+        const int32 size = player.GetCharacterNum();
+        int32 active = size - 1;
+        while (active > 0 && player.GetCharacterID(active) != player.GetCurrentCharacterID())
+            --active;
+        const RwV2d rim[] = {{0,-1}, {.86f,-.5f}, {.86f,.5f}, {0,1}, {-.86f,.5f}, {-.86f,-.5f}};
+        const int light[] = {39, 20, -8, -24, 0, 29};
+        for (int32 slot = 0; slot < size; ++slot)
+        {
+            const int32 index = (active + size - 1 - slot) % size;
+            const RwRGBA base = PLAYERID::GetColor(player.GetCharacterID(index));
+            const bool front = (slot == size - 1);
+            const float cx = -42.0f - (size - slot) * 8.0f;
+            const float cy = front ? 11.0f : 12.0f;
+            const float radius = front ? 9.0f : 7.5f;
+            for (int edge = 0; edge < 6; ++edge)
+            {
+                const RwV2d a = rim[edge], b = rim[(edge + 1) % 6];
+                const RwRGBA facet = tint(base, light[edge]);
+                auto corner = [&](RwV2d p, float r, RwRGBA color)
+                {
+                    point(cx + p.x * r, cy + p.y * r, color);
+                };
+                point(cx,cy,ink); corner(a,radius,ink); corner(b,radius,ink);
+                point(cx,cy,facet); corner(a,radius-1,facet); corner(b,radius-1,facet);
+                point(cx,cy,base); corner(a,radius-2.6f,base); corner(b,radius-2.6f,base);
+            }
+        }
+
+        // Match the chunky original P1-P4 lettering without scaling the
+        // low-resolution atlas. Keep the outline inside the header.
+        for (int pass = 0; pass < 2; ++pass)
+        {
+            const float inset = pass ? 0.0f : 1.0f;
+            auto stroke = [&](float l, float t, float r, float b)
+            {
+                const RwRGBA top = pass ? tint(team, 60 - int(t * 3)) : ink;
+                const RwRGBA bottom = pass ? tint(team, 60 - int(b * 3)) : ink;
+                band(l-inset, t-inset, r+inset, b+inset*2, top, bottom);
+            };
+            stroke(-32,4,-28,17);
+            stroke(-28,4,-19,7);
+            stroke(-22,7,-19,10);
+            stroke(-28,10,-19,13);
+            switch (playerNo)
+            {
+            case 0:
+                stroke(-10,4,-6,17);
+                stroke(-13,5,-10,8);
+                break;
+            case 1:
+                stroke(-15,4,-5,7);
+                stroke(-8,7,-5,9);
+                stroke(-15,9,-5,12);
+                stroke(-15,12,-12,14);
+                stroke(-15,14,-5,17);
+                break;
+            case 2:
+                stroke(-15,4,-8,7);
+                stroke(-8,4,-5,17);
+                stroke(-14,9,-8,12);
+                stroke(-15,14,-8,17);
+                break;
+            case 3:
+                stroke(-15,4,-12,12);
+                stroke(-12,9,-8,12);
+                stroke(-8,4,-5,17);
+                break;
+            }
+        }
+        RENDERSTATE_PUSH(rwRENDERSTATETEXTURERASTER, 0);
+        RwIm2DRenderPrimitive(rwPRIMTYPETRILIST, vertices, count);
+        RENDERSTATE_POP(rwRENDERSTATETEXTURERASTER);
+    }
+}
+
+
 float CGaugeStatus_Container::StatusWakuDispSub(int32 nPlayerNo, float fX, float fY)
 {
-	IGamePlayer* pGamePlayer = CGameProperty::GetGamePlayer(nPlayerNo);
-
-    float afStoreX[4] =
+    IGamePlayer* pGamePlayer = CGameProperty::GetGamePlayer(nPlayerNo);
+    static const float widths[] = {70.0f, 82.0f, 99.0f, 112.0f};
+    const int32 size = pGamePlayer->GetCharacterNum();
+    if (size < 1 || size > COUNT_OF(widths))
     {
-        30.0f,
-        42.0f,
-        59.0f,
-        72.0f,
-    };
-
-	m_aSprite[1].SetRGBA(PLAYERID::GetColor(pGamePlayer->GetCurrentCharacterID()));
-
-    if (!m_bWakuSayonara)
-        StatusWakuDispSub_Parts(0, 1, fX, fY, 20.0f, 80.0f);
-    
-    float fBuffX = fX - 2.0f;
-    float store_x = afStoreX[pGamePlayer->GetCharacterNum() - 1];
-
-    fX -= store_x;
-
-    if (!m_bWakuSayonara)
-        StatusWakuDispSub_Parts(1, 1, fX + store_x - 20.0f, fY, store_x, 80.0f);
-
-    fX -= 20.0f;
-
-    if (!m_bWakuSayonara)
-        StatusWakuDispSub_Parts(2, 1, fX, fY, 20.0f, 80.0f);
-
-    fX -= 20.0f;
-
+        pGamePlayer->Release();
+        return fX;
+    }
+    const float width = widths[size - 1];
     if (!m_bWakuSayonara)
     {
-        float x = fBuffX - 29.0f;
-        float y = fY + 43.0f;
-
-        m_aSprite[4].Move(x, y);
+        DrawPlayerPlate(nPlayerNo, *pGamePlayer, fX, fY, width);
+        const float fBuffX = fX - 2.0f;
+        m_aSprite[4].Move(fBuffX - 29.0f, fY + 43.0f);
         m_aSprite[4].Resize(32.0f, 16.0f);
         m_aSprite[4].Draw();
-        
-        x = fBuffX - 16.0f;
-        y = fY + 11.0f;
-
-        m_aSprite[5].Move(x, y);
-        m_aSprite[5].Resize(64.0f, 32.0f);
-        m_aSprite[5].SetRGBA(PLAYERID::GetColor(pGamePlayer->GetCurrentCharacterID()));
-        m_aSprite[5].SetUV(0.0f,
-                           (nPlayerNo * 32.0f) * (1.0f / 128.0f),
-                           1.0f,
-                           ((nPlayerNo * 32.0f) + 32.0f) * (1.0f / 128.0f));
-        m_aSprite[5].Draw();
-
-        CharacterIconDisp(nPlayerNo, pGamePlayer, fBuffX, fY);
 
         SetNumColor(8, nPlayerNo);
         NumDraw(8, fBuffX + 5.0f, fY + 43.0f, 255, "%02d", pGamePlayer->GetShurikenNum());
 
         SetNumColor(9, nPlayerNo);
         NumDraw(9, fBuffX + 6.0f, fY + 29.0f, 255, "-%04d", pGamePlayer->GetDamage());
-    };
-
-	pGamePlayer->Release();
-
-	return fX;
-};
-
-
-void CGaugeStatus_Container::StatusWakuDispSub_Parts(int32 index, int32 no, float fX, float fY, float fW, float fH)
-{
-    static const float s_afStatusWakuUvTbl[][4] =
-    {
-        { 0.84375f, 0.0f, 1.0f,     0.625f   },
-        { 0.625f,   0.0f, 0.84375f, 0.625f   },
-        { 0.46875f, 0.0f, 0.625f,   0.625f   },
-    };
-
-    ASSERT(index >= 0);
-    ASSERT(index < COUNT_OF(s_afStatusWakuUvTbl));
-
-    m_aSprite[no].SetUV(s_afStatusWakuUvTbl[index][0],
-                        s_afStatusWakuUvTbl[index][1],
-                        s_afStatusWakuUvTbl[index][2],
-                        s_afStatusWakuUvTbl[index][3]);
-    m_aSprite[no].Resize(fW, fH);
-    m_aSprite[no].Move(fX, fY);
-    m_aSprite[no].SetOffset(1.0f, 0.0f);
-    m_aSprite[no].Draw();
-};
-
-
-void CGaugeStatus_Container::CharacterIconDisp(int32 nPlayerNo, IGamePlayer* pGameplayer, float fX, float fY)
-{
-    int32 nCharacterNum = pGameplayer->GetCharacterNum();
-    int32 nStart = 0;
-
-    if (nCharacterNum)
-    {
-        for (int32 i = 0; i < nCharacterNum; ++i)
-        {
-            nStart = nCharacterNum - i - 1;
-
-            if (pGameplayer->GetCharacterID(nStart) == pGameplayer->GetCurrentCharacterID())
-                break;
-        };
     }
-    else
-    {
-        nStart = nPlayerNo;
-    };
 
-    if (!nStart)
-        nStart = nCharacterNum;
-
-    nStart -= 1;
-
-    for (int32 i = 0; i < nCharacterNum; ++i)
-    {
-        switch (pGameplayer->GetCharacterID(nStart))
-        {
-        case PLAYERID::ID_LEO:
-        case PLAYERID::ID_SLA:
-        case PLAYERID::ID_USAGI:
-            m_aSprite[7].SetUV(0.0f, 0.0f, 1.0f, 0.25f);
-            break;
-
-        case PLAYERID::ID_RAP:
-        case PLAYERID::ID_CAS:
-        case PLAYERID::ID_HUN:
-            m_aSprite[7].SetUV(0.0f, 0.25f, 1.0f, 0.5f);
-            break;
-
-        case PLAYERID::ID_MIC:
-        case PLAYERID::ID_KAR:
-        case PLAYERID::ID_ELITE_GUARD:
-            m_aSprite[7].SetUV(0.0f, 0.5f, 1.0f, 0.75f);
-            break;
-
-        case PLAYERID::ID_DON:
-        case PLAYERID::ID_SPL:
-        case PLAYERID::ID_HOMELANDER:
-            m_aSprite[7].SetUV(0.0f, 0.75f, 1.0f, 1.0f);
-            break;
-
-        default:
-            ASSERT(false);
-            break;
-        };
-
-        if (nCharacterNum - i - 1)
-        {
-            m_aSprite[7].Resize(16.0f, 16.0f);
-            m_aSprite[7].Move(fX - 40.0f - (nCharacterNum * 8.0f),
-                              fY + 12.0f);
-        }
-        else
-        {
-            m_aSprite[7].Resize(19.2f, 19.2f);
-            m_aSprite[7].Move(fX - 40.0f - (nCharacterNum * 8.0f),
-                              fY + 11.0f);
-        };
-        
-        m_aSprite[7].Draw();
-
-        if (!nStart)
-            nStart = nCharacterNum;
-
-		fX += 8.0f;
-        --nStart;
-    };
-};
+    pGamePlayer->Release();
+    return fX - width;
+}
 
 
 void CGaugeStatus_Container::PlayerMarkerDisp(int32 nPlayerNo)
@@ -819,11 +808,11 @@ void CGaugeStatus_Container::NumDraw(int32 nFontNo, float fOfsX, float fOfsY, ui
             m_aSprite[8].SetOffset(1.0f, 0.0f);
             digitW = 12.0f;
             digitH = 14.0f;
-            spriteW = 12.0f;
-            spriteH = 16.0f;
+            spriteW = 8.5f;
+            spriteH = 12.0f;
             rasterW = 256.0f;
             stepX = 10.0f;
-            startPosY = fOfsY - 8.0f;
+            startPosY = fOfsY - 6.0f;
             startPosX = fOfsX - 5.0f - (len - 1) * 10.0f;
         }
         break;
@@ -833,11 +822,11 @@ void CGaugeStatus_Container::NumDraw(int32 nFontNo, float fOfsX, float fOfsY, ui
             m_aSprite[9].SetOffset(1.0f, 0.0f);
             digitW = 16.0f;
             digitH = 20.5f;
-            spriteW = 16.0f;
-            spriteH = 16.0f;
+            spriteW = 11.0f;
+            spriteH = 12.0f;
             rasterW = 256.0f;
             stepX = 13.0f;
-            startPosY = fOfsY - 8.0f;
+            startPosY = fOfsY - 6.0f;
             startPosX = fOfsX - 6.0f - (len - 1) * 13.0f;
         }
         break;
@@ -910,6 +899,16 @@ void CGaugeStatus_Container::NumDraw(int32 nFontNo, float fOfsX, float fOfsY, ui
         m_aSprite[nFontNo].SetAlpha(uAlpha);
         m_aSprite[nFontNo].Resize(spriteW, spriteH);
         m_aSprite[nFontNo].SetUV(u_start, 0.0f, u_end, 1.0f);
+        // Advance is smaller than the atlas cell. Keep a gutter even for solid HD glyphs.
+        if (nFontNo==8 || nFontNo==9)
+        {
+            CSprite& glyph=m_aSprite[nFontNo];
+            glyph.SetRGBA(8,6,16,uAlpha);
+            glyph.Move(posX+startPosX+0.75f,posY+startPosY+1.f);
+            glyph.Draw();
+            glyph.SetRGBA(m_digitColor[nFontNo-8]);
+            glyph.SetAlpha(uAlpha);
+        }
         m_aSprite[nFontNo].Move(posX + startPosX, posY + startPosY);
         m_aSprite[nFontNo].Draw();
 
@@ -980,6 +979,7 @@ void CGaugeStatus_Container::SetNumColor(int32 nFontNo, int32 nPlayerNo)
         { 0xFF, 0x5A, 0x00, 0xFF },
     };
 
+    if (nFontNo==8 || nFontNo==9) m_digitColor[nFontNo-8]=s_aColor[nColorNo];
     m_aSprite[nFontNo].SetRGBA(s_aColor[nColorNo]);
 };
 

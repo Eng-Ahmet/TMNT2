@@ -1,4 +1,6 @@
 #include "EnemyCharacter.hpp"
+#include "AllyMelee.hpp"
+#include "Game/System/Map/WorldMap.hpp"
 #include "CharacterCompositor.hpp"
 #include "EnemyParameter.hpp"
 #include "Enemy.hpp"
@@ -14,6 +16,7 @@
 #include "Game/System/Hit/HitAttackData.hpp"
 #include "Game/System/Hit/HitCatchData.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
+#include "System/Common/ContinueQA.hpp"
 
 
 CEnemyCharacter::CStatusSubject::CStatusSubject(CEnemyCharacter* pSubject)
@@ -183,6 +186,9 @@ CEnemyCharacter::CEnemyCharacter(ENEMYID::VALUE idEnemy)
 , m_fAllyLifeTimer(0.0f)
 , m_fAllyAttackCooldown(0.0f)
 , m_nAllyComboStep(0)
+, m_fAllySplitTimer(0.0f)
+, m_fAllySplitDuration(0.0f)
+, m_vAllySplitVel(Math::VECTOR3_ZERO)
 {
     char szName[GAMEOBJECTTYPES::GO_NAME_MAX];
     szName[0] = '\0';
@@ -318,7 +324,23 @@ void CEnemyCharacter::SetFriendlyAlly(float fLifetime /*= 12.0f*/)
     m_fAllyLifeTimer = fLifetime;
     m_fAllyAttackCooldown = 0.0f;
     m_nAllyComboStep = 0;
+    m_fAllySplitTimer = 0.0f;
+    m_fAllySplitDuration = 0.0f;
+    m_vAllySplitVel = Math::VECTOR3_ZERO;
     StopAI();
+};
+
+
+void CEnemyCharacter::SetFriendlyAllySplit(const RwV3d& rvSplitVel, float fSplitTime /*= 0.32f*/)
+{
+    m_vAllySplitVel = rvSplitVel;
+    m_fAllySplitTimer = (fSplitTime > 0.0f) ? fSplitTime : 0.0f;
+    m_fAllySplitDuration = m_fAllySplitTimer;
+    if (m_fAllySplitTimer > 0.0f)
+    {
+        Compositor().SetEnableBodyHit(false);
+        Compositor().SetVelocity(&m_vAllySplitVel);
+    };
 };
 
 
@@ -328,10 +350,57 @@ bool CEnemyCharacter::IsFriendlyAlly(void) const
 };
 
 
+bool CEnemyCharacter::IsHostileEnemy(void) const
+{
+    if (m_bFriendlyAlly)
+        return false;
+
+    if (TestFlag(ENEMYTYPES::FLAG_DEATH_STATUS))
+        return false;
+
+    if ((m_ID >= ENEMYID::NEUTRALBEGIN) && (m_ID < ENEMYID::NEUTRALEND))
+        return false;
+
+    if (m_ID == ENEMYID::ID_DUMMY)
+        return false;
+
+    ENEMYTYPES::STATUS eStatus = GetStatus();
+    if ((eStatus == ENEMYTYPES::STATUS_HIDE) ||
+        (eStatus == ENEMYTYPES::STATUS_DEATH) ||
+        (eStatus == ENEMYTYPES::STATUS_QUIT))
+        return false;
+
+    return true;
+};
+
+
 void CEnemyCharacter::Run(void)
 {
     if (!m_bRunning)
         return;
+
+    // Optional range test in UltraAudit/game only. Place one undamaged TCRI
+    // guard ahead of the hands after the melee window, then let the ordinary
+    // collision, guard and damage systems resolve it. Never set HP or outcome.
+    if (ContinueQA::Enabled() && SceneQA::Scene()==4 && SceneQA::Frame()==513 &&
+        CConfigure::CheckArg("castprobe") && !m_bFriendlyAlly &&
+        std::strcmp(Compositor().GetName(),"enemy006_0000")==0)
+    {
+        const RwV3d target={7.90f,0.f,-0.91f};
+        SetPosition(&target);
+        OUTPUT("[QA] cast target frame=%d handle=%u hp=%d pos=%.2f,%.2f,%.2f\n",
+               SceneQA::Frame(),unsigned(m_hOwner),CharacterParameter().m_feature.m_iHP,
+               target.x,target.y,target.z);
+    }
+
+    if (ContinueQA::Enabled() && SceneQA::Scene()==4 && SceneQA::Frame()%30==0)
+    {
+        RwV3d pos;
+        Compositor().GetPosition(&pos);
+        OUTPUT("[QA] actor frame=%d handle=%u name=%s pos=%.2f,%.2f,%.2f hp=%d ally=%d\n",
+               SceneQA::Frame(),unsigned(m_hOwner),Compositor().GetName(),pos.x,pos.y,pos.z,
+               CharacterParameter().m_feature.m_iHP,int(m_bFriendlyAlly));
+    }
 
     if (m_bFriendlyAlly)
     {
@@ -340,7 +409,7 @@ void CEnemyCharacter::Run(void)
         if (m_fAllyAttackCooldown > 0.0f)
             m_fAllyAttackCooldown -= dt;
 
-        if (m_fAllyLifeTimer <= 0.0f)
+        if ((m_fAllyLifeTimer <= 0.0f) || TestFlag(ENEMYTYPES::FLAG_DEATH_STATUS))
         {
             RwV3d vPos = Math::VECTOR3_ZERO;
             Compositor().GetPosition(&vPos);
@@ -353,20 +422,61 @@ void CEnemyCharacter::Run(void)
             return;
         };
 
+        if (m_fAllySplitTimer > 0.0f)
+        {
+            m_fAllySplitTimer -= dt;
+            if (m_fAllySplitTimer > 0.0f)
+            {
+                float fRatio = (m_fAllySplitDuration > 0.0f) ? (m_fAllySplitTimer / m_fAllySplitDuration) : 0.0f;
+                float fScale = 0.35f + (0.65f * fRatio);
+                RwV3d vSlideVel = { m_vAllySplitVel.x * fScale, 0.0f, m_vAllySplitVel.z * fScale };
+                Compositor().SetVelocity(&vSlideVel);
+
+                const char* pszCur = Compositor().GetMotionName();
+                if (!pszCur || std::strcmp(pszCur, "Idle") != 0)
+                    Compositor().ChangeMotion("Idle", false);
+                return;
+            };
+
+            m_fAllySplitTimer = 0.0f;
+            Compositor().SetEnableBodyHit(true);
+            Compositor().ResetVelocity();
+        };
+
         RwV3d vMyPos = Math::VECTOR3_ZERO;
         Compositor().GetPosition(&vMyPos);
 
-        // Find nearest non-ally enemy
+        const char* motion = Compositor().GetMotionName();
+        if (motion && (!std::strcmp(motion, "A") || !std::strcmp(motion, "AAC") ||
+                       !std::strcmp(motion, "B")) && !Compositor().IsMotionEnd())
+            return; // Finish the committed strike before evading or selecting a new victim.
+
         CEnemyCharacter* pBestTarget = nullptr;
-        float fBestDistSq = 999999.0f;
+        float fBestScore   = 999999.0f;
+        float fBestDistSq  = 999999.0f;
+        int32 nMyCloneOrdinal = 0;
+
         int32 nEnemyMax = CGameProperty::GetEnemyMax();
+        for (int32 i = 0; i < nEnemyMax; ++i)
+        {
+            CEnemy* ally = CGameProperty::GetEnemy(i);
+            if (!ally) continue;
+            if (&ally->Character() == this) break;
+            if (ally->Character().IsFriendlyAlly()) ++nMyCloneOrdinal;
+        }
         for (int32 i = 0; i < nEnemyMax; ++i)
         {
             CEnemy* pGE = CGameProperty::GetEnemy(i);
             if (!pGE)
                 continue;
             CEnemyCharacter* pCand = &pGE->Character();
-            if (pCand == this || pCand->IsFriendlyAlly() || pCand->TestFlag(ENEMYTYPES::FLAG_DEATH_STATUS))
+            if (!pCand->IsHostileEnemy() || pCand->TestFlag(ENEMYTYPES::FLAG_INVINCIBILITY) ||
+                pCand->Compositor().TestCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_INVINCIBILITY_TIMING))
+                continue;
+            const auto status = pCand->GetStatus();
+            if (status == ENEMYTYPES::STATUS_CAUGHT || status == ENEMYTYPES::STATUS_LIFTED ||
+                status == ENEMYTYPES::STATUS_LIFTED_WALK || status == ENEMYTYPES::STATUS_THROWN_FRONT ||
+                status == ENEMYTYPES::STATUS_THROWN_BACK)
                 continue;
 
             RwV3d vCandPos = Math::VECTOR3_ZERO;
@@ -374,8 +484,28 @@ void CEnemyCharacter::Run(void)
             float dx = vCandPos.x - vMyPos.x;
             float dz = vCandPos.z - vMyPos.z;
             float d2 = dx * dx + dz * dz;
-            if (d2 < fBestDistSq)
+
+            // Detect imminent incoming attack within 3.2m
+            const ENEMYTYPES::STATUS eCandSt = pCand->GetStatus();
+            const bool bCandAttacking = (eCandSt >= ENEMYTYPES::STATUS_ATTACK_A) &&
+                                        (eCandSt <= ENEMYTYPES::STATUS_JUMP_ATTACK);
+            if (std::fabs(vCandPos.y - vMyPos.y) > 1.0f)
+                continue;
+
+            // Slight per-clone spread bonus so 2-3 clones flank different targets naturally
+            float fDist = std::sqrt(d2);
+            float fScore = fDist + (((i + nMyCloneOrdinal) % 3) * 0.45f);
+            if (bCandAttacking && (fDist < 4.5f))
+                fScore -= 1.0f;
+
+            if (fScore < fBestScore)
             {
+                RwV3d from = vMyPos, to = vCandPos;
+                from.y += 0.8f;
+                to.y += 0.8f;
+                if (d2 > 0.0001f && CWorldMap::CheckCollisionLine(&from, &to))
+                    continue;
+                fBestScore  = fScore;
                 fBestDistSq = d2;
                 pBestTarget = pCand;
             };
@@ -387,37 +517,66 @@ void CEnemyCharacter::Run(void)
             pBestTarget->Compositor().GetPosition(&vTarPos);
             float dx = vTarPos.x - vMyPos.x;
             float dz = vTarPos.z - vMyPos.z;
-            float fDir = Math::ATan2(dx, dz);
-            Compositor().SetDirection(fDir);
+            float fTargetDir = Math::ATan2(dx, dz);
 
-            if (fBestDistSq <= (2.3f * 2.3f))
+            // Smooth ELITE_GUARD directional tracking (no instant 180-deg jitter)
+            float fCurDir = Compositor().GetDirection();
+            float fDiff = fTargetDir - fCurDir;
+            while (fDiff >  MATH_PI) fDiff -= MATH_PI2;
+            while (fDiff < -MATH_PI) fDiff += MATH_PI2;
+            const float turnNeeded = fDiff;
+            const float fMaxTurn = dt * 10.0f;
+            if (fDiff >  fMaxTurn) fDiff =  fMaxTurn;
+            if (fDiff < -fMaxTurn) fDiff = -fMaxTurn;
+            Compositor().SetDirection(fCurDir + fDiff);
+
+            const float remaining = turnNeeded - fDiff;
+            const float dy = vTarPos.y - vMyPos.y;
+            const float vy = Compositor().GetVelocity().y;
+            // Sidestep only during recovery, after the previous clip has finished.
+            const auto targetStatus = pBestTarget->GetStatus();
+            if (m_fAllyAttackCooldown > 0.15f && fBestDistSq <= 3.2f * 3.2f &&
+                targetStatus >= ENEMYTYPES::STATUS_ATTACK_A && targetStatus <= ENEMYTYPES::STATUS_JUMP_ATTACK)
             {
-                Compositor().ResetVelocity();
-                if (m_fAllyAttackCooldown <= 0.0f)
-                {
-                    static const char* s_apszAllyMoves[4] = { "A", "AA", "AAA", "B" };
-                    Compositor().ChangeMotion(s_apszAllyMoves[m_nAllyComboStep % 4], true);
-                    ++m_nAllyComboStep;
-                    m_fAllyAttackCooldown = 0.55f;
-                };
-            }
-            else if (m_fAllyAttackCooldown <= 0.0f)
-            {
-                RwV3d vVel = { 0.0f, 0.0f, 6.2f };
-                Compositor().RotateVectorByDirection(&vVel, &vVel);
-                Compositor().SetVelocity(&vVel);
-                const char* pszCur = Compositor().GetMotionName();
-                if (!pszCur || std::strcmp(pszCur, "Run") != 0)
+                const float side = (nMyCloneOrdinal & 1) ? -1.0f : 1.0f;
+                const float angle = fTargetDir + side * MATH_PI * 0.55f;
+                RwV3d evade = { std::sin(angle) * 7.0f, vy, std::cos(angle) * 7.0f };
+                Compositor().SetVelocity(&evade);
+                if (!motion || std::strcmp(motion, "Run"))
                     Compositor().ChangeMotion("Run", false);
-            };
+                return;
+            }
+            if (fBestDistSq > AllyMelee::Reach * AllyMelee::Reach && std::fabs(remaining) < 0.8f)
+            {
+                const float speed = Clamp((std::sqrt(fBestDistSq) - 1.25f) * 6.0f, 0.0f, 7.0f);
+                RwV3d velocity = { std::sin(fTargetDir) * speed, vy, std::cos(fTargetDir) * speed };
+                Compositor().SetVelocity(&velocity);
+                if (!motion || std::strcmp(motion, "Run"))
+                    Compositor().ChangeMotion("Run", false);
+                return;
+            }
+
+            if (m_fAllyAttackCooldown <= 0.0f && AllyMelee::CanStrike(fBestDistSq, dy, remaining))
+            {
+                RwV3d stop = { 0.0f, vy, 0.0f };
+                Compositor().SetVelocity(&stop);
+                // enemy076 AAC has no weapon hit windows for a clone.
+                static const char* moves[] = { "A", "B" };
+                const char* move = moves[(m_nAllyComboStep + nMyCloneOrdinal) % 2];
+                Compositor().ChangeMotion(move, true);
+                ++m_nAllyComboStep;
+                m_fAllyAttackCooldown = 0.62f;
+                OUTPUT("[DBG][AllyStrike] %s dist=%.2f dy=%.2f turn=%.2f actor=%u target=%u\n",
+                       move, std::sqrt(fBestDistSq), dy, remaining, Compositor().GetHandle(),
+                       pBestTarget->Compositor().GetHandle());
+                return;
+            }
         }
-        else
-        {
-            Compositor().ResetVelocity();
-            const char* pszCur = Compositor().GetMotionName();
-            if (!pszCur || std::strcmp(pszCur, "Idle") != 0)
-                Compositor().ChangeMotion("Idle", false);
-        };
+
+        RwV3d stop = { 0.0f, Compositor().GetVelocity().y, 0.0f };
+        Compositor().SetVelocity(&stop);
+        if (!motion || std::strcmp(motion, "Idle"))
+            Compositor().ChangeMotion("Idle", false);
         return;
     };
 
@@ -638,6 +797,11 @@ void CEnemyCharacter::OnMessageCatchAttack(CHitAttackData* pAttack)
 
 void CEnemyCharacter::OnMessageAttackResult(CHitCatchData* pCatch)
 {
+    if (m_bFriendlyAlly)
+        OUTPUT("[DBG][AllyContact] actor=%u target=%u result=%d hit=%d\n",
+               Compositor().GetHandle(), pCatch->GetObjectHandle(), int(pCatch->GetResult()),
+               int(pCatch->GetResult() == CHitCatchData::RESULT_HIT));
+
     if (pCatch->GetResult() == CHitCatchData::RESULT_GUARDIMPACT)
         SetStatus(ENEMYTYPES::STATUS_COUNTERACT);
 };
@@ -839,12 +1003,20 @@ CHARACTERTYPES::ATTACKRESULTTYPE CEnemyCharacter::OnDamage(CCharacterAttackCalcu
         } while (!fSetCompleted);
     };
 
+    if (ContinueQA::Enabled())
+    {
+        auto* attacker=rCalc.GetAttack().GetObject();
+        OUTPUT("[QA] contact frame=%d handle=%u attacker=%s power=%d outcome=%d source=%u\n",
+               SceneQA::Frame(),unsigned(m_hOwner),attacker ? attacker->GetName() : "?",
+               rCalc.GetAttack().GetPower(),int(attackResult),attacker ? unsigned(attacker->GetHandle()) : 0u);
+    }
     return attackResult;
 };
 
 
 void CEnemyCharacter::OnMessageReceivedDamage(int32 iAmount)
 {
+    const int before=CharacterParameter().m_feature.m_iHP;
     if (CharacterParameter().m_feature.m_iHP <= iAmount)
     {
         CharacterParameter().m_feature.m_iHP = 0;
@@ -891,8 +1063,15 @@ void CEnemyCharacter::OnMessageReceivedDamage(int32 iAmount)
         CharacterParameter().m_feature.m_iHP -= iAmount;
     };
 
-    CEnemy* pOwner = static_cast<CEnemy*>(CGameObjectManager::GetObject(m_hOwner));
-    CGameEvent::SetEnemyDamaged(pOwner, CharacterParameter().m_feature.m_iHP);
+    if (ContinueQA::Enabled())
+        OUTPUT("[QA] damage frame=%d handle=%u name=%s requested=%d before=%d after=%d ally=%d\n",
+               SceneQA::Frame(),unsigned(m_hOwner),Compositor().GetName(),iAmount,before,
+               CharacterParameter().m_feature.m_iHP,int(m_bFriendlyAlly));
+    if (!m_bFriendlyAlly)
+    {
+        CEnemy* pOwner = static_cast<CEnemy*>(CGameObjectManager::GetObject(m_hOwner));
+        CGameEvent::SetEnemyDamaged(pOwner, CharacterParameter().m_feature.m_iHP);
+    };
 };
 
 

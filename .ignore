@@ -6,6 +6,7 @@
 /UltraAudit/baseline/
 /UltraAudit/game/
 /Phase1/
+/archives/
 *.obj
 *.pdb
 *.log

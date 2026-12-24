@@ -6,6 +6,7 @@
 #include "Game/System/Misc/Gamepad.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
 #include "System/Common/Controller.hpp"
+#include "System/Common/SceneQA.hpp"
 
 
 /*static*/ CPlayer* CPlayer::New(int32 nNo, int32 nControllerNo)
@@ -73,6 +74,31 @@ void CPlayer::Run(void)
 {
     if (m_bSleep)
         return;
+
+    if (m_nNo==0 && SceneQA::Faces() && SceneQA::Scene()==4)
+    {
+        // Use the ordinary character change path with no switch flash.
+        auto& run=SceneQA::Face();
+        if (SceneQA::Frame()<325 || run.slot>=4 || !IsEnableCharacterChanging())
+            return;
+        const int expected=SceneQA::FaceRow()*4+run.slot;
+        if (run.slot>=m_nNumCharacter || int(GetCharacterID(run.slot))!=expected)
+        {
+            OUTPUT("[QA] wrong roster row=%d slot=%d actual=%d expected=%d\n",SceneQA::FaceRow(),
+                run.slot,run.slot<m_nNumCharacter ? int(GetCharacterID(run.slot)) : -1,expected);
+            run.invalidRoster=true;
+            return;
+        }
+        const auto id=GetCharacterID(run.slot);
+        if (GetCurrentCharacterID()!=id)
+        {
+            SetCurrentCharacter(id,false);
+            run.settled=0;
+        }
+        run.id=int(GetCurrentCharacterID());
+        ++run.settled;
+        return;
+    }
     
     if (IsEnableCharacterChanging())
     {

@@ -1062,3 +1062,17 @@ bool CThrowingGimmick::isPlayerEnableLift(const CGameObject* pGameObject)
     return (m_fTimerPlayerRideOnJudge > CGameProperty::GetElapsedTime());
 };
 
+
+float CThrowingGimmick::GetLiftRadius(void) const
+{
+    return (m_pKindinfo ? m_pKindinfo->m_fRadius : 0.7f);
+};
+
+
+void CThrowingGimmick::SetThrowOrigin(const RwV3d& rvPos)
+{
+    if (m_pThrowingMove)
+        m_pThrowingMove->SetPosition(&rvPos);
+    m_model.SetPosition(&rvPos);
+};
+

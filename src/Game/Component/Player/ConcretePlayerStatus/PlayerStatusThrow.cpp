@@ -9,6 +9,7 @@
 #include "Game/Component/Player/PlayerTracer.hpp"
 #include "Game/Component/Player/PlayerUtil.hpp"
 #include "Game/Component/Player/CarryConfig.hpp"
+#include "Game/Component/Gimmick/ConcreteGimmick/ThrowingGimmick.hpp"
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/System/Hit/HitCatchData.hpp"
 #include "Game/System/Hit/HitAttackData.hpp"
@@ -28,25 +29,30 @@ namespace PlayerStatus
     void CLiftChallenge::OnAttach(void)
     {
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::LIFT_CHALLENGE);
+        if (CarryConfig::Find(Character().GetID()))
+        {
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.4f);
+        };
     };
 
 
     void CLiftChallenge::OnDetach(void)
     {
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().LiftInfo().m_bLiftSuccess = false;
     };
 
 
     void CLiftChallenge::OnRun(void)
     {
-        //  Usagi / Elite Guard: their original rigs have no Nage* motion, so no motion carries the
-        //  THROW-type hit data a gimmick needs to be grabbed. Engine-level substitute: a short
-        //  catch sphere in front of the character, active during the first 0.5 s of the grab motion.
-        //  (Shredder and Hun keep the data of their own native Nage1 motion.)
-        const PLAYERID::VALUE idChr = Character().GetID();
-        if (((idChr == PLAYERID::ID_USAGI) || (idChr == PLAYERID::ID_ELITE_GUARD)) &&
+        //  Expansion characters (Shredder, Usagi, Elite Guard, Hun): use a consistent, reliable
+        //  front STATUS_THROW catch sphere targeting BOTH enemies/Fugitoid and throwable gimmicks,
+        //  while raw boss-motion hit spheres are suppressed in CalcAttackPower().
+        const CarryConfig::ENTRY* pCarry = CarryConfig::Find(Character().GetID());
+        if (pCarry &&
             !Character().LiftInfo().m_bLiftSuccess &&
-            (Character().GetMotionTime() <= 0.5f))
+            (StateMachine().GetStatusDuration() <= 0.35f))
         {
             RwV3d vBody = Math::VECTOR3_ZERO;
             Character().GetBodyPosition(&vBody);
@@ -56,16 +62,16 @@ namespace PlayerStatus
 
             RwSphere sphere;
             Math::Vec3_Add(&sphere.center, &vBody, &vOffset);
-            sphere.radius = 0.8f;
+            sphere.radius = 0.85f;
 
             CHitAttackData hitAttack;
             hitAttack.SetObject(Character().GetHandle());
             hitAttack.SetObjectPos(&vBody);
             hitAttack.SetShape(CHitAttackData::SHAPE_SPHERE);
             hitAttack.SetSphere(&sphere);
-            hitAttack.SetPower(0);
+            hitAttack.SetPower(20);
             hitAttack.SetStatus(CHitAttackData::STATUS_THROW);
-            hitAttack.SetTarget(CHitAttackData::TARGET_GIMMICK);
+            hitAttack.SetTarget(CHitAttackData::TARGET_ENEMY_GIMMICK);
             CHitAttackManager::RegistAttack(&hitAttack);
         };
 
@@ -109,7 +115,7 @@ namespace PlayerStatus
             };
         };
 
-        if (Character().IsMotionEnd())
+        if (Character().IsMotionEnd() || (pCarry && (StateMachine().GetStatusDuration() >= 0.42f)))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -184,12 +190,14 @@ namespace PlayerStatus
     {
         if (Throw::SendPositionCommon(Character()))
         {
-            if (Character().IsMotionEnd())
+            const bool bExpansion = (CarryConfig::Find(Character().GetID()) != nullptr);
+            const bool bDone = bExpansion
+                             ? (StateMachine().GetStatusDuration() >= 0.18f)
+                             : Character().IsMotionEnd();
+            if (bDone)
             {
                 Character().LiftInfo().m_bMissThrow = false;
-                
-                if (Character().IsMotionEnd())
-                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_LIFT);
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_LIFT);
             };
         };
     };
@@ -271,10 +279,38 @@ namespace PlayerStatus
     void CThrow::OnAttach(void)
     {
         Character().ResetVelocity();
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::THROW);
+        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::THROW, true);
+
+        const CarryConfig::ENTRY* pCarry = CarryConfig::Find(Character().GetID());
+        if (pCarry)
+        {
+            // Lock facing direction & model rotation during throw so character never rotates unexpectedly
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_DIRECTION | CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.5f);
+            CGameSound::PlayAttackSE(m_pPlayerChr);
+        };
 
         CGameObject* pLiftObj = CGameObjectManager::GetObject(Character().LiftInfo().m_szLiftObjectName);
         ASSERT(pLiftObj);
+
+        if (pCarry && pLiftObj && (pLiftObj->GetType() == GAMEOBJECTTYPE::GIMMICK))
+        {
+            // Center the gimmick's physics collision origin straight along the character's forward
+            // facing axis before launching so thrown objects fly accurately along the aim line.
+            CGimmick* pGimmick = static_cast<CGimmick*>(pLiftObj);
+            if ((pGimmick->GetID() == GIMMICKID::ID_N_THROW) ||
+                (pGimmick->GetID() == GIMMICKID::ID_N_ITEMBX))
+            {
+                RwV3d vOrigin = *Character().GetModel()->GetBonePositionFromID(pCarry->m_idHeadBone);
+                RwV3d vFwd = { 0.0f, 0.0f, 0.45f };
+                Character().RotateVectorByDirection(&vFwd, &vFwd);
+                vOrigin.x += vFwd.x;
+                vOrigin.y += pCarry->m_fGimmickAboveHead + 0.35f;
+                vOrigin.z += vFwd.z;
+                static_cast<CThrowingGimmick*>(pGimmick)->SetThrowOrigin(vOrigin);
+            };
+        };
 
         RwV3d vArc = { 0.0f, 1.0f, 1.0f };
         Character().RotateVectorByDirection(&vArc, &vArc);
@@ -288,13 +324,16 @@ namespace PlayerStatus
 
     void CThrow::OnDetach(void)
     {
-        ;
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL |
+                                       CHARACTERTYPES::FLAG_FIXED_DIRECTION |
+                                       CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
     };
 
 
     void CThrow::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        const bool bExpansion = (CarryConfig::Find(Character().GetID()) != nullptr);
+        if (Character().IsMotionEnd() || (bExpansion && (StateMachine().GetStatusDuration() >= 0.42f)))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -304,15 +343,39 @@ namespace PlayerStatus
     //
 
 
-    DEFINE_ENABLED_STATUS_FOR(CThrowBack, { PLAYERTYPES::STATUS_LIFT_CHALLENGE,
+    DEFINE_ENABLED_STATUS_FOR(CThrowBack, { PLAYERTYPES::STATUS_LIFT,
+                                            PLAYERTYPES::STATUS_LIFT_WALK,
+                                            PLAYERTYPES::STATUS_LIFT_CHALLENGE,
                                             PLAYERTYPES::STATUS_ATTACK_AAC });
 
 
     void CThrowBack::OnAttach(void)
     {
         Character().ResetVelocity();
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::THROW_BACK);
-        Character().SetEnableBodyHit(false);
+        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::THROW_BACK, true);
+        // An already carried enemy needs an explicit release. Counters use CATCH instead.
+        const auto previous = Character().GetStatusPrev();
+        if (previous == PLAYERTYPES::STATUS_LIFT || previous == PLAYERTYPES::STATUS_LIFT_WALK)
+        {
+            CGameObject* held = CGameObjectManager::GetObject(Character().LiftInfo().m_szLiftObjectName);
+            if (held)
+            {
+                RwV3d arc = { 0.0f, 0.8f, -1.0f };
+                Character().RotateVectorByDirection(&arc, &arc);
+                Math::Vec3_Normalize(&arc, &arc);
+                CGameObjectManager::SendMessage(held, CHARACTERTYPES::MESSAGEID_THROW, &arc);
+                CGameEvent::SetPlayerTechnicalAction(Character().GetPlayerNo(), GAMETYPES::TECACT_THROW);
+                OUTPUT("[DBG][BackThrow] %s arc=(%.2f,%.2f,%.2f)\n", Character().GetName(), arc.x, arc.y, arc.z);
+            }
+        }
+        else
+            Character().SetEnableBodyHit(false);
+        if (CarryConfig::Find(Character().GetID()))
+        {
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_DIRECTION | CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.4f);
+        };
 
         PlayerUtil::CallVoiceOfBackThrow(m_pPlayerChr);
     };
@@ -320,13 +383,17 @@ namespace PlayerStatus
 
     void CThrowBack::OnDetach(void)
     {
+        Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL |
+                                       CHARACTERTYPES::FLAG_FIXED_DIRECTION |
+                                       CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
         Character().SetEnableBodyHit(true);
     };
 
 
     void CThrowBack::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        const bool bExpansion = (CarryConfig::Find(Character().GetID()) != nullptr);
+        if (Character().IsMotionEnd() || (bExpansion && (StateMachine().GetStatusDuration() >= 0.50f)))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -770,16 +837,34 @@ namespace PlayerStatus
             const CarryConfig::ENTRY* pCarry = CarryConfig::Find(rPlayerChr.GetID());
             if (pCarry)
             {
-                //  expansion character: anchor on own head bone (see CarryConfig.hpp)
+                //  Expansion character: anchor over own head bone.
+                //  CThrowingGimmick rotates carried objects -90 deg around Z so their +Y height
+                //  extends along local +X (character LEFT) by ~2 * radius, and adds +fOffsetH to Y.
+                //  Offsetting the anchor along local -X (character RIGHT) by the gimmick's radius
+                //  replicates the Turtle right-hand (bone 3) anchor and centers every object overhead.
                 RwV3d vLiftPos = *pModel->GetBonePositionFromID(pCarry->m_idHeadBone);
-                vLiftPos.y += pCarry->m_fAboveHeadBone;
-                liftinfo.m_vPosition = vLiftPos;
+                if (pLiftObj->GetType() == GAMEOBJECTTYPE::GIMMICK)
+                {
+                    float fHalfLen = 0.70f;
+                    CGimmick* pGimmick = static_cast<CGimmick*>(pLiftObj);
+                    if ((pGimmick->GetID() == GIMMICKID::ID_N_THROW) ||
+                        (pGimmick->GetID() == GIMMICKID::ID_N_ITEMBX))
+                    {
+                        fHalfLen = static_cast<CThrowingGimmick*>(pGimmick)->GetLiftRadius() * 0.90f;
+                    };
 
-                static int32 s_nCarryLog = 0;
-                if ((s_nCarryLog++ % 60) == 0)
-                    OUTPUT("[DBG][Carry] %s head=(%.2f,%.2f,%.2f) anchorY=%.2f hand3Y=%.2f obj=%s\n",
-                           rPlayerChr.GetName(), vLiftPos.x, vLiftPos.y - pCarry->m_fAboveHeadBone, vLiftPos.z,
-                           vLiftPos.y, pModel->GetBonePositionFromID(3)->y, rPlayerChr.LiftInfo().m_szLiftObjectName);
+                    RwV3d vRightLocal = { -fHalfLen, 0.0f, 0.0f };
+                    RwV3d vRightWorld = Math::VECTOR3_ZERO;
+                    rPlayerChr.RotateVectorByDirection(&vRightWorld, &vRightLocal);
+                    vLiftPos.x += vRightWorld.x;
+                    vLiftPos.z += vRightWorld.z;
+                    vLiftPos.y += pCarry->m_fGimmickAboveHead;
+                }
+                else
+                {
+                    vLiftPos.y += pCarry->m_fAboveHeadBone;
+                };
+                liftinfo.m_vPosition = vLiftPos;
             }
             else
             {
@@ -811,7 +896,8 @@ namespace PlayerStatus
 			vDltPos.y = 0.0f;
 
 			float fDist = Math::Vec3_Length(&vDltPos);
-            if (fDist <= 0.8f)
+            const float fMaxLiftDist = pCarry ? 1.25f : 0.8f;
+            if (fDist <= fMaxLiftDist)
             {
                 CGameObjectManager::SendMessage(pLiftObj, CHARACTERTYPES::MESSAGEID_LIFT, &liftinfo);
                 return true;

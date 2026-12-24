@@ -1,15 +1,21 @@
 #pragma once
 
+#include "ExpansionCombatSystem.hpp"
+#include "CombatTiming.hpp"
+#include "Game/System/Map/WorldMap.hpp"
 #include "Game/Component/Enemy/Enemy.hpp"
 #include "Game/Component/Enemy/EnemyCharacter.hpp"
 #include "Game/Component/Enemy/CharacterCompositor.hpp"
 #include "Game/Component/Effect/MagicManager.hpp"
 #include "Game/Component/Effect/MagicID.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
+#include "Game/Component/GameMain/GamePlayer.hpp"
 #include "Game/Component/Player/PlayerCharacter.hpp"
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/ConcretePlayerStatus/PlayerStatusAttack.hpp"
 #include "Game/Component/Module/AccumulateModule.hpp"
+#include "Game/System/Hit/HitAttackData.hpp"
+#include "Game/System/Hit/HitAttackManager.hpp"
 #include "Game/System/Model/Model.hpp"
 #include "Game/System/Sound/GameSound.hpp"
 
@@ -42,12 +48,46 @@ namespace BossAbilityUtil
         BOSSLOG("%s: status=%d motion=%s t=%.2f/%.2f", pszTag, static_cast<int>(rChr.GetStatus()),
                 rChr.GetMotionName(), rChr.GetMotionTime(), rChr.GetMotionEndTime());
     };
+
+    // Definitive ELITE_GUARD movement standard shared by all expansion characters:
+    // fast, smooth, fluid running, turning, dodging, and aerial responsiveness.
+    inline void ApplyEliteGuardMovementStandard(PLAYERTYPES::FEATURE& rFeature)
+    {
+        rFeature.m_fWalkMoveSpeed       = 2.8f;
+        rFeature.m_fLiftWalkMoveSpeed   = 4.2f;
+        rFeature.m_fRunMoveSpeed        = 7.0f;
+        rFeature.m_fDashMoveSpeed       = 17.5f;
+        rFeature.m_fDashTime            = 0.20f;
+        rFeature.m_fJumpInitializeSpeed = 7.6f;
+        rFeature.m_fAerialMoveSpeed     = 5.8f;
+        rFeature.m_fAerialAcceleration  = 12.5f;
+    };
+
+    // Allows quick-tap D (energy level 0) to chain directly into F -> F (D -> F -> F mixup)
+    // once mixup combos are unlocked and the attack's follow-up window opens.
+    inline bool TryChainTapDToAttackA(CPlayerCharacter& rChr,
+                                      CPlayerStateMachine& rSM,
+                                      bool bWindowOpen)
+    {
+        if (!bWindowOpen)
+            return false;
+
+        if (!ExpansionCombat::IsMixupComboUnlocked(rChr.GetPlayerNo()))
+            return false;
+
+        if (!rChr.TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A))
+            return false;
+
+        rChr.ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
+        rSM.ChangeStatus(PLAYERTYPES::STATUS_ATTACK_A);
+        return true;
+    };
 };
 
 namespace BossAbilityUtil
 {
     // Distinct living, non-ally enemies sorted by distance on the XZ plane (nearest first).
-    inline int32 FindNearestEnemies(const RwV3d* pvFrom, RwV3d* pvOut, int32 nMaxOut, float fMaxDist)
+    inline int32 FindNearestEnemies(const RwV3d* pvFrom, RwV3d* pvOut, int32 nMaxOut, float fMaxDist, const RwV3d* facing = nullptr)
     {
         float afDistSq[8];
         RwV3d avPos[8];
@@ -66,7 +106,7 @@ namespace BossAbilityUtil
                 continue;
 
             CEnemyCharacter* pChr = &pEnemy->Character();
-            if (pChr->IsFriendlyAlly() || pChr->TestFlag(ENEMYTYPES::FLAG_DEATH_STATUS))
+            if (!pChr->IsHostileEnemy())
                 continue;
 
             RwV3d vPos = Math::VECTOR3_ZERO;
@@ -77,6 +117,17 @@ namespace BossAbilityUtil
             const float d2 = (dx * dx) + (dz * dz);
             if (d2 > fMaxSq)
                 continue;
+
+            if (facing)
+            {
+                if (!CombatTiming::RushTarget(d2, dx * facing->x + dz * facing->z, vPos.y - pvFrom->y))
+                    continue;
+                RwV3d from = *pvFrom, to = vPos;
+                from.y += 0.8f;
+                to.y += 0.8f;
+                if (CWorldMap::CheckCollisionLine(&from, &to))
+                    continue;
+            }
 
             // insertion into the sorted list
             int32 at = nFound;
@@ -171,12 +222,26 @@ namespace BossAbilityUtil
         , m_step(0)
         , m_fTimer(0.0f)
         , m_fMoveLimit(-1.0f)
+        , m_bActivated(false)
         {
             ;
         };
 
         virtual void OnAttach(void) override
         {
+            // Enforce real limited R-key ammunition synchronized with the player's HUD counter.
+            IGamePlayer* pGamePlr = CGameProperty::Player(Character().GetPlayerNo());
+            if (!pGamePlr || (pGamePlr->GetShurikenNum() <= 0))
+            {
+                m_bActivated = false;
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+                return;
+            };
+
+            m_bActivated = true;
+            pGamePlr->AddShurikenNum(-1);
+            Character().SetPlayerFlag(PLAYERTYPES::FLAG_DISABLE_THROW_KNIFE);
+
             m_step = -1;
             Character().ResetAcceleration();
             Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
@@ -187,6 +252,7 @@ namespace BossAbilityUtil
 
         virtual void OnDetach(void) override
         {
+            Character().ClearPlayerFlag(PLAYERTYPES::FLAG_DISABLE_THROW_KNIFE);
             Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
             Character().ResetVelocity();
             PlayerStatus::CAttackKnife::OnDetach();
@@ -194,13 +260,20 @@ namespace BossAbilityUtil
 
         virtual void OnRun(void) override
         {
+            if (!m_bActivated || (m_step < 0) || (m_step >= m_nSteps))
+            {
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+                return;
+            };
+
             m_fTimer += CGameProperty::GetElapsedTime();
 
             const BOSSCHAINSTEP& rStep = m_pSteps[m_step];
 
+            const bool wall = Character().GetCollisionWall()->m_bHit;
             if (rStep.m_fSpeed > 0.0f)
             {
-                const bool bMoving = (m_fTimer >= rStep.m_fMoveDelay) &&
+                const bool bMoving = !wall && (m_fTimer >= rStep.m_fMoveDelay) &&
                                      ((m_fMoveLimit < 0.0f) || (m_fTimer <= (rStep.m_fMoveDelay + m_fMoveLimit)));
                 if (bMoving)
                 {
@@ -214,7 +287,14 @@ namespace BossAbilityUtil
                 };
             };
 
-            const bool bEnd = ((m_fTimer > 0.03f) && Character().IsMotionEnd()) || (m_fTimer > 3.0f);
+            const bool bDashDone = (rStep.m_fMoveTime == 0.0f) &&
+                                   ((m_step + 1) < m_nSteps) &&
+                                   (wall || m_fTimer >= (rStep.m_fMoveDelay + m_fMoveLimit));
+            // Elite Guard's Run loop ends by distance. IsMotionEnd expects a one-shot.
+            const bool loop = Character().GetID() == PLAYERID::ID_ELITE_GUARD &&
+                              std::strcmp(rStep.m_pszMotion, "Run") == 0;
+            const bool bEnd = bDashDone || (!loop && m_fTimer > 0.03f && Character().IsMotionEnd())
+                              || (m_fTimer > 3.0f);
             if (bEnd)
             {
                 if ((m_step + 1) < m_nSteps)
@@ -243,14 +323,29 @@ namespace BossAbilityUtil
                 Character().GetPosition(&vMe);
 
                 RwV3d vEnemy = Math::VECTOR3_ZERO;
-                if (FindNearestEnemy(&vMe, &vEnemy, 12.0f))
+                RwV3d facing = Math::VECTOR3_ZERO;
+                Character().RotateVectorByDirection(&facing, &Math::VECTOR3_AXIS_Z);
+                if (FindNearestEnemies(&vMe, &vEnemy, 1, 12.0f, &facing))
                 {
                     const float dx = vEnemy.x - vMe.x;
                     const float dz = vEnemy.z - vMe.z;
-                    Character().SetDirection(Math::ATan2(dx, dz));
+                    float fDist = std::sqrt((dx * dx) + (dz * dz));
 
-                    float fTime = std::sqrt((dx * dx) + (dz * dz)) / rStep.m_fSpeed;
-                    m_fMoveLimit = Clamp(fTime, 0.12f, 0.70f);
+                    // Only assist aim toward targets in front of the character (never flip 180 deg backward!).
+                    RwV3d vFront = Math::VECTOR3_ZERO;
+                    Character().RotateVectorByDirection(&vFront, &Math::VECTOR3_AXIS_Z);
+                    const float fDot = (fDist > 0.01f) ? (((dx * vFront.x) + (dz * vFront.z)) / fDist) : 1.0f;
+
+                    if (fDot >= 0.35f)
+                    {
+                        Character().SetDirection(Math::ATan2(dx, dz));
+                        float fStopDist = ((m_step + 1) < m_nSteps) ? 1.1f : 0.0f;
+                        m_fMoveLimit = CombatTiming::RushTime(fDist, fStopDist, rStep.m_fSpeed);
+                    }
+                    else
+                    {
+                        m_fMoveLimit = 0.25f;
+                    };
                 }
                 else
                 {
@@ -274,5 +369,167 @@ namespace BossAbilityUtil
         int32                   m_step;
         float                   m_fTimer;
         float                   m_fMoveLimit;
+        bool                    m_bActivated;
+    };
+
+
+    //
+    //  Unified airborne jump-attack status for all expansion characters:
+    //   - Preserves upward jump velocity when attacking while rising (never cancels the jump)
+    //   - Synchronized single-hit-per-target airborne hit sphere (deduplicated via CHitAttackManager)
+    //   - Smoothly returns to STATUS_AERIAL if the attack finishes while still high in the air
+    //   - Ground-contact safety check prevents ever getting stuck in air
+    //
+    class CExpansionAttackJump : public CStatus
+    {
+    public:
+        CExpansionAttackJump(const char* pszMotion,
+                             float fForwardSpeed,
+                             float fFallBoost,
+                             int32 nAirDamage,
+                             float fMotionSpeed = 1.15f)
+        : m_pszMotion(pszMotion)
+        , m_fForwardSpeed(fForwardSpeed)
+        , m_fFallBoost(fFallBoost)
+        , m_nAirDamage(nAirDamage)
+        , m_fMotionSpeed(fMotionSpeed)
+        , m_fTimer(0.0f)
+        {
+            ;
+        };
+
+        virtual bool IsEnableChangeStatus(PLAYERTYPES::STATUS status) override
+        {
+            PLAYERTYPES::STATUS aStatusArray[] =
+            {
+                PLAYERTYPES::STATUS_JUMP,
+                PLAYERTYPES::STATUS_JUMP_2ND,
+                PLAYERTYPES::STATUS_JUMP_WALL,
+                PLAYERTYPES::STATUS_AERIAL,
+                PLAYERTYPES::STATUS_AERIAL_MOVE,
+            };
+            return IsWithinStatusFromArray(status, aStatusArray, COUNT_OF(aStatusArray));
+        };
+
+        virtual void OnAttach(void) override
+        {
+            m_fTimer = 0.0f;
+
+            Character().ChangeMotion(m_pszMotion, true);
+            // The two plunges follow vertical velocity, including Hun's paused JAttack2.
+            if (TracksDescent())
+            {
+                Character().StopMotion();
+                Character().SetAerialMotionTime(Character().Feature().m_fJumpInitializeSpeed);
+            }
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(m_fMotionSpeed);
+
+            RwV3d vCurVel = Math::VECTOR3_ZERO;
+            Character().GetVelocity(&vCurVel);
+
+            const float fCurHoriz = std::sqrt((vCurVel.x * vCurVel.x) + (vCurVel.z * vCurVel.z));
+            const float fFwd = (fCurHoriz > m_fForwardSpeed) ? fCurHoriz : m_fForwardSpeed;
+
+            RwV3d vVelocity = { 0.0f, 0.0f, fFwd };
+            Character().RotateVectorByDirection(&vVelocity, &vVelocity);
+
+            if (vCurVel.y > 0.0f)
+                vVelocity.y = vCurVel.y;
+            else
+                vVelocity.y = Clamp(vCurVel.y - m_fFallBoost, -7.5f, 0.0f);
+
+            Character().SetVelocity(&vVelocity);
+            Character().ResetAcceleration();
+
+            CHARACTERTYPES::FLAG cflag = CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION
+                                       | CHARACTERTYPES::FLAG_CLAMP_VELOCITY_XZ
+                                       | CHARACTERTYPES::FLAG_CANCEL_GRAVITY;
+            Character().ClearCharacterFlag(cflag);
+            Character().SetPlayerFlag(PLAYERTYPES::FLAG_AERIAL_STATUS);
+
+            CGameSound::PlayAttackSE(m_pPlayerChr);
+        };
+
+        bool TracksDescent()
+        {
+            return Character().GetID() == PLAYERID::ID_HUN ||
+                   Character().GetID() == PLAYERID::ID_HOMELANDER;
+        }
+
+        virtual void OnDetach(void) override
+        {
+            BOSSLOG("Air end %s motion=%s t=%.3f/%.3f elapsed=%.3f", Character().GetName(),
+                    Character().GetMotionName(), Character().GetMotionTime(), Character().GetMotionEndTime(), m_fTimer);
+            Character().ClearMotionCtrlTime();
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_CANCEL_GRAVITY);
+        };
+
+        virtual void OnRun(void) override
+        {
+            m_fTimer += CGameProperty::GetElapsedTime();
+
+            const CCharacter::COLLISIONWALLINFO* pWallInfo = Character().GetCollisionWall();
+            ASSERT(pWallInfo);
+            if (pWallInfo->m_bHit)
+            {
+                RwV3d vVelocity = Math::VECTOR3_ZERO;
+                Character().GetVelocity(&vVelocity);
+                vVelocity.x = 0.0f;
+                vVelocity.z = 0.0f;
+                Character().SetVelocity(&vVelocity);
+            };
+
+            const CCharacter::COLLISIONGROUNDINFO* pGroundInfo = Character().GetCollisionGround();
+            RwV3d velocity = Math::VECTOR3_ZERO;
+            Character().GetVelocity(&velocity);
+            if (CombatTiming::Landed(pGroundInfo && pGroundInfo->m_bHit, velocity.y, m_fTimer))
+            {
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_TOUCHDOWN);
+                return;
+            };
+
+            if (TracksDescent())
+                Character().SetAerialMotionTime(Character().Feature().m_fJumpInitializeSpeed);
+
+            const float fMotionEnd   = Character().GetMotionEndTime();
+            if (CombatTiming::AirHitActive(m_fTimer,Character().GetMotionTime(),fMotionEnd,TracksDescent()))
+            {
+                RwV3d vBody = Math::VECTOR3_ZERO;
+                Character().GetBodyPosition(&vBody);
+
+                RwV3d vOffset = { 0.0f, -0.15f, 0.85f };
+                Character().RotateVectorByDirection(&vOffset, &vOffset);
+
+                RwSphere sphere;
+                Math::Vec3_Add(&sphere.center, &vBody, &vOffset);
+                sphere.radius = 1.05f;
+
+                CHitAttackData hitAttack;
+                hitAttack.SetObject(Character().GetHandle());
+                hitAttack.SetObjectPos(&vBody);
+                hitAttack.SetShape(CHitAttackData::SHAPE_SPHERE);
+                hitAttack.SetSphere(&sphere);
+                hitAttack.SetAttackNo(0);
+                hitAttack.SetMotion(Character().GetMotionName());
+                hitAttack.SetPower(m_nAirDamage);
+                hitAttack.SetStatus(CHitAttackData::STATUS_KNOCK);
+                hitAttack.SetAntiguard(CHitAttackData::ANTIGUARD_ENABLE);
+                Character().CalcAttackPower(hitAttack);
+                CHitAttackManager::RegistAttack(&hitAttack);
+            };
+
+            // Do not cut long attacks at 750 ms. Landing still takes priority.
+            if (CombatTiming::AirFinished(Character().IsMotionEnd(), m_fTimer, fMotionEnd, m_fMotionSpeed, TracksDescent()))
+                StateMachine().ChangeStatus(PLAYERTYPES::STATUS_AERIAL);
+        };
+
+    private:
+        const char* m_pszMotion;
+        float       m_fForwardSpeed;
+        float       m_fFallBoost;
+        int32       m_nAirDamage;
+        float       m_fMotionSpeed;
+        float       m_fTimer;
     };
 };

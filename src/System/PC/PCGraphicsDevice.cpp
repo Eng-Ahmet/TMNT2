@@ -3,6 +3,11 @@
 #include "PCSpecific.hpp"
 #include "PCSetting.hpp"
 #include "PCError.hpp"
+#if defined(TMNT2_RWDRV_D3D9)
+#include <d3d9.h>
+#include "System/Common/SceneQA.hpp"
+#include "SceneCapture.inl"
+#endif
 
 #include "System/Common/Configure.hpp"
 #include "System/Common/Screen.hpp"
@@ -194,6 +199,15 @@ bool CPCGraphicsDevice::Initialize(void)
         return false;
     };
 
+#if defined(TMNT2_RWDRV_D3D9)
+    if (!m_bFullscreen && CConfigure::CheckArg("msaa4"))
+    {
+        const int32 limit = RwDrvGetMaxMultiSamplingLevels();
+        m_multisamplingLvl = limit >= 4 ? 4 : (limit >= 2 ? 2 : 1);
+        RwDrvSetMultiSamplingLevels(m_multisamplingLvl);
+        OUTPUT("[DBG][Video] MSAA requested=%d maximum=%d\n", m_multisamplingLvl, limit);
+    }
+#endif
     m_pFrameTimer = new CPCFrameTimer(*this);
     if (!m_pFrameTimer)
         return false;
@@ -246,6 +260,18 @@ bool CPCGraphicsDevice::Start(void)
         return false;
     };
 
+#if defined(TMNT2_RWDRV_D3D9)
+    auto* device = static_cast<IDirect3DDevice9*>(RwD3D9GetCurrentD3DDevice());
+    IDirect3DSurface9* back = nullptr;
+    if (device && SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back)))
+    {
+        D3DSURFACE_DESC info = {};
+        if (SUCCEEDED(back->GetDesc(&info)))
+            OUTPUT("[DBG][Video] D3D9 backbuffer=%ux%u MSAA_type=%d\n",
+                   info.Width, info.Height, int(info.MultiSampleType));
+        back->Release();
+    }
+#endif
     RwImageSetGamma(1.2f);
     return true;
 };
@@ -256,6 +282,9 @@ void CPCGraphicsDevice::Flip(void)
     ASSERT(m_pFrameTimer);    
 
     m_pFrameTimer->Update();
+#if defined(TMNT2_RWDRV_D3D9)
+    if (SceneQA::Enabled()) MeasureScene();
+#endif
     CGraphicsDevice::Flip();
     m_pFrameTimer->Sync();
 };
@@ -555,6 +584,14 @@ void CPCGraphicsDevice::SetWindowRect(int32 iWidth, int32 iHeight)
     }
     else
     {
+        // Desktop-sized window: retain all physical pixels, without a clipped title bar.
+        if (IsFullscreenWindow())
+        {
+            SetWindowLongA(hWnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+            SetWindowLongA(hWnd, GWL_EXSTYLE, 0);
+            SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, iWidth, iHeight, SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            return;
+        }
         const uint32 WndStyle = (WS_OVERLAPPEDWINDOW) ^ (WS_THICKFRAME | WS_MAXIMIZEBOX);
         const uint32 WndStyleEx = WS_EX_CLIENTEDGE;
 
@@ -578,11 +615,6 @@ void CPCGraphicsDevice::SetWindowRect(int32 iWidth, int32 iHeight)
         int32 w = (rc.right - rc.left);
         int32 h = (rc.bottom - rc.top);
 
-        if (IsFullscreenWindow())
-        {
-            w = iWidth  - ((rc.right - rc.left) - iWidth);
-            h = iHeight - ((rc.bottom - rc.top) - iHeight);
-        };
 
         int32 x = Clamp((cxScreen - w) / 2, 0, cxScreen - w);
         int32 y = Clamp((cyScreen - h) / 2, 0, cyScreen - h);
@@ -690,7 +722,7 @@ bool CPCGraphicsDevice::GetVideomode(int32 No, PC::VIDEOMODE& vm) const
     ASSERT(No >= 0);
     ASSERT(No < m_pDeviceInfo[m_curDevice].m_numModes);
 
-    if (No < 0 && No >= m_pDeviceInfo[m_curDevice].m_numModes)
+    if (No < 0 || No >= m_pDeviceInfo[m_curDevice].m_numModes)
         return false;
 
     vm.w    = m_pDeviceInfo[m_curDevice].m_pModes[No].width;

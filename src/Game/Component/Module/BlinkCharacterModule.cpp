@@ -38,6 +38,20 @@ void CBlinkCharacterModule::Run(void)
     m_fElapsedTime += CGameProperty::GetElapsedTime();
     if (m_fElapsedTime < m_fEndTime)
     {
+        // Spawn protection should not hide Shredder and his sword in the
+        // middle of the opening chain. Only the blinking display changes.
+        if (m_pPlayerChr->GetID()==PLAYERID::ID_HOMELANDER)
+        {
+            const auto state=m_pPlayerChr->GetStatus();
+            if (state==PLAYERTYPES::STATUS_ATTACK_A || state==PLAYERTYPES::STATUS_ATTACK_AA ||
+                state==PLAYERTYPES::STATUS_ATTACK_AAB || state==PLAYERTYPES::STATUS_ATTACK_AABB ||
+                state==PLAYERTYPES::STATUS_ATTACK_B)
+            {
+                m_pModel->SetDrawEnable(true);
+                m_fNextIntervalTime=m_fElapsedTime+BLINKINTERVAL;
+                return;
+            }
+        }
         if (m_fElapsedTime >= m_fNextIntervalTime)
         {
             m_pModel->SetDrawEnable(!m_pModel->IsDrawEnable());

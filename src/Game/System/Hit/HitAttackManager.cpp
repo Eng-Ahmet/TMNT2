@@ -11,6 +11,10 @@
 #include "Game/System/GameObject/GameObjectManager.hpp"
 #include "Game/System/Character/Character.hpp"
 #include "Game/System/Misc/DebugShape.hpp"
+#include "Game/Component/Enemy/CharacterCompositor.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
+#include "Game/Component/Effect/Magic.hpp"
+#include "Game/Component/Shot/Shot.hpp"
 
 
 #ifdef _DEBUG
@@ -723,6 +727,62 @@ bool CHitAttackContainer::IsHitTarget(const CHitAttackData* pAttack, const CHitC
     if (pAttack->GetObjectHandle() == pCatch->GetObjectHandle())
         return ((pAttack->GetTarget() & CHitAttackData::TARGET_SELF) != 0);
 
+    bool bAttackerPlayerTeam = false;
+    bool bAttackerIsPlayerChr = false;
+    CGameObject* pAttackerObj = pAttack->GetObject();
+    if (pAttackerObj)
+    {
+        switch (pAttackerObj->GetType())
+        {
+        case GAMEOBJECTTYPE::CHARACTER:
+            {
+                CCharacter* pAtkChr = static_cast<CCharacter*>(pAttackerObj);
+                if (pAtkChr->GetCharacterType() == CCharacter::TYPE_PLAYER)
+                {
+                    bAttackerPlayerTeam = true;
+                    bAttackerIsPlayerChr = true;
+                }
+                else if (pAtkChr->GetCharacterType() == CCharacter::TYPE_ENEMY)
+                {
+                    CCharacterCompositor* pAtkComp = static_cast<CCharacterCompositor*>(pAtkChr);
+                    if (pAtkComp->EnemyChr().IsFriendlyAlly())
+                        bAttackerPlayerTeam = true;
+                };
+            }
+            break;
+
+        case GAMEOBJECTTYPE::EFFECT:
+            {
+                const CMagic* pMagic = static_cast<const CMagic*>(pAttackerObj);
+                if (pMagic->IsCastByPlayer())
+                    bAttackerPlayerTeam = true;
+            }
+            break;
+
+        case GAMEOBJECTTYPE::SHOT:
+            {
+                const CShot* pShot = static_cast<const CShot*>(pAttackerObj);
+                CGameObject* pParent = CGameObjectManager::GetObject(pShot->GetParentHandle());
+                if (pParent && (pParent->GetType() == GAMEOBJECTTYPE::CHARACTER))
+                {
+                    CCharacter* pParentChr = static_cast<CCharacter*>(pParent);
+                    if (pParentChr->GetCharacterType() == CCharacter::TYPE_PLAYER)
+                        bAttackerPlayerTeam = true;
+                    else if (pParentChr->GetCharacterType() == CCharacter::TYPE_ENEMY)
+                    {
+                        CCharacterCompositor* pParentComp = static_cast<CCharacterCompositor*>(pParentChr);
+                        if (pParentComp->EnemyChr().IsFriendlyAlly())
+                            bAttackerPlayerTeam = true;
+                    };
+                };
+            }
+            break;
+
+        default:
+            break;
+        };
+    };
+
     switch (pCatch->GetObjectType())
     {
     case GAMEOBJECTTYPE::GIMMICK:
@@ -735,10 +795,44 @@ bool CHitAttackContainer::IsHitTarget(const CHitAttackData* pAttack, const CHitC
             switch (pCharacter->GetCharacterType())
             {
             case CCharacter::TYPE_ENEMY:
-                return ((pAttack->GetTarget() & CHitAttackData::TARGET_ENEMY) != 0);
+                {
+                    CCharacterCompositor* pDefComp = static_cast<CCharacterCompositor*>(pCharacter);
+                    const bool bDefFriendlyAlly = pDefComp->EnemyChr().IsFriendlyAlly();
+                    const bool bDefNeutral = (pDefComp->GetID() >= ENEMYID::NEUTRALBEGIN) &&
+                                             (pDefComp->GetID() < ENEMYID::NEUTRALEND);
+
+                    if (bDefFriendlyAlly)
+                    {
+                        // Player team (players, teammates, player magic/lightning, player shots, and
+                        // other friendly shadow clones) must NEVER hit friendly shadow clones.
+                        if (bAttackerPlayerTeam)
+                            return false;
+
+                        // Hostile enemies / bosses can fight and damage friendly shadow clones.
+                        return ((pAttack->GetTarget() & (CHitAttackData::TARGET_PLAYER | CHitAttackData::TARGET_ENEMY)) != 0);
+                    };
+
+                    if (bDefNeutral && bAttackerPlayerTeam)
+                    {
+                        // Protect escort/neutral NPCs (e.g. Fugitoid) from player magic, lightning,
+                        // shots, and friendly shadow clones; preserve direct player throw/carry.
+                        if (bAttackerIsPlayerChr && (pAttack->GetStatus() == CHitAttackData::STATUS_THROW))
+                            return ((pAttack->GetTarget() & CHitAttackData::TARGET_ENEMY) != 0);
+                        return false;
+                    };
+
+                    return ((pAttack->GetTarget() & CHitAttackData::TARGET_ENEMY) != 0);
+                }
 
             case CCharacter::TYPE_PLAYER:
-                return ((pAttack->GetTarget() & CHitAttackData::TARGET_PLAYER) != 0);
+                {
+                    // Player-cast magic (lightning, energy balls, windpress, etc.), player shots,
+                    // and friendly shadow clones must NEVER hit players or teammates.
+                    if (bAttackerPlayerTeam && !bAttackerIsPlayerChr)
+                        return false;
+
+                    return ((pAttack->GetTarget() & CHitAttackData::TARGET_PLAYER) != 0);
+                }
 
             default:
                 ASSERT(false);

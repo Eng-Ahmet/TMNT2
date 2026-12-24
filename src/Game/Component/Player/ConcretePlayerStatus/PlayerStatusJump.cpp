@@ -1,4 +1,5 @@
 #include "PlayerStatusJump.hpp"
+#include "../ConcretePlayerCharacter/CombatTiming.hpp"
 
 #include "Game/Component/Player/PlayerStateMachine.hpp"
 #include "Game/Component/Player/PlayerCharacter.hpp"
@@ -26,9 +27,12 @@ namespace PlayerStatus
         if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
         {
             Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
-            Character().SetMotionSpeed(1.6f);
+            Character().SetMotionSpeed(2.5f);
+        }
+        else
+        {
+            Character().ResetVelocity();
         };
-        Character().ResetVelocity();
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
     };
 
@@ -42,7 +46,8 @@ namespace PlayerStatus
 
     void CJumpReady::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        const bool bExpansion = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        if (Character().IsMotionEnd() || (bExpansion && (StateMachine().GetStatusDuration() >= 0.04f)))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_JUMP);
     };
 
@@ -116,6 +121,15 @@ namespace PlayerStatus
 
     void CJump::OnRun(void)
     {
+        // Support simultaneous Jump + Attack for expansion characters without cancelling the jump
+        if ((Character().GetID() >= PLAYERID::ID_HOMELANDER) &&
+            Character().TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A))
+        {
+            Character().ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
+            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_ATTACK_JUMP);
+            return;
+        };
+
         CJumpCommon::OnRun();
     };
 
@@ -149,12 +163,6 @@ namespace PlayerStatus
     {
         bool bForce = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::JUMP_2ND, bForce);
-        if (bForce)
-        {
-            RwV3d vFoot = Math::VECTOR3_ZERO;
-            Character().GetFootPosition(&vFoot);
-            CEffectManager::Play(EFFECTID::ID_ALL_DASH2, &vFoot, Character().GetDirection());
-        };
 
         RwV3d vVelocity = Math::VECTOR3_ZERO;        
         if (Character().GetStatusPrev() == PLAYERTYPES::STATUS_AERIAL_MOVE)
@@ -342,6 +350,7 @@ namespace PlayerStatus
                                                PLAYERTYPES::STATUS_ATTACK_B,
                                                PLAYERTYPES::STATUS_ATTACK_B_CHARGE,
                                                PLAYERTYPES::STATUS_ATTACK_RUN,
+                                               PLAYERTYPES::STATUS_ATTACK_JUMP,
                                                PLAYERTYPES::STATUS_LIFT_CHALLENGE,
                                                PLAYERTYPES::STATUS_LIFT_SUCCESS,
                                                PLAYERTYPES::STATUS_LIFT,
@@ -373,7 +382,8 @@ namespace PlayerStatus
 
     void CAerialCommon::OnAttach(void)
     {
-        if (!Character().TestPlayerFlag(PLAYERTYPES::FLAG_AERIAL_STATUS))
+        if (!Character().TestPlayerFlag(PLAYERTYPES::FLAG_AERIAL_STATUS) ||
+            (Character().GetStatusPrev() == PLAYERTYPES::STATUS_ATTACK_JUMP))
             Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::AERIAL);
 
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
@@ -436,9 +446,23 @@ namespace PlayerStatus
                                             PLAYERTYPES::STATUS_ATTACK_KNIFE_JUMP });
 
 
+    static bool IsPlungeLanding(CPlayerCharacter& player)
+    {
+        return player.GetStatusPrev() == PLAYERTYPES::STATUS_ATTACK_JUMP &&
+               (player.GetID() == PLAYERID::ID_HUN || player.GetID() == PLAYERID::ID_HOMELANDER);
+    }
+
     void CTouchdown::OnAttach(void)
     {
-        Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::TOUCHDOWN);
+        if (IsPlungeLanding(Character()) && Character().GetID() == PLAYERID::ID_HUN)
+            Character().ChangeMotion("JAttack3", true);
+        else
+            Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::TOUCHDOWN);
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(IsPlungeLanding(Character()) ? 1.0f : 1.5f);
+        };
         
         Character().ResetVelocity();
         Character().ResetAcceleration();
@@ -446,6 +470,7 @@ namespace PlayerStatus
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_MODEL_ROTATION);
         Character().ClearPlayerFlag(PLAYERTYPES::FLAG_JUMP_2ND);
         Character().ClearPlayerFlag(PLAYERTYPES::FLAG_AERIAL_STATUS);
+        Character().ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
 
         RwV3d vFootPos = Math::VECTOR3_ZERO;
         Character().GetFootPosition(&vFootPos);
@@ -459,13 +484,18 @@ namespace PlayerStatus
 
     void CTouchdown::OnDetach(void)
     {
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetDirectionFromModelRotate();
     };
 
 
     void CTouchdown::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        const bool bExpansion = (Character().GetID() >= PLAYERID::ID_HOMELANDER);
+        const float fMaxTime = IsPlungeLanding(Character())
+            ? CombatTiming::AirTimeout(Character().GetMotionEndTime(), 1.0f) : 0.14f;
+        if (Character().IsMotionEnd() || (bExpansion && (StateMachine().GetStatusDuration() >= fMaxTime)))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 };

@@ -8,6 +8,8 @@
 #include "GamePlayer.hpp"
 
 #include "Game/Component/Player/Player.hpp"
+#include "Game/Component/Enemy/Enemy.hpp"
+#include "Game/Component/Enemy/EnemyCharacter.hpp"
 #include "Game/Component/Gimmick/GimmickManager.hpp"
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/System/Sound/GameSound.hpp"
@@ -193,9 +195,12 @@
 
     if (m_pProperty)
     {
-        CGameStage* pStage = CGameStage::GetCurrent();
-        if (pStage)
-            pStage->NotifyEnemyDead(pEnemy);
+        if (!pEnemy->Character().IsFriendlyAlly())
+        {
+            CGameStage* pStage = CGameStage::GetCurrent();
+            if (pStage)
+                pStage->NotifyEnemyDead(pEnemy);
+        };
 
         Property().EnemyContainer().Remove(pEnemy);
     };    
@@ -208,9 +213,12 @@
 
     if (m_pProperty)
     {
-        CGameStage* pStage = CGameStage::GetCurrent();
-        if (pStage)
-            pStage->NotifyEnemyDamaged(pEnemy, nRemainHP);
+        if (!pEnemy->Character().IsFriendlyAlly())
+        {
+            CGameStage* pStage = CGameStage::GetCurrent();
+            if (pStage)
+                pStage->NotifyEnemyDamaged(pEnemy, nRemainHP);
+        };
     };    
 };
 

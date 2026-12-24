@@ -66,6 +66,8 @@ namespace MiyamotoUsagi
     void CAttackAABBC::OnAttach(void)
     {
         PlayerStatus::CAttackAABBC::OnAttach();
+        m_bEmpowered = (ExpansionCombat::ConsumeEnergyForLevel(Character().GetPlayerNo(), 1) >= 1);
+        m_bWaveFired = false;
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.15f);
     };
@@ -80,6 +82,24 @@ namespace MiyamotoUsagi
 
     void CAttackAABBC::OnRun(void)
     {
+        if (m_bEmpowered && !m_bWaveFired && (Character().GetMotionTime() >= 0.20f))
+        {
+            m_bWaveFired = true;
+
+            RwV3d vBody = Math::VECTOR3_ZERO;
+            Character().GetBodyPosition(&vBody);
+            CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
+
+            RwV3d vOffset = { 0.0f, 0.0f, 1.5f };
+            Character().RotateVectorByDirection(&vOffset, &vOffset);
+            RwV3d vFoot = Math::VECTOR3_ZERO;
+            Character().GetFootPosition(&vFoot);
+            Math::Vec3_Add(&vFoot, &vFoot, &vOffset);
+
+            FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, 1.4f, 0);
+            BOSSLOG("Usagi AABBC empowered Iaijutsu wave (scale=1.4)");
+        };
+
         if (Character().IsMotionEnd())
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
@@ -87,7 +107,7 @@ namespace MiyamotoUsagi
 
     void CAttackAABBC::OnDischargeWave(void)
     {
-        // The original finishing slash (DAttack3) has no magic: damage comes from the motion hit spheres.
+        // Empowered wave is triggered in OnRun() when energy was consumed.
     };
 
 
@@ -104,30 +124,34 @@ namespace MiyamotoUsagi
         m_bFlash = false;
         m_bWindPress = false;
 
+        int32 nRequestedLevel = 0;
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_1ST:  m_level = 1; break; // Blade Flash + Wind Press ("BB")
-        case PLAYERTYPES::CHARGEPHASE_2ND:  m_level = 2; break; // 5-hit flurry ("AAAAA")
-        case PLAYERTYPES::CHARGEPHASE_3RD:  m_level = 3; break; // Blade Flash + Wide Wind Press ("BB")
-        default:                            m_level = 0; break; // Quick-tap fast slash ("Counter", no magic)
+        case PLAYERTYPES::CHARGEPHASE_1ST:  nRequestedLevel = 1; break; // Lv1: Blade Flash + Wind Press ("BB")
+        case PLAYERTYPES::CHARGEPHASE_2ND:  nRequestedLevel = 2; break; // Lv2: Advancing 5-hit flurry ("AAAAA")
+        case PLAYERTYPES::CHARGEPHASE_3RD:  nRequestedLevel = 3; break; // Lv3: Grand Advancing Iaijutsu Gale ("DAttack3")
+        default:                            nRequestedLevel = 0; break; // Quick-tap fast slash ("Counter", no magic)
         };
 
-        static const char* s_apszMotion[4] = { "Counter", "BB", "AAAAA", "BB" };
+        m_level = ExpansionCombat::ConsumeEnergyForLevel(Character().GetPlayerNo(), nRequestedLevel);
+
+        static const char* s_apszMotion[4] = { "Counter", "BB", "AAAAA", "DAttack3" };
         Character().ChangeMotion(s_apszMotion[m_level], true);
 
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.15f);
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
 
-        BOSSLOG("Usagi D level=%d motion=%s len=%.2f chargePhase=%d",
-                m_level, s_apszMotion[m_level], Character().GetMotionEndTime(),
-                static_cast<int>(Character().GetChargePhase()));
+        BOSSLOG("Usagi D req=%d level=%d motion=%s len=%.2f energyRem=%.0f",
+                nRequestedLevel, m_level, s_apszMotion[m_level], Character().GetMotionEndTime(),
+                ExpansionCombat::GetEnergy(Character().GetPlayerNo()));
     };
 
 
     void CAttackB::OnDetach(void)
     {
         LogMotion("D end", *m_pPlayerChr);
+        Character().ResetVelocity();
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         PlayerStatus::CAttackB::OnDetach();
     };
@@ -136,11 +160,19 @@ namespace MiyamotoUsagi
     void CAttackB::OnRun(void)
     {
         HideChargeAura(Character());
-        if ((m_level == 1) || (m_level == 3))
-        {
-            // original C085MiyamotoUsagi::CAttackBStatusObserver::Observing()
-            const float fMotionNowT = Character().GetMotionTime();
+        const float fMotionNowT = Character().GetMotionTime();
+        const float fMotionEndT = Character().GetMotionEndTime();
 
+        if (m_level == 0)
+        {
+            // Quick-tap D: fast samurai slash; supports D -> F -> F mixup
+            if (TryChainTapDToAttackA(Character(), StateMachine(),
+                                      fMotionNowT >= (fMotionEndT * 0.45f)))
+                return;
+        }
+        else if (m_level == 1)
+        {
+            // Level 1 (30 energy): original C085MiyamotoUsagi::CAttackBStatusObserver ("BB")
             if (!m_bFlash && (fMotionNowT >= 0.6f))
             {
                 m_bFlash = true;
@@ -153,8 +185,7 @@ namespace MiyamotoUsagi
                 Math::Vec3_Add(&vBody, &vBody, &vOffset);
 
                 CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
-                BOSSLOG("Usagi D%d blade flash (visual only) t=%.2f/%.2f",
-                        m_level, fMotionNowT, Character().GetMotionEndTime());
+                BOSSLOG("Usagi D1 blade flash t=%.2f/%.2f", fMotionNowT, fMotionEndT);
             };
 
             if (!m_bWindPress && (fMotionNowT >= 1.0f))
@@ -168,11 +199,64 @@ namespace MiyamotoUsagi
                 Character().GetFootPosition(&vFoot);
                 Math::Vec3_Add(&vFoot, &vFoot, &vOffset);
 
-                const float fScale = (m_level == 3) ? 1.6f : 0.0f;
-                // exactly ONE damage event
-                BOSSLOG("Usagi D%d WindPress (scale=%.1f) at t=%.2f/%.2f",
-                        m_level, fScale, fMotionNowT, Character().GetMotionEndTime());
-                FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, fScale, 0);
+                BOSSLOG("Usagi D1 WindPress (scale=1.0) at t=%.2f/%.2f", fMotionNowT, fMotionEndT);
+                FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, 1.0f, 0);
+            };
+        }
+        else if (m_level == 2)
+        {
+            // Level 2 (65 energy): Advancing 5-hit Samurai Flurry ("AAAAA") with forward pressure
+            const CCharacter::COLLISIONWALLINFO* pWall = Character().GetCollisionWall();
+            if ((fMotionNowT < (fMotionEndT * 0.80f)) && !(pWall && pWall->m_bHit))
+            {
+                RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 0.65f };
+                Character().RotateVectorByDirection(&vVel, &vVel);
+                Character().SetVelocity(&vVel);
+            }
+            else
+            {
+                Character().ResetVelocity();
+            };
+        }
+        else if (m_level == 3)
+        {
+            // Level 3 (100 energy): Grand Advancing Iaijutsu Gale ("DAttack3")
+            const CCharacter::COLLISIONWALLINFO* pWall = Character().GetCollisionWall();
+            if ((fMotionNowT < 0.28f) && !(pWall && pWall->m_bHit))
+            {
+                RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 1.15f };
+                Character().RotateVectorByDirection(&vVel, &vVel);
+                Character().SetVelocity(&vVel);
+            }
+            else
+            {
+                Character().ResetVelocity();
+            };
+
+            if (!m_bFlash && (fMotionNowT >= 0.15f))
+            {
+                m_bFlash = true;
+                RwV3d vBody = Math::VECTOR3_ZERO;
+                Character().GetBodyPosition(&vBody);
+                CEffectManager::Play(EFFECTID::ID_BLADE_FLASh, &vBody);
+            };
+
+            if (!m_bWindPress && (fMotionNowT >= 0.25f))
+            {
+                m_bWindPress = true;
+
+                RwV3d vOffset = { 0.0f, 0.0f, 1.6f };
+                Character().RotateVectorByDirection(&vOffset, &vOffset);
+
+                RwV3d vFoot = Math::VECTOR3_ZERO;
+                Character().GetFootPosition(&vFoot);
+                Math::Vec3_Add(&vFoot, &vFoot, &vOffset);
+
+                BOSSLOG("Usagi D3 Grand Iaijutsu Gale (scale=1.7) at t=%.2f/%.2f", fMotionNowT, fMotionEndT);
+                uint32 hMagic = FireMagic(MAGICID::ID_WINDPRESS, &vFoot, nullptr, m_pPlayerChr, 0.0f, 1.7f, 0);
+                if (hMagic)
+                    CMagicManager::SetChangeStatus(hMagic, CHitAttackData::STATUS_FLYAWAY);
+                CGameProperty::SetCameraVibration(0.55f, 0.8f, 6);
             };
         };
 
@@ -196,14 +280,7 @@ CMiyamotoUsagi::CMiyamotoUsagi(GAMETYPES::COSTUME costume)
     parameter.m_chrparameter.m_bToon            = true;
     parameter.m_chrparameter.m_pszModelName     = "enemy085";
     parameter.m_chrparameter.m_pszMotionSetName = "enemy085";
-    parameter.m_feature.m_fWalkMoveSpeed        = 3.0f;
-    parameter.m_feature.m_fLiftWalkMoveSpeed    = 4.4f;
-    parameter.m_feature.m_fRunMoveSpeed         = 7.6f;
-    parameter.m_feature.m_fDashMoveSpeed        = 21.0f;
-    parameter.m_feature.m_fDashTime             = 0.22f;
-    parameter.m_feature.m_fJumpInitializeSpeed  = 7.7f;
-    parameter.m_feature.m_fAerialMoveSpeed      = 6.0f;
-    parameter.m_feature.m_fAerialAcceleration   = 12.5f;
+    ApplyEliteGuardMovementStandard(parameter.m_feature);
     parameter.m_feature.m_nKnifeAttachBoneID    = 3;
 
     parameter.m_pStateMachine = new CPlayerStateMachine(this, PLAYERTYPES::STATUS::NORMALMAX);
@@ -218,7 +295,8 @@ CMiyamotoUsagi::CMiyamotoUsagi(GAMETYPES::COSTUME costume)
         { "DAttack3",  0.0f, 0.0f, -1.0f },
     };
 
-    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new MiyamotoUsagi::CAttackJump);
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,
+                                            new CExpansionAttackJump("JAttack", 9.0f, 1.8f, 18, 1.15f));
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new MiyamotoUsagi::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new MiyamotoUsagi::CAttackB);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE,

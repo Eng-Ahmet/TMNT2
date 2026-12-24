@@ -234,7 +234,7 @@ void CMotionController::UpdateMotion(float dt)
         switch (m_playmode)
         {
         case PLAYMODE_ONESHOT:
-            dt = m_fEndTime - fTime;
+            dt = m_fEndTime - m_fTime; // Advance the skeleton through the remaining fraction of the last frame.
             fTime = m_fEndTime;
             m_bPause = true;
             break;

@@ -9,11 +9,11 @@
 //  Miyamoto Usagi (rig "enemy085", Common/Stage/ST60X_D09.lpac)
 //
 //  Ability <-> original motion / timing (085MiyamotoUsagi.cpp):
-//      D  tap (0)  motion "Counter"  Fast rabbit-samurai iaijutsu slash (3 hit spheres, no magic, no aura)
-//      D  charge 1 motion "BB"       Blade Flash at t>=0.6s (visual), Wind Press 1.5 ahead at t>=1.0s (ONE event)
-//      D  charge 2 motion "AAAAA"    Long rapid sword flurry (8 hit spheres)
-//      D  charge 3 motion "BB"       Blade Flash at t>=0.6s + wide Wind Press (scale 1.6) at t>=1.0s
-//      AABBC       motion "DAttack3" finishing slash (hit spheres from the motion data only)
+//      D  tap (0)  motion "Counter"  Fast rabbit-samurai iaijutsu slash (0 energy; chains D->F->F at Tier >= 1)
+//      D  charge 1 motion "BB"       [30 Energy] Blade Flash at t>=0.6s + Wind Press (scale 1.0) at t>=1.0s
+//      D  charge 2 motion "AAAAA"    [65 Energy] Advancing 5-hit rapid samurai sword flurry (8 hit spheres)
+//      D  charge 3 motion "DAttack3" [100 Energy] Grand Advancing Iaijutsu Gale: lunge + Blade Flash + Wind Press (scale 1.7, FLYAWAY)
+//      AABBC       motion "DAttack3" finishing slash (empowered Blade Flash + Wind Press scale 1.4 if >= 30 energy)
 //      R           chain DAttack1 -> DAttack2 (dash to the nearest enemy) -> DAttack3   (CRunAttackStatusObserver)
 //
 namespace MiyamotoUsagi
@@ -36,6 +36,10 @@ namespace MiyamotoUsagi
         virtual void OnDetach(void) override;
         virtual void OnRun(void) override;
         virtual void OnDischargeWave(void) override;
+
+    private:
+        bool    m_bEmpowered;
+        bool    m_bWaveFired;
     };
 
     class CAttackB : public PlayerStatus::CAttackB

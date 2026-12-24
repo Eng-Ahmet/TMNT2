@@ -26,3 +26,6 @@
 *.ilk
 *.bak
 __pycache__/
+/archives/*
+!/archives/runtime-images.zip
+/assets/hd/**/*.png.rgba

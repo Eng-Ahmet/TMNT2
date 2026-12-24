@@ -1,0 +1,209 @@
+﻿type,id,status,key_or_count,package_count,packages
+Player,LEO,INSPECTED,leonardo,3,player/leonardo/leonardo.lpac player/leonardo/leonardo_exa.lpac player/leonardo/leonardo_exb.lpac
+Player,RAP,INSPECTED,raphael,3,player/raphael/raphael.lpac player/raphael/raphael_exa.lpac player/raphael/raphael_exb.lpac
+Player,MIC,INSPECTED,michelangero,3,player/michelangero/michelangero.lpac player/michelangero/michelangero_exa.lpac player/michelangero/michelangero_exb.lpac
+Player,DON,INSPECTED,donatello,3,player/donatello/donatello.lpac player/donatello/donatello_exa.lpac player/donatello/donatello_exb.lpac
+Player,SLA,INSPECTED,slashuur,1,player/slashuur/slashuur.lpac
+Player,CAS,INSPECTED,casey,1,player/casey/casey.lpac
+Player,KAR,INSPECTED,karai,1,player/karai/karai.lpac
+Player,SPL,INSPECTED,splinter,1,player/splinter/splinter.lpac
+Player,HOMELANDER,INSPECTED,enemy090,3,stage/st58ob1.lpac stage/st58ob2.lpac stage/st60x_c10.lpac
+Player,USAGI,INSPECTED,enemy085,1,stage/st60x_d09.lpac
+Player,ELITE_GUARD,INSPECTED,enemy076,2,stage/st52fb.lpac stage/st60x_c07.lpac
+Player,HUN,INSPECTED,enemy083,2,stage/st56nb.lpac stage/st60x_c06.lpac
+Enemy,DUMMY,NOT INSPECTED,enemy000,0,
+Enemy,PURPLE_DRAGON_GANG,INSPECTED,enemy001,2,stage/st45n.lpac stage/st60x_a09.lpac
+Enemy,FOOT_NINJA_SWORD,INSPECTED,enemy002,4,stage/st01t.lpac stage/st02n.lpac stage/st39n.lpac stage/st60x_a01.lpac
+Enemy,FOOT_NINJA_STAFF,INSPECTED,enemy003,4,stage/st01t.lpac stage/st02n.lpac stage/st48n.lpac stage/st60x_a01.lpac
+Enemy,FEUDAL_FOOT_NINJA_SWORD,INSPECTED,enemy004,4,stage/st33j.lpac stage/st35n.lpac stage/st36n.lpac stage/st37n.lpac
+Enemy,FEUDAL_FOOT_NINJA_STAFF,INSPECTED,enemy005,4,stage/st33j.lpac stage/st34n.lpac stage/st35n.lpac stage/st36n.lpac
+Enemy,UTROMS_SECURITY_PATROL,INSPECTED,enemy006,4,stage/st09n.lpac stage/st10n.lpac stage/st60x_a04.lpac stage/st60x_a05.lpac
+Enemy,FEDERATION_SOLDIER,INSPECTED,enemy007,5,stage/st15n.lpac stage/st19n.lpac stage/st21n.lpac stage/st21nb.lpac stage/st60x_a07.lpac
+Enemy,MOBSTER,INSPECTED,enemy010,3,stage/st45n.lpac stage/st60x_a04.lpac stage/st60x_a09.lpac
+Enemy,FOOT_NINJA_ARCHER,INSPECTED,enemy011,13,stage/st01t.lpac stage/st02n.lpac stage/st39n.lpac stage/st49n.lpac stage/st52f.lpac stage/st53f.lpac stage/st54f.lpac stage/st55f.lpac stage/st60x_a01.lpac stage/st60x_a06.lpac stage/st60x_c02.lpac stage/st60x_c04.lpac stage/st60x_c06.lpac
+Enemy,FEUDAL_FOOT_NINJA_ARCHER,INSPECTED,enemy012,5,stage/st33j.lpac stage/st34n.lpac stage/st35n.lpac stage/st36n.lpac stage/st37n.lpac
+Enemy,FEDERATION_SHOOTER,INSPECTED,enemy013,9,stage/st15n.lpac stage/st19n.lpac stage/st20f.lpac stage/st21n.lpac stage/st21nb.lpac stage/st23n.lpac stage/st24n.lpac stage/st60x_a04.lpac stage/st60x_a07.lpac
+Enemy,EXO_SUITED_UTROMS,INSPECTED,enemy014,4,stage/st09n.lpac stage/st10n.lpac stage/st11j.lpac stage/st60x_a05.lpac
+Enemy,CAPTAIN_OF_FEDERATION,INSPECTED,enemy015,2,stage/st60x_a07.lpac stage/st60x_a10.lpac
+Enemy,LARGE_MOBSTER,INSPECTED,enemy020,3,stage/st45n.lpac stage/st60x_a08.lpac stage/st60x_a09.lpac
+Enemy,LARGE_FOOT_NINJA,INSPECTED,enemy021,3,stage/st39n.lpac stage/st48n.lpac stage/st49n.lpac
+Enemy,FEUDAL_LARGE_FOOT_NINJA,INSPECTED,enemy022,5,stage/st33j.lpac stage/st34n.lpac stage/st35n.lpac stage/st36n.lpac stage/st37n.lpac
+Enemy,LARGE_FEDERATION_SOLDIET,INSPECTED,enemy023,6,stage/st15n.lpac stage/st19n.lpac stage/st20f.lpac stage/st24n.lpac stage/st60x_a07.lpac stage/st60x_a08.lpac
+Enemy,LARGE_EXO_SUITED_UTROMS,INSPECTED,enemy024,5,stage/st09n.lpac stage/st10n.lpac stage/st11j.lpac stage/st60x_a05.lpac stage/st60x_a08.lpac
+Enemy,FOOT_TECH_NINJA,INSPECTED,enemy030,12,stage/st39n.lpac stage/st45n.lpac stage/st48n.lpac stage/st49n.lpac stage/st52f.lpac stage/st53f.lpac stage/st54f.lpac stage/st55f.lpac stage/st60x_c01.lpac stage/st60x_c05.lpac stage/st60x_c08.lpac stage/st60x_c09.lpac
+Enemy,FOOT_SUMO_NINJA,INSPECTED,enemy031,5,stage/st49n.lpac stage/st52f.lpac stage/st53f.lpac stage/st60x_c05.lpac stage/st60x_c08.lpac
+Enemy,FOOT_GUNNER_FOOT_MECH,INSPECTED,enemy032,6,stage/st53f.lpac stage/st55f.lpac stage/st56nb.lpac stage/st60x_c01.lpac stage/st60x_c10.lpac stage/st60x_d02.lpac
+Enemy,CAPTAIN_OF_FEUDAL_FOOT_NINJA,INSPECTED,enemy033,2,stage/st60x_c03.lpac stage/st60x_d04.lpac
+Enemy,TRICERATION_SOLDIER,INSPECTED,enemy035,7,stage/st21nb.lpac stage/st24n.lpac stage/st25j.lpac stage/st26n.lpac stage/st27n.lpac stage/st28n.lpac stage/st29n.lpac
+Enemy,TRICERATION_SHOOTER,INSPECTED,enemy036,9,stage/st21nb.lpac stage/st23n.lpac stage/st25j.lpac stage/st26n.lpac stage/st27n.lpac stage/st28n.lpac stage/st29n.lpac stage/st60x_a04.lpac stage/st60x_d03.lpac
+Enemy,TRICERATION_FLYING_HARNESS,INSPECTED,enemy037,4,stage/st24n.lpac stage/st25j.lpac stage/st26n.lpac stage/st27n.lpac
+Enemy,STONE_BITER,INSPECTED,enemy040,3,stage/st05n.lpac stage/st60x_b07.lpac stage/st60x_d01.lpac
+Enemy,BERGOX,INSPECTED,enemy041,6,stage/st14n.lpac stage/st29n.lpac stage/st30n.lpac stage/st60x_b01.lpac stage/st60x_b05.lpac stage/st60x_b06.lpac
+Enemy,SPIDER_MONSTER,INSPECTED,enemy042,2,stage/st04nb.lpac stage/st60x_b05.lpac
+Enemy,REDURION,INSPECTED,enemy043,6,stage/st12n.lpac stage/st30n.lpac stage/st60x_b04.lpac stage/st60x_b06.lpac stage/st60x_b08.lpac stage/st60x_b09.lpac
+Enemy,KING_NAIL,INSPECTED,enemy044,3,stage/st05n.lpac stage/st60x_b08.lpac stage/st60x_d01.lpac
+Enemy,GREENPUS,INSPECTED,enemy045,5,stage/st14n.lpac stage/st30n.lpac stage/st60x_b02.lpac stage/st60x_b07.lpac stage/st60x_b09.lpac
+Enemy,RAZORFIST,INSPECTED,enemy046,3,stage/st04nb.lpac stage/st60x_b06.lpac stage/st60x_d01.lpac
+Enemy,MAD_MUNCHER,INSPECTED,enemy047,7,stage/st12n.lpac stage/st29n.lpac stage/st30n.lpac stage/st60x_b05.lpac stage/st60x_b07.lpac stage/st60x_b08.lpac stage/st60x_b09.lpac
+Enemy,RYNOKK,INSPECTED,enemy048,1,stage/st60x_b09.lpac
+Enemy,BLOOD_SUCKER,INSPECTED,enemy050,3,stage/st04n.lpac stage/st05n.lpac stage/st60x_a03.lpac
+Enemy,POISON_BAT,INSPECTED,enemy051,5,stage/st12n.lpac stage/st14n.lpac stage/st37n.lpac stage/st60x_a03.lpac stage/st60x_d05.lpac
+Enemy,HYPNOSIS_BAT,INSPECTED,enemy052,9,stage/st18f.lpac stage/st34n.lpac stage/st41n.lpac stage/st47o.lpac stage/st60x_a03.lpac stage/st60x_a06.lpac stage/st60x_b08.lpac stage/st60x_b10.lpac stage/st60x_d05.lpac
+Enemy,BOMB_BAT_MECH,INSPECTED,enemy053,6,stage/st25j.lpac stage/st26n.lpac stage/st27n.lpac stage/st41n.lpac stage/st47o.lpac stage/st60x_d05.lpac
+Enemy,KURAGE,INSPECTED,enemy055,4,stage/st15n.lpac stage/st20f.lpac stage/st52f.lpac stage/st54f.lpac
+Enemy,KABUTO,INSPECTED,enemy056,4,stage/st19n.lpac stage/st48n.lpac stage/st54f.lpac stage/st55f.lpac
+Enemy,UTROM_SAUCER,INSPECTED,enemy057,3,stage/st09n.lpac stage/st10n.lpac stage/st11j.lpac
+Enemy,MOUSER_ROBOT,INSPECTED,enemy060,3,stage/st01t.lpac stage/st02n.lpac stage/st60x_a02.lpac
+Enemy,MOUSER_ROBOT_B,INSPECTED,enemy061,5,stage/st11j.lpac stage/st17n.lpac stage/st18f.lpac stage/st60x_a02.lpac stage/st60x_a03.lpac
+Enemy,KROKODIL_MOUSER,INSPECTED,enemy062,4,stage/st41n.lpac stage/st47o.lpac stage/st60x_a02.lpac stage/st60x_d06.lpac
+Enemy,RAPTOR,INSPECTED,enemy063,5,stage/st04n.lpac stage/st05n.lpac stage/st12n.lpac stage/st14n.lpac stage/st60x_b03.lpac
+Enemy,CARNIVOROUS_PLANT,INSPECTED,enemy065,10,stage/st04n.lpac stage/st17n.lpac stage/st18f.lpac stage/st23n.lpac stage/st60x_b01.lpac stage/st60x_b02.lpac stage/st60x_b04.lpac stage/st60x_b05.lpac stage/st60x_b06.lpac stage/st60x_b07.lpac
+Enemy,MURAL_CARNIVOROUS_PLANT,INSPECTED,enemy066,4,stage/st04n.lpac stage/st17n.lpac stage/st18f.lpac stage/st23n.lpac
+Boss,NINJA_RATS_A,INSPECTED,enemy070,2,stage/st18fb.lpac stage/st60x_d04.lpac
+Boss,NINJA_RATS_B,INSPECTED,enemy071,2,stage/st18fb.lpac stage/st60x_d04.lpac
+Boss,NINJA_RATS_C,INSPECTED,enemy072,2,stage/st18fb.lpac stage/st60x_d04.lpac
+Boss,NINJA_RATS_D,INSPECTED,enemy073,2,stage/st18fb.lpac stage/st60x_d04.lpac
+Boss,TRAXIMUS,INSPECTED,enemy074,2,stage/st30nb.lpac stage/st60x_d03.lpac
+Boss,LEATHER_HEAD,INSPECTED,enemy075,2,stage/st42nb.lpac stage/st60x_b10.lpac
+Boss,ELITE_FOOT_A,INSPECTED,enemy076,2,stage/st52fb.lpac stage/st60x_c07.lpac
+Boss,ELITE_FOOT_B,INSPECTED,enemy077,2,stage/st53fb.lpac stage/st60x_c07.lpac
+Boss,ELITE_FOOT_C,INSPECTED,enemy078,2,stage/st54fb.lpac stage/st60x_c04.lpac
+Boss,ELITE_FOOT_D,INSPECTED,enemy079,2,stage/st55fb.lpac stage/st60x_c02.lpac
+Boss,ULTIMATE_NINJA,INSPECTED,enemy080,4,stage/st43n.lpac stage/st44n.lpac stage/st44nb.lpac stage/st60x_d05.lpac
+Boss,SPASMOSAUR,INSPECTED,enemy081,1,stage/st31nb.lpac
+Boss,HUN_A,INSPECTED,enemy082,1,stage/st02nb.lpac
+Boss,HUN_B,INSPECTED,enemy083,2,stage/st56nb.lpac stage/st60x_c06.lpac
+Boss,KARAI,INSPECTED,enemy084,2,stage/st57nb.lpac stage/st60x_c09.lpac
+Boss,MIYAMOTO_USAGI,INSPECTED,enemy085,1,stage/st60x_d09.lpac
+Boss,FOOT_MECH_SPLINTER,INSPECTED,enemy086,2,stage/st47ob.lpac stage/st60x_c08.lpac
+Boss,SLASSHUR,INSPECTED,enemy087,3,stage/st20fb.lpac stage/st50nb.lpac stage/st60x_d08.lpac
+Boss,SHREDDER,INSPECTED,enemy088,1,stage/st40ob.lpac
+Boss,FEUDAL_JAPAN_SHREDDER,INSPECTED,enemy089,1,stage/st38nb.lpac
+Boss,ULTIMATE_SHREDDER,INSPECTED,enemy090,3,stage/st58ob1.lpac stage/st58ob2.lpac stage/st60x_c10.lpac
+Boss,DORAKO,INSPECTED,enemy091,1,stage/st60x_d10.lpac
+Boss,ELITE_FOOT_DUMMY_A,INSPECTED,enemy092,2,stage/st52fb.lpac stage/st60x_c07.lpac
+Boss,ELITE_FOOT_DUMMY_B,INSPECTED,enemy093,2,stage/st53fb.lpac stage/st60x_c07.lpac
+Boss,ELITE_FOOT_DUMMY_C,INSPECTED,enemy094,2,stage/st54fb.lpac stage/st60x_c04.lpac
+Boss,ELITE_FOOT_DUMMY_D,INSPECTED,enemy095,2,stage/st55fb.lpac stage/st60x_c02.lpac
+Boss,SPLINTER,INSPECTED,enemy096,1,stage/st60x_d07.lpac
+NPC,FUGITOID,INSPECTED,enemy098,1,stage/st15n.lpac
+Stage,ST01T,INSPECTED,M01T,1,stage/st01t.lpac
+Stage,ST02N,INSPECTED,M02N,1,stage/st02n.lpac
+Stage,ST02NB,INSPECTED,M02NB,1,stage/st02nb.lpac
+Stage,ST03S,INSPECTED,M03S,1,stage/st03s.lpac
+Stage,ST04N,INSPECTED,M04N,1,stage/st04n.lpac
+Stage,ST04NB,INSPECTED,M04NB,1,stage/st04nb.lpac
+Stage,ST05N,INSPECTED,M05N,1,stage/st05n.lpac
+Stage,ST06R,INSPECTED,M06R,1,stage/st06r.lpac
+Stage,ST09N,INSPECTED,M09N,1,stage/st09n.lpac
+Stage,ST10N,INSPECTED,M10N,1,stage/st10n.lpac
+Stage,ST11J,INSPECTED,M11J,1,stage/st11j.lpac
+Stage,ST12N,INSPECTED,M12N,1,stage/st12n.lpac
+Stage,ST13R,INSPECTED,M13R,1,stage/st13r.lpac
+Stage,ST14N,INSPECTED,M14N,1,stage/st14n.lpac
+Stage,ST15N,INSPECTED,M15N,1,stage/st15n.lpac
+Stage,ST17N,INSPECTED,M17N,1,stage/st17n.lpac
+Stage,ST18F,INSPECTED,M18F,1,stage/st18f.lpac
+Stage,ST18FB,INSPECTED,M18FB,1,stage/st18fb.lpac
+Stage,ST19N,INSPECTED,M19N,1,stage/st19n.lpac
+Stage,ST20F,INSPECTED,M20F,1,stage/st20f.lpac
+Stage,ST20FB,INSPECTED,M20FB,1,stage/st20fb.lpac
+Stage,ST21N,INSPECTED,M21N,1,stage/st21n.lpac
+Stage,ST21NB,INSPECTED,M21NB,1,stage/st21nb.lpac
+Stage,ST22R,INSPECTED,M22R,1,stage/st22r.lpac
+Stage,ST23N,INSPECTED,M23N,1,stage/st23n.lpac
+Stage,ST24N,INSPECTED,M24N,1,stage/st24n.lpac
+Stage,ST25J,INSPECTED,M25J,1,stage/st25j.lpac
+Stage,ST26N,INSPECTED,M26N,1,stage/st26n.lpac
+Stage,ST27N,INSPECTED,M27N,1,stage/st27n.lpac
+Stage,ST28N,INSPECTED,M28N,1,stage/st28n.lpac
+Stage,ST29N,INSPECTED,M29N,1,stage/st29n.lpac
+Stage,ST30N,INSPECTED,M30N,1,stage/st30n.lpac
+Stage,ST30NB,INSPECTED,M30NB,1,stage/st30nb.lpac
+Stage,ST31NB,INSPECTED,M31NB,1,stage/st31nb.lpac
+Stage,ST32R,INSPECTED,M32R,1,stage/st32r.lpac
+Stage,ST33J,INSPECTED,M33J,1,stage/st33j.lpac
+Stage,ST34N,INSPECTED,M34N,1,stage/st34n.lpac
+Stage,ST35N,INSPECTED,M35N,1,stage/st35n.lpac
+Stage,ST36N,INSPECTED,M36N,1,stage/st36n.lpac
+Stage,ST37N,INSPECTED,M37N,1,stage/st37n.lpac
+Stage,ST38NB,INSPECTED,M38NB,1,stage/st38nb.lpac
+Stage,ST39N,INSPECTED,M39N,1,stage/st39n.lpac
+Stage,ST40OB,INSPECTED,M40OB,1,stage/st40ob.lpac
+Stage,ST41N,INSPECTED,M41N,1,stage/st41n.lpac
+Stage,ST42NB,INSPECTED,M42NB,1,stage/st42nb.lpac
+Stage,ST43N,INSPECTED,M43N,1,stage/st43n.lpac
+Stage,ST44N,INSPECTED,M44N,1,stage/st44n.lpac
+Stage,ST44NB,INSPECTED,M44NB,1,stage/st44nb.lpac
+Stage,ST45N,INSPECTED,M45N,1,stage/st45n.lpac
+Stage,ST46R,INSPECTED,M46R,1,stage/st46r.lpac
+Stage,ST47O,INSPECTED,M47O,1,stage/st47o.lpac
+Stage,ST47OB,INSPECTED,M47OB,1,stage/st47ob.lpac
+Stage,ST48N,INSPECTED,M48N,1,stage/st48n.lpac
+Stage,ST49N,INSPECTED,M49N,1,stage/st49n.lpac
+Stage,ST50NB,INSPECTED,M50NB,1,stage/st50nb.lpac
+Stage,ST52F,INSPECTED,M52F,1,stage/st52f.lpac
+Stage,ST52FB,INSPECTED,M52FB,1,stage/st52fb.lpac
+Stage,ST53F,INSPECTED,M53F,1,stage/st53f.lpac
+Stage,ST53FB,INSPECTED,M53FB,1,stage/st53fb.lpac
+Stage,ST54F,INSPECTED,M54F,1,stage/st54f.lpac
+Stage,ST54FB,INSPECTED,M54FB,1,stage/st54fb.lpac
+Stage,ST55F,INSPECTED,M55F,1,stage/st55f.lpac
+Stage,ST55FB,INSPECTED,M55FB,1,stage/st55fb.lpac
+Stage,ST56NB,INSPECTED,M56NB,1,stage/st56nb.lpac
+Stage,ST57NB,INSPECTED,M57NB,1,stage/st57nb.lpac
+Stage,ST58OB1,INSPECTED,M58O,1,stage/st58ob1.lpac
+Stage,ST58OB2,INSPECTED,M58OB,1,stage/st58ob2.lpac
+Stage,ST60X_A01,INSPECTED,M60X,1,stage/st60x_a01.lpac
+Stage,ST60X_A02,INSPECTED,M60X,1,stage/st60x_a02.lpac
+Stage,ST60X_A03,INSPECTED,M60X,1,stage/st60x_a03.lpac
+Stage,ST60X_A04,INSPECTED,M60X,1,stage/st60x_a04.lpac
+Stage,ST60X_A05,INSPECTED,M60X,1,stage/st60x_a05.lpac
+Stage,ST60X_A06,INSPECTED,M60X,1,stage/st60x_a06.lpac
+Stage,ST60X_A07,INSPECTED,M60X,1,stage/st60x_a07.lpac
+Stage,ST60X_A08,INSPECTED,M60X,1,stage/st60x_a08.lpac
+Stage,ST60X_A09,INSPECTED,M60X,1,stage/st60x_a09.lpac
+Stage,ST60X_A10,INSPECTED,M60X,1,stage/st60x_a10.lpac
+Stage,ST60X_B01,INSPECTED,M60X,1,stage/st60x_b01.lpac
+Stage,ST60X_B02,INSPECTED,M60X,1,stage/st60x_b02.lpac
+Stage,ST60X_B03,INSPECTED,M60X,1,stage/st60x_b03.lpac
+Stage,ST60X_B04,INSPECTED,M60X,1,stage/st60x_b04.lpac
+Stage,ST60X_B05,INSPECTED,M60X,1,stage/st60x_b05.lpac
+Stage,ST60X_B06,INSPECTED,M60X,1,stage/st60x_b06.lpac
+Stage,ST60X_B07,INSPECTED,M60X,1,stage/st60x_b07.lpac
+Stage,ST60X_B08,INSPECTED,M60X,1,stage/st60x_b08.lpac
+Stage,ST60X_B09,INSPECTED,M60X,1,stage/st60x_b09.lpac
+Stage,ST60X_B10,INSPECTED,M60X,1,stage/st60x_b10.lpac
+Stage,ST60X_C01,INSPECTED,M60X,1,stage/st60x_c01.lpac
+Stage,ST60X_C02,INSPECTED,M60X,1,stage/st60x_c02.lpac
+Stage,ST60X_C03,INSPECTED,M60X,1,stage/st60x_c03.lpac
+Stage,ST60X_C04,INSPECTED,M60X,1,stage/st60x_c04.lpac
+Stage,ST60X_C05,INSPECTED,M60X,1,stage/st60x_c05.lpac
+Stage,ST60X_C06,INSPECTED,M60X,1,stage/st60x_c06.lpac
+Stage,ST60X_C07,INSPECTED,M60X,1,stage/st60x_c07.lpac
+Stage,ST60X_C08,INSPECTED,M60X,1,stage/st60x_c08.lpac
+Stage,ST60X_C09,INSPECTED,M60X,1,stage/st60x_c09.lpac
+Stage,ST60X_C10,INSPECTED,M60X,1,stage/st60x_c10.lpac
+Stage,ST60X_D01,INSPECTED,M60X,1,stage/st60x_d01.lpac
+Stage,ST60X_D02,INSPECTED,M60X,1,stage/st60x_d02.lpac
+Stage,ST60X_D03,INSPECTED,M60X,1,stage/st60x_d03.lpac
+Stage,ST60X_D04,INSPECTED,M60X,1,stage/st60x_d04.lpac
+Stage,ST60X_D05,INSPECTED,M60X,1,stage/st60x_d05.lpac
+Stage,ST60X_D06,INSPECTED,M60X,1,stage/st60x_d06.lpac
+Stage,ST60X_D07,INSPECTED,M60X,1,stage/st60x_d07.lpac
+Stage,ST60X_D08,INSPECTED,M60X,1,stage/st60x_d08.lpac
+Stage,ST60X_D09,INSPECTED,M60X,1,stage/st60x_d09.lpac
+Stage,ST60X_D10,INSPECTED,M60X,1,stage/st60x_d10.lpac
+Stage,STTEST,NOT INSPECTED,debug only,0,
+Group,Character Assets,INSPECTED,421,64,
+Group,Enemy Assets,INSPECTED,466,76,
+Group,Boss Assets,INSPECTED,102,36,
+Group,Stage Assets,INSPECTED,4740,111,
+Group,Environment Assets,INSPECTED,1562,113,
+Group,Background Assets,INSPECTED,139,53,
+Group,UI Assets,INSPECTED,2217,73,
+Group,Animation Assets,INSPECTED,9811,179,
+Group,Effects Assets,INSPECTED,4595,121,
+Group,Audio Assets,INSPECTED,3,3,
+Group,3D Assets,INSPECTED,2376,166,
+Group,Miscellaneous Assets,INSPECTED,4289,4289,

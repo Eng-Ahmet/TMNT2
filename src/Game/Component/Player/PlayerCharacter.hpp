@@ -30,6 +30,7 @@ public:
     virtual ~CPlayerCharacter(void);
     virtual void Run(void) override;
     virtual void Draw(void) const override;
+    virtual void UpdateModel(void) override;
     virtual void IncludeBasicModule(void) override;
     virtual void CalcVelocityPerFrame(RwV3d& rvVelocityPerFrame) override;    
     virtual bool OnMessageCanChangingAerial(float fFieldHeight) override;
@@ -75,6 +76,12 @@ public:
     void ApplyStatusEffect(void);
     void CheckPartyAttack(CCharacterAttackCalculator& calculator);
     void RequestAttackA(void);
+    void BeginComboStep(bool second)
+    {
+        if (second && m_thirdTap && GetStatusPrev()==PLAYERTYPES::STATUS_ATTACK_A)
+            SetPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
+        m_thirdTap=false;
+    }
     void RequestAttackB(void);
     void RequestAttackC(void);
     PLAYERTYPES::FLAG CheckAttackConnect(PLAYERTYPES::FLAG mask);
@@ -133,8 +140,11 @@ private:
     PLAYERTYPES::FEATURE m_feature;
     PLAYERTYPES::STATUS m_lastGrondingStatus;
     RwV3d m_vReplacepoint;
+    RwV3d m_strideOrigin = {};
+    float m_strideTime = 0.0f;
     bool m_bActive;
     bool m_bSimplifiedInput;
+    bool m_thirdTap=false;
 };
 
 

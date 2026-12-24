@@ -26,6 +26,7 @@ _tWinMain(
     VLDEnable();
 #endif /* VLDCHECK */
 
+    SetProcessDPIAware();
     bool bEnableDebug = false;
     for (int32 i = 1; i < __argc; ++i)
     {

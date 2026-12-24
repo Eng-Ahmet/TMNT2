@@ -3,6 +3,7 @@
 #include "CharacterAttackCalculator.hpp"
 #include "Game/Component/Enemy/CharacterCompositor.hpp"
 #include "Game/Component/Enemy/EnemyCharacter.hpp"
+#include "Game/Component/Player/PlayerCharacter.hpp"
 
 #include "Game/Component/Module/ModuleManager.hpp"
 #include "Game/Component/Module/AtomicDisplayControlModule.hpp"
@@ -503,6 +504,22 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
     Attack.SetShape(CHitAttackData::SHAPE_SPHERE);
 
     int32 nNumAttack = m_pMotionParameterController->GetNumHitAttackData();
+    int combo=0;
+    if (GetCharacterType()==TYPE_PLAYER)
+    {
+        auto* player=static_cast<CPlayerCharacter*>(this);
+        if (player->GetID()>=PLAYERID::ID_HOMELANDER)
+        {
+            switch (player->GetStatus())
+            {
+            case PLAYERTYPES::STATUS_ATTACK_A: combo=1; break;
+            case PLAYERTYPES::STATUS_ATTACK_AA: combo=2; break;
+            case PLAYERTYPES::STATUS_ATTACK_AAB: combo=3; break;
+            default: break;
+            }
+        }
+    }
+    bool covered=false;
 
     for (int32 i = 0; i < nNumAttack; ++i)
     {
@@ -527,7 +544,58 @@ void CCharacter::UpdateCollisionParameterForAttack(void)
                 Attack.SetTarget(CHitAttackData::TARGET_ENEMY_GIMMICK);
         };
         
+        if (combo)
+            Attack.SetAttackNo(combo*256+Attack.GetAttackNo());
         CHitAttackManager::RegistAttack(&Attack);
+        if (combo && !covered)
+        {
+            // Long enemy weapons can pass over a nearby target. Cover the grip side
+            // only while the authored swing is active. Same attack ID prevents double damage.
+            RwV3d local={0.f,-0.12f,0.84f},offset;
+            RotateVectorByDirection(&offset,&local);
+            RwSphere close;
+            Math::Vec3_Add(&close.center,&vBodyPos,&offset);
+            close.radius=0.76f;
+            Attack.SetSphere(&close);
+            CHitAttackManager::RegistAttack(&Attack);
+            covered=true;
+        }
+    };
+
+    // Fallback ground-melee hit sphere for expansion characters when a remapped boss motion
+    // has 0 native hit spheres in TMNT.DAT (deduplicated via AttackNo=0 + MotionName).
+    if ((nNumAttack == 0) && (GetCharacterType() == TYPE_PLAYER))
+    {
+        CPlayerCharacter* pPlr = static_cast<CPlayerCharacter*>(this);
+        if (pPlr->GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            const PLAYERTYPES::STATUS status = pPlr->GetStatus();
+            const bool bGroundMelee = ((status >= PLAYERTYPES::STATUS_ATTACK_A) && (status <= PLAYERTYPES::STATUS_ATTACK_AABBC))
+                                   || (status == PLAYERTYPES::STATUS_ATTACK_RUN);
+            if (bGroundMelee)
+            {
+                const float fEnd = m_pMotionController->GetCurrentMotionEndTime();
+                const float fNow = m_pMotionController->GetTime();
+                if ((fEnd > 0.05f) && (fNow >= fEnd * 0.20f) && (fNow <= fEnd * 0.75f))
+                {
+                    RwV3d vOffset = { 0.0f, 0.0f, 0.90f };
+                    RotateVectorByDirection(&vOffset, &vOffset);
+
+                    RwSphere sphere;
+                    Math::Vec3_Add(&sphere.center, &vBodyPos, &vOffset);
+                    sphere.radius = 1.0f;
+
+                    Attack.SetSphere(&sphere);
+                    Attack.SetAttackNo(combo);
+                    Attack.SetMotion(GetMotionName());
+                    Attack.SetPower(16);
+                    Attack.SetStatus(CHitAttackData::STATUS_KNOCK);
+                    Attack.SetAntiguard(CHitAttackData::ANTIGUARD_ENABLE);
+                    CalcAttackPower(Attack);
+                    CHitAttackManager::RegistAttack(&Attack);
+                };
+            };
+        };
     };
 };
 
@@ -1028,14 +1096,14 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
         else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";
         else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
         else if (std::strcmp(pszMotionName, "JAttack") == 0)        pszMotionName = "F2";
-        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "B1";
-        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "C";
-        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "B2";
-        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "E";
-        else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "B3";
+        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "AA";
+        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "C";
+        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "F3";
+        else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "F3";
         else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "F3";
         else if (std::strcmp(pszMotionName, "B") == 0)              pszMotionName = "C";
-        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "B2";
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "AA";
         else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "E";
         else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "E";
         else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "Nage1";   // LIFT_SUCCESS: native grab/hoist (Nage1); native Nage2 is reserved for THROW
@@ -1058,22 +1126,22 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
         else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
         else if (std::strcmp(pszMotionName, "A") == 0)              pszMotionName = "AAA";
         else if (std::strcmp(pszMotionName, "AA") == 0)             pszMotionName = "Kick";
-        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "DAttack1";
-        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "Counter";
-        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "DAttack2";
+        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "Counter";
+        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "BB";
+        else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "DAttack3";
         else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "BB";
         else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "AAAAA";
         else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "DAttack3";
         else if (std::strcmp(pszMotionName, "B") == 0)              pszMotionName = "BB";
-        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "DAttack2";
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "DAttack3";
         else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "Counter";
         else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "JAttack";
-        else if (std::strcmp(pszMotionName, "Nage1") == 0)          pszMotionName = "Kick";
-        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "J1";      // LIFT_SUCCESS: short crouch-to-hoist (one-shot, no hit data)
-        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "Kick";    // THROW: forward leg swing (hits suppressed while throwing)
+        else if (std::strcmp(pszMotionName, "Nage1") == 0)          pszMotionName = "Idle";
+        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "J1";      // LIFT_SUCCESS: short crouch-to-hoist
+        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "Idle";    // THROW: procedural two-hand overhead heave
         else if (std::strcmp(pszMotionName, "NageIdle") == 0)       pszMotionName = "Idle";
         else if (std::strcmp(pszMotionName, "NageWalk") == 0)       pszMotionName = "Run";
-        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Backaway";
+        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Counter";
         else if (std::strcmp(pszMotionName, "YWall1") == 0)         pszMotionName = "YFront";
         else if (std::strcmp(pszMotionName, "YWall2") == 0)         pszMotionName = "YFront";
         else if (std::strcmp(pszMotionName, "Piyori") == 0)         pszMotionName = "YFront";
@@ -1084,24 +1152,30 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
     }
     else if (std::strcmp(GetName(), "eliteguard") == 0)
     {
+        // Note: on enemy076, native "AAB" is ORDERTYPE_ATTACK_SPINDOWN (collapsing flat on the ground)
+        // and native "AA" is a 0.27s spin crouch. Never map player attacks to "AAB".
         if (std::strcmp(pszMotionName, "Dash1") == 0)               pszMotionName = "Run";
         else if (std::strcmp(pszMotionName, "Dash2") == 0)          pszMotionName = "Run";
         else if (std::strcmp(pszMotionName, "JWall") == 0)          pszMotionName = "J2";
         else if (std::strcmp(pszMotionName, "JDouble") == 0)        pszMotionName = "J2";
         else if (std::strcmp(pszMotionName, "JAttack") == 0)        pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "AA") == 0)             pszMotionName = "B";
+        else if (std::strcmp(pszMotionName, "AAC") == 0)            pszMotionName = "A";
+        else if (std::strcmp(pszMotionName, "AAB") == 0)            pszMotionName = "A"; // FFF returns to the weapon slash
         else if (std::strcmp(pszMotionName, "AABB") == 0)           pszMotionName = "AAA";
-        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "AAC";
+        else if (std::strcmp(pszMotionName, "AABC") == 0)           pszMotionName = "B";
         else if (std::strcmp(pszMotionName, "AABBB") == 0)          pszMotionName = "AAA";
-        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "AAC";
-        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "AAB";
+        else if (std::strcmp(pszMotionName, "AABBC") == 0)          pszMotionName = "AAA";
+        // AAC is a turn with no native hit data. A carries five weapon spheres.
+        else if (std::strcmp(pszMotionName, "RunAttack") == 0)      pszMotionName = "A";
         else if (std::strcmp(pszMotionName, "Shuriken") == 0)       pszMotionName = "AAC";
         else if (std::strcmp(pszMotionName, "JShuriken") == 0)      pszMotionName = "AAC";
-        else if (std::strcmp(pszMotionName, "Nage1") == 0)          pszMotionName = "A";
-        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "J1";      // LIFT_SUCCESS: short crouch-to-hoist (one-shot, no hit data)
-        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "A";       // THROW: forward swing (hits suppressed while throwing)
+        else if (std::strcmp(pszMotionName, "Nage1") == 0)          pszMotionName = "Idle";
+        else if (std::strcmp(pszMotionName, "Nage2") == 0)          pszMotionName = "J1";      // LIFT_SUCCESS: short crouch-to-hoist
+        else if (std::strcmp(pszMotionName, "Nage3") == 0)          pszMotionName = "Idle";    // THROW: procedural two-hand overhead heave
         else if (std::strcmp(pszMotionName, "NageIdle") == 0)       pszMotionName = "Idle";
         else if (std::strcmp(pszMotionName, "NageWalk") == 0)       pszMotionName = "Walk";
-        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "Inasare";
+        else if (std::strcmp(pszMotionName, "NageBack") == 0)       pszMotionName = "A";
         else if (std::strcmp(pszMotionName, "Piyori") == 0)         pszMotionName = "YFront";
         else if (std::strcmp(pszMotionName, "NagerareTag1") == 0)   pszMotionName = "YFront";
         else if (std::strcmp(pszMotionName, "NagerareTag2") == 0)   pszMotionName = "YFront";
@@ -1146,12 +1220,38 @@ void CCharacter::ChangeMotion(const char* pszMotionName, bool bForce)
     {
         m_pMotionParameterController->SetCurrentMotion(pszMotionName);
         fBlendTime = m_pMotionParameterController->GetBlendTime();
+        if ((fBlendTime <= 0.0f) && !bForce && (m_chrtype == TYPE_PLAYER))
+        {
+            const char* pszChrName = GetName();
+            if ((std::strcmp(pszChrName, "shredder") == 0) ||
+                (std::strcmp(pszChrName, "usagi") == 0) ||
+                (std::strcmp(pszChrName, "eliteguard") == 0) ||
+                (std::strcmp(pszChrName, "hun") == 0))
+            {
+                fBlendTime = 0.08f;
+            };
+        };
     }
     else
     {
         m_pMotionParameterController->SetCurrentMotion(pszMotionName);
     };
 
+    // Distinct combo steps can resolve to the same boss clip (e.g. RunAttack -> AA).
+    // Restart its clock while retaining the normal transition blend.
+    const char* current = m_pMotionController->GetMotionName();
+    if (!bForce && m_chrtype == TYPE_PLAYER && current && !std::strcmp(current, pszMotionName))
+    {
+        CPlayerCharacter* player = static_cast<CPlayerCharacter*>(this);
+        if (player->GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            const auto status = player->GetStatus();
+            bForce = status >= PLAYERTYPES::STATUS_ATTACK_A && status <= PLAYERTYPES::STATUS_ATTACK_AABBC;
+            if (bForce)
+                OUTPUT("[DBG][Combo] %s restart=%s status=%d previous=%.3f\n",
+                       GetName(), pszMotionName, int(status), GetMotionTime());
+        }
+    }
     m_pMotionController->SetCurrentMotion(pszMotionName, 0.0f, 0.0f, fBlendTime, bForce);
     
     switch (m_pMotionParameterController->GetPlaymode())

@@ -1,18 +1,14 @@
 # Build, Debugging, Portraits & Remaining Notes
 
 ## Build & Run Workflow
-- **CMake Build Directory:** `build\win_vs2026`
-- **Build Command (Release):**
-  ```powershell
-  cmake --build "build\win_vs2026" --config Release --target TMNT2
-  ```
+- Follow the [Windows guide](windows.md) to validate the cache and build Release.
 - **Output Binary:** `bin\win\d3d9\release\TMNT2.exe`
 - **Runtime Game Directory (gitignored):** `game\` (holds the original PC `TMNT.DAT`, `TMNTE.DAT`, `WaveData.bin`, `SeData.bin`, `TrSeData.bin`, `TMNT2V00..05.DAT`, `TMNT2.ini`, `tmntsave.dat`, and `TMNT2_original.exe`).
 - **Launch Script:** `run_tmnt2.bat`
   - Uses relative paths from the repository root (`%~dp0`).
   - Backs up original `TMNT2.exe` once to `game\TMNT2_original.exe`.
-  - Copies newly built `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2.exe`.
-  - Launches `game\TMNT2.exe -wnd -noeval -dbg`.
+  - Copies newly built `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2_HD.exe`.
+  - Launches `game\TMNT2_HD.exe -wnd -noeval -dbg -msaa4 -detail2x`. Use `run_tmnt2.bat noaa` to skip MSAA. Desktop-sized windows are borderless. Check [DBG][Video] for the actual D3D9 surface.
 
 ## Live Debug Console & Log File (`-dbg`)
 - Passing `-dbg` enables `CPCDebug::Initialize()` even in `Release` builds (`src/System/PC/main.cpp`).

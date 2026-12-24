@@ -3,6 +3,10 @@
 #include "PlayerTracer.hpp"
 #include "Player.hpp"
 #include "PlayerUtil.hpp"
+#include "CarryConfig.hpp"
+#include "ConcretePlayerCharacter/CombatTiming.hpp"
+#include "ConcretePlayerCharacter/ExpansionCombatSystem.hpp"
+#include "rphanim.h"
 
 #include "ConcretePlayerCharacter/Leonardo.hpp"
 #include "ConcretePlayerCharacter/Raphael.hpp"
@@ -190,6 +194,16 @@ CPlayerCharacter::~CPlayerCharacter(void)
 
 void CPlayerCharacter::Run(void)
 {
+    const auto movement = GetStatus();
+    if (movement == PLAYERTYPES::STATUS_WALK || movement == PLAYERTYPES::STATUS_RUN)
+    {
+        if (m_strideTime == 0.0f)
+            GetPosition(&m_strideOrigin);
+        m_strideTime += CGameProperty::GetElapsedTime();
+    }
+    else
+        m_strideTime = 0.0f;
+
     m_pStateMachine->Run();
     CCharacter::Run();
 
@@ -257,6 +271,294 @@ void CPlayerCharacter::Draw(void) const
 };
 
 
+static bool IsBoneInSubtree(int32 nodeIdx, int32 rootIdx, const int32* paParent, int32 numNodes)
+{
+    int32 cur = nodeIdx;
+    for (int32 guard = 0; (cur >= 0) && (cur < numNodes) && (guard < numNodes); ++guard)
+    {
+        if (cur == rootIdx)
+            return true;
+        cur = paParent[cur];
+    };
+    return false;
+};
+
+
+static int32 FindArmShoulderBone(int32 idxHand, int32 idxChest, const int32* paParent, const RwMatrix* pMatrices, int32 numNodes)
+{
+    if ((idxHand < 0) || (idxHand >= numNodes))
+        return -1;
+
+    // Skip zero-length attachment nodes at the hand if any
+    int32 idxWrist = idxHand;
+    for (int32 step = 0; step < 2; ++step)
+    {
+        int32 p = paParent[idxWrist];
+        if ((p < 0) || (p == idxChest))
+            break;
+        RwV3d vDiff = Math::VECTOR3_ZERO;
+        Math::Vec3_Sub(&vDiff, &pMatrices[idxWrist].pos, &pMatrices[p].pos);
+        if (Math::Vec3_Length(&vDiff) < 0.04f)
+            idxWrist = p;
+        else
+            break;
+    };
+
+    // Walk up wrist -> elbow -> shoulder, staying strictly below the shared chest/spine LCA
+    int32 idxCur = idxWrist;
+    for (int32 step = 0; step < 2; ++step)
+    {
+        int32 p = paParent[idxCur];
+        if ((p < 0) || (p == idxChest))
+            break;
+        idxCur = p;
+    };
+
+    return (idxCur != idxChest) ? idxCur : -1;
+};
+
+
+static void RaiseArmSubtree(RpHAnimHierarchy* pHierarchy,
+                            const int32* paParent,
+                            int32 idxShoulder,
+                            int32 idxHand,
+                            const RwV3d& rvDirTarget,
+                            const RwV3d& rvFallbackAxis,
+                            float fBlend)
+{
+    const int32 numNodes = pHierarchy->numNodes;
+    if ((idxShoulder < 0) || (idxShoulder >= numNodes) || (idxHand < 0) || (idxHand >= numNodes))
+        return;
+
+    RwMatrix* pMatrices = pHierarchy->pMatrixArray;
+    const RwV3d vShoulder = pMatrices[idxShoulder].pos;
+    const RwV3d vHand     = pMatrices[idxHand].pos;
+
+    RwV3d vArmNow = Math::VECTOR3_ZERO;
+    Math::Vec3_Sub(&vArmNow, &vHand, &vShoulder);
+    const float fArmLen = Math::Vec3_Length(&vArmNow);
+    if (fArmLen < 0.05f)
+        return;
+
+    RwV3d vDirNow = Math::VECTOR3_ZERO;
+    Math::Vec3_Scale(&vDirNow, &vArmNow, 1.0f / fArmLen);
+
+    const float fDot = Clamp(Math::Vec3_Dot(&vDirNow, &rvDirTarget), -1.0f, 1.0f);
+    const float fAngle = Math::ACos(fDot) * fBlend;
+    if (fAngle < 0.005f)
+        return;
+
+    RwV3d vAxis = Math::VECTOR3_ZERO;
+    Math::Vec3_Cross(&vAxis, &vDirNow, &rvDirTarget);
+    const float fAxisLen = Math::Vec3_Length(&vAxis);
+    if (fAxisLen < 0.001f)
+        vAxis = rvFallbackAxis;
+    else
+        Math::Vec3_Scale(&vAxis, &vAxis, 1.0f / fAxisLen);
+
+    RwMatrix matRot;
+    RwMatrixSetIdentity(&matRot);
+    RwMatrixRotate(&matRot, &vAxis, MATH_RAD2DEG(fAngle), rwCOMBINEREPLACE);
+
+    for (int32 k = 0; k < numNodes; ++k)
+    {
+        if (!IsBoneInSubtree(k, idxShoulder, paParent, numNodes))
+            continue;
+
+        RwMatrix& rMat = pMatrices[k];
+        RwV3d vRel = Math::VECTOR3_ZERO;
+        Math::Vec3_Sub(&vRel, &rMat.pos, &vShoulder);
+
+        RwV3dTransformVector(&rMat.right, &rMat.right, &matRot);
+        RwV3dTransformVector(&rMat.up,    &rMat.up,    &matRot);
+        RwV3dTransformVector(&rMat.at,    &rMat.at,    &matRot);
+        RwV3dTransformVector(&vRel,       &vRel,       &matRot);
+        Math::Vec3_Add(&rMat.pos, &vRel, &vShoulder);
+        RwMatrixUpdate(&rMat);
+
+        if (pHierarchy->pNodeInfo[k].pFrame)
+        {
+            RwMatrix* pLTM = RwFrameGetLTM(pHierarchy->pNodeInfo[k].pFrame);
+            if (pLTM)
+                *pLTM = rMat;
+        };
+    };
+};
+
+
+void CPlayerCharacter::UpdateModel(void)
+{
+    CCharacter::UpdateModel();
+
+    if (!m_pModel || !m_pStateMachine)
+        return;
+
+    const CarryConfig::ENTRY* pCarry = CarryConfig::Find(m_idPlayer);
+    if (!pCarry)
+        return;
+
+    const PLAYERTYPES::STATUS status = GetStatus();
+    float fBlend = 0.0f;
+    enum { POSE_CARRY, POSE_REACH, POSE_THROW } ePose = POSE_CARRY;
+    float fThrowProgress = 0.0f;
+
+    switch (status)
+    {
+    case PLAYERTYPES::STATUS_LIFT_CHALLENGE:
+        {
+            ePose = POSE_REACH;
+            float t = Clamp(GetStatusDuration() / 0.12f, 0.0f, 1.0f);
+            float fOut = (GetStatusDuration() > 0.28f) ? Clamp(1.0f - ((GetStatusDuration() - 0.28f) / 0.14f), 0.0f, 1.0f) : 1.0f;
+            fBlend = t * fOut;
+        }
+        break;
+
+    case PLAYERTYPES::STATUS_LIFT_SUCCESS:
+        {
+            float t = Clamp(GetStatusDuration() / 0.18f, 0.0f, 1.0f);
+            fBlend = t * t * (3.0f - 2.0f * t);
+        }
+        break;
+
+    case PLAYERTYPES::STATUS_LIFT:
+    case PLAYERTYPES::STATUS_LIFT_WALK:
+        fBlend = 1.0f;
+        break;
+
+    case PLAYERTYPES::STATUS_THROW_BACK:
+        if (GetStatusPrev() != PLAYERTYPES::STATUS_LIFT && GetStatusPrev() != PLAYERTYPES::STATUS_LIFT_WALK)
+            return;
+        // Fall through for the overhead release only.
+    case PLAYERTYPES::STATUS_THROW:
+        {
+            ePose = POSE_THROW;
+            fThrowProgress = Clamp(GetStatusDuration() / 0.35f, 0.0f, 1.0f);
+            fBlend = (fThrowProgress < 0.55f) ? 1.0f : Clamp(1.0f - ((fThrowProgress - 0.55f) / 0.45f), 0.0f, 1.0f);
+        }
+        break;
+
+    default:
+        return;
+    };
+
+    if (fBlend <= 0.001f)
+        return;
+
+    RpHAnimHierarchy* pHierarchy = m_pModel->GetHierarchyCurrent();
+    if (!pHierarchy || !pHierarchy->pMatrixArray || !pHierarchy->pNodeInfo)
+        return;
+
+    const int32 numNodes = pHierarchy->numNodes;
+    if ((numNodes <= 4) || (numNodes > 128))
+        return;
+
+    int32 aParent[128];
+    int32 aStack[128];
+    int32 nTop = 0;
+    int32 nCurParent = -1;
+    for (int32 i = 0; i < numNodes; ++i)
+    {
+        aParent[i] = nCurParent;
+        const RwInt32 flags = pHierarchy->pNodeInfo[i].flags;
+        if (flags & rpHANIMPUSHPARENTMATRIX)
+        {
+            if (nTop < 128)
+                aStack[nTop++] = nCurParent;
+        };
+        if (flags & rpHANIMPOPPARENTMATRIX)
+            nCurParent = (nTop > 0) ? aStack[--nTop] : -1;
+        else
+            nCurParent = i;
+    };
+
+    const int32 idxHandR = RpHAnimIDGetIndex(pHierarchy, 3);
+    const int32 idxHandL = RpHAnimIDGetIndex(pHierarchy, 4);
+    const int32 idxHead  = RpHAnimIDGetIndex(pHierarchy, pCarry->m_idHeadBone);
+    if ((idxHandR < 0) || (idxHandL < 0) || (idxHead < 0))
+        return;
+
+    // Lowest Common Ancestor of right & left hands = shared upper chest / spine
+    bool abAncR[128] = {};
+    for (int32 c = idxHandR, g = 0; (c >= 0) && (c < numNodes) && (g < numNodes); c = aParent[c], ++g)
+        abAncR[c] = true;
+
+    int32 idxChest = -1;
+    for (int32 c = idxHandL, g = 0; (c >= 0) && (c < numNodes) && (g < numNodes); c = aParent[c], ++g)
+    {
+        if (abAncR[c])
+        {
+            idxChest = c;
+            break;
+        };
+    };
+
+    const int32 idxShoulderR = FindArmShoulderBone(idxHandR, idxChest, aParent, pHierarchy->pMatrixArray, numNodes);
+    const int32 idxShoulderL = FindArmShoulderBone(idxHandL, idxChest, aParent, pHierarchy->pMatrixArray, numNodes);
+    if ((idxShoulderR < 0) || (idxShoulderL < 0))
+        return;
+
+    RwV3d vForward = Math::VECTOR3_ZERO;
+    RwV3d vRight   = Math::VECTOR3_ZERO;
+    const RwV3d vLocalFwd   = {  0.0f, 0.0f, 1.0f };
+    const RwV3d vLocalRight = { -1.0f, 0.0f, 0.0f };
+    RotateVectorByDirection(&vForward, &vLocalFwd);
+    RotateVectorByDirection(&vRight,   &vLocalRight);
+
+    const RwV3d vHead = pHierarchy->pMatrixArray[idxHead].pos;
+
+    for (int32 arm = 0; arm < 2; ++arm)
+    {
+        const int32 idxShoulder = (arm == 0) ? idxShoulderR : idxShoulderL;
+        const int32 idxHand     = (arm == 0) ? idxHandR     : idxHandL;
+        const float fSide       = (arm == 0) ? 1.0f         : -1.0f;
+
+        RwV3d vDirTarget = Math::VECTOR3_ZERO;
+        if (ePose == POSE_CARRY)
+        {
+            const float fGripY = pCarry->m_fGimmickAboveHead + 0.14f;
+            const float fSpread = 0.36f * fSide;
+            const float fFwdOfs = 0.14f;
+
+            RwV3d vTarget =
+            {
+                vHead.x + (vRight.x * fSpread) + (vForward.x * fFwdOfs),
+                vHead.y + fGripY,
+                vHead.z + (vRight.z * fSpread) + (vForward.z * fFwdOfs),
+            };
+
+            const RwV3d vShoulder = pHierarchy->pMatrixArray[idxShoulder].pos;
+            Math::Vec3_Sub(&vDirTarget, &vTarget, &vShoulder);
+            if (Math::Vec3_Length(&vDirTarget) < 0.05f)
+                vDirTarget = { 0.0f, 1.0f, 0.0f };
+            else
+                Math::Vec3_Normalize(&vDirTarget, &vDirTarget);
+        }
+        else if (ePose == POSE_REACH)
+        {
+            const float fSideW = 0.18f * fSide;
+            vDirTarget.x = (vForward.x * 0.95f) + (vRight.x * fSideW);
+            vDirTarget.y = 0.10f;
+            vDirTarget.z = (vForward.z * 0.95f) + (vRight.z * fSideW);
+            Math::Vec3_Normalize(&vDirTarget, &vDirTarget);
+        }
+        else
+        {
+            const float fFwd = GetStatus() == PLAYERTYPES::STATUS_THROW_BACK
+                ? -0.95f * fThrowProgress : 0.35f + (0.70f * fThrowProgress);
+            const float fUp   = 0.90f - (1.15f * fThrowProgress);
+            const float fSideW = 0.22f * fSide;
+
+            vDirTarget.x = (vForward.x * fFwd) + (vRight.x * fSideW);
+            vDirTarget.y = fUp;
+            vDirTarget.z = (vForward.z * fFwd) + (vRight.z * fSideW);
+            Math::Vec3_Normalize(&vDirTarget, &vDirTarget);
+        };
+
+        RaiseArmSubtree(pHierarchy, aParent, idxShoulder, idxHand, vDirTarget, vRight, fBlend);
+    };
+};
+
+
 void CPlayerCharacter::IncludeBasicModule(void)
 {
     CCharacter::IncludeBasicModule();
@@ -316,7 +618,19 @@ void CPlayerCharacter::CalcVelocityPerFrame(RwV3d& rvVelocityPerFrame)
 
 bool CPlayerCharacter::OnMessageCanChangingAerial(float fFieldHeight)
 {
-    switch (m_pStateMachine->CurrentStatus())
+    const PLAYERTYPES::STATUS statusNow = m_pStateMachine->CurrentStatus();
+
+    // Prevent ground melee / moving-F animations on expansion characters from aborting into
+    // STATUS_AERIAL due to minor root-bone lifts on flat ground, while still allowing real ledge falls.
+    if ((m_idPlayer >= PLAYERID::ID_HOMELANDER) &&
+        ((statusNow >= PLAYERTYPES::STATUS_ATTACK_A && statusNow <= PLAYERTYPES::STATUS_ATTACK_RUN) ||
+         statusNow == PLAYERTYPES::STATUS_ATTACK_KNIFE))
+    {
+        if ((m_vPosition.y - fFieldHeight) < 0.65f)
+            return false;
+    };
+
+    switch (statusNow)
     {
     case PLAYERTYPES::STATUS_JUMP:
     case PLAYERTYPES::STATUS_JUMP_2ND:
@@ -358,7 +672,6 @@ void CPlayerCharacter::OnMessageDoChangingAerial(void)
 void CPlayerCharacter::OnMessageTouchdown(float fFieldHeight)
 {
     CCharacter::OnMessageTouchdown(fFieldHeight);
-    OUTPUT("[DBG][Touchdown] P%d %s status=%d motion=%s\n", m_nPlayerNo + 1, GetName(), static_cast<int>(m_pStateMachine->CurrentStatus()), GetMotionName());
 
     switch (m_pStateMachine->CurrentStatus())
     {
@@ -370,6 +683,7 @@ void CPlayerCharacter::OnMessageTouchdown(float fFieldHeight)
     case PLAYERTYPES::STATUS_AERIAL_MOVE:
     case PLAYERTYPES::STATUS_ATTACK_JUMP:
     case PLAYERTYPES::STATUS_ATTACK_KNIFE_JUMP:   
+        OUTPUT("[DBG][Touchdown] P%d %s status=%d motion=%s\n", m_nPlayerNo + 1, GetName(), static_cast<int>(GetStatus()), GetMotionName());
 		m_nNumWallJump = 0;
 		ChangeStatus(PLAYERTYPES::STATUS_TOUCHDOWN);
 		break;
@@ -443,6 +757,16 @@ void CPlayerCharacter::OnMessageAttackResult(CHitCatchData* pCatch)
 
     if (result == CHitCatchData::RESULT_HIT)
     {
+        if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+        {
+            const PLAYERTYPES::STATUS hitStatus = GetStatus();
+            const float fGain = ((hitStatus == PLAYERTYPES::STATUS_ATTACK_AABBB) ||
+                                 (hitStatus == PLAYERTYPES::STATUS_ATTACK_AABBC) ||
+                                 (hitStatus == PLAYERTYPES::STATUS_ATTACK_RUN))
+                              ? 12.0f : 8.0f;
+            ExpansionCombat::AddEnergy(m_nPlayerNo, fGain);
+        };
+
         switch (GetStatus())
         {
         case PLAYERTYPES::STATUS_DASH_CANCEL:
@@ -578,9 +902,11 @@ void CPlayerCharacter::CalcAttackPower(CHitAttackData& rAttack)
     {
         PLAYERTYPES::STATUS status = GetStatus();
 
-        // Pure carry/throw poses must never deal damage; the lift catch itself is the
+        // Pure carry/throw poses must never deal raw boss-motion damage; all four expansion characters use CLiftChallenge catch sphere.
         // enemy-rig "Nage1" THROW-type hit (Shredder/Hun) or a code-defined catch (Usagi/Elite).
-        bool bSuppress = (status == PLAYERTYPES::STATUS_THROW) ||
+        bool bSuppress = (status == PLAYERTYPES::STATUS_ATTACK_B_CHARGE) ||
+                         (status == PLAYERTYPES::STATUS_ATTACK_KNIFE_JUMP) ||
+                         (status == PLAYERTYPES::STATUS_LIFT_CHALLENGE) || (status == PLAYERTYPES::STATUS_THROW) ||
                          (status == PLAYERTYPES::STATUS_THROW_BACK) ||
                          (status == PLAYERTYPES::STATUS_LIFT_SUCCESS);
 
@@ -589,6 +915,8 @@ void CPlayerCharacter::CalcAttackPower(CHitAttackData& rAttack)
             bSuppress = true;
 
         rAttack.SetTarget(bSuppress ? CHitAttackData::TARGET_NONE : CHitAttackData::TARGET_ENEMY_GIMMICK);
+        if (!bSuppress && (rAttack.GetPower() <= 0))
+            rAttack.SetPower(12);
     };
 };
 
@@ -765,6 +1093,13 @@ int32 CPlayerCharacter::GetPlayerIndex(void) const
 
 void CPlayerCharacter::ShootingKnife(void)
 {
+    if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+    {
+        IGamePlayer* pGamePlr = CGameProperty::Player(m_nPlayerNo);
+        if (!pGamePlr || (pGamePlr->GetShurikenNum() <= 0))
+            return;
+    };
+
     RwV3d vPosition = *m_pModel->GetBonePositionFromID(m_feature.m_nKnifeAttachBoneID);
     RwV3d vLocalPos = Math::VECTOR3_ZERO;
     
@@ -784,7 +1119,7 @@ void CPlayerCharacter::ShootingKnife(void)
 
     CShotManager::Shot(SHOTID::ID_KNIFE_PLAYER, &vPosition, m_fDirection, this, MATH_DEG2RAD(15.0f), 5.0f);
 
-    if (!TestAttribute(PLAYERTYPES::ATTRIBUTE_INNUMERABLE_KNIFE))
+    if ((m_idPlayer >= PLAYERID::ID_HOMELANDER) || !TestAttribute(PLAYERTYPES::ATTRIBUTE_INNUMERABLE_KNIFE))
         CGameProperty::Player(m_nPlayerNo)->AddShurikenNum(-1);
 };
 
@@ -835,8 +1170,22 @@ PLAYERTYPES::STATUS CPlayerCharacter::RequestStatusMorphing(PLAYERTYPES::STATUS 
     if ((statusNext == PLAYERTYPES::STATUS_ATTACK_A) ||
         (statusNext == PLAYERTYPES::STATUS_ATTACK_B))
     {
-        if ((statusCurr == PLAYERTYPES::STATUS_RUN) &&
-            (m_pStateMachine->GetStatusDuration() >= 1.0f))
+        if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+        {
+            // Walking into a wall or tapping a direction must not select a rush.
+            if ((statusNext == PLAYERTYPES::STATUS_ATTACK_A) &&
+                ((statusCurr == PLAYERTYPES::STATUS_WALK) || (statusCurr == PLAYERTYPES::STATUS_RUN)))
+            {
+                const float dx = m_vPosition.x - m_strideOrigin.x;
+                const float dz = m_vPosition.z - m_strideOrigin.z;
+                const bool rush = CombatTiming::RunningStrike(m_strideTime, dx*dx + dz*dz);
+                OUTPUT("[DBG][Stride] %s time=%.2f distance=%.2f rush=%d\n",
+                       GetName(), m_strideTime, std::sqrt(dx*dx + dz*dz), int(rush));
+                return rush ? PLAYERTYPES::STATUS_ATTACK_RUN : PLAYERTYPES::STATUS_ATTACK_A;
+            };
+        }
+        else if ((statusCurr == PLAYERTYPES::STATUS_RUN) &&
+                 (m_pStateMachine->GetStatusDuration() >= 1.0f))
         {
             return PLAYERTYPES::STATUS_ATTACK_RUN;
         };
@@ -986,6 +1335,7 @@ void CPlayerCharacter::OnAttach(CPlayerCharacter* pBeforeCharacter, bool bChange
         pPlayerChngVoiceMod->Start();
 
     m_nPlayerNo = GetPlayerIndex();
+    m_strideTime = 0.0f;
     m_bActive = true;
 };
 
@@ -1067,24 +1417,32 @@ void CPlayerCharacter::GenerateItemEffect(ITEMID::VALUE idItem)
         
     case ITEMID::ID_CRY_RED:
         SetAttackPowerupEnable(true, 15.0f);
+        if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+            ExpansionCombat::AddEnergy(m_nPlayerNo, 40.0f);
         m_pModuleMan->Include(CharacterItemEffectModule::CreateItemEffectModule(this, EFFECTID::ID_SETUP_ATTACK, 15.0f));
         CMessageManager::Request(SEGROUPID::VALUE(38), m_idPlayer);
         break;
         
     case ITEMID::ID_CRY_GREEN:
         SetDefencePowerupEnable(true, 15.0f);
+        if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+            ExpansionCombat::AddEnergy(m_nPlayerNo, 30.0f);
         m_pModuleMan->Include(CharacterItemEffectModule::CreateItemEffectModule(this, EFFECTID::ID_SETUP_DEFENCE, 15.0f));        
         CMessageManager::Request(SEGROUPID::VALUE(39), m_idPlayer);
         break;
         
     case ITEMID::ID_CRY_WHITE:
         SetKnifePowerupEnable(true, 15.0f);
+        if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+            ExpansionCombat::AddEnergy(m_nPlayerNo, 30.0f);
         m_pModuleMan->Include(CharacterItemEffectModule::CreateItemEffectModule(this, EFFECTID::ID_SETUP_KNIFE, 15.0f));
         CMessageManager::Request(SEGROUPID::VALUE(40), m_idPlayer);
         break;
         
     case ITEMID::ID_CRY_ORANGE:
         SetChargePowerupEnable(true, 15.0f);
+        if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+            ExpansionCombat::AddEnergy(m_nPlayerNo, ExpansionCombat::ENERGY_MAX);
         m_pModuleMan->Include(CharacterItemEffectModule::CreateItemEffectModule(this, EFFECTID::ID_SETUP_CHARGE, 15.0f));
         CMessageManager::Request(SEGROUPID::VALUE(41), m_idPlayer);
         break;
@@ -1348,6 +1706,10 @@ void CPlayerCharacter::CheckPartyAttack(CCharacterAttackCalculator& calculator)
 
 void CPlayerCharacter::RequestAttackA(void)
 {
+    // Manipulator passes the trigger edge, never the held key.
+    if (m_idPlayer>=PLAYERID::ID_HOMELANDER && GetStatus()==PLAYERTYPES::STATUS_ATTACK_A &&
+        TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A))
+        m_thirdTap=true;
     if (!CheckPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK))
         SetPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
 };
@@ -1355,6 +1717,7 @@ void CPlayerCharacter::RequestAttackA(void)
 
 void CPlayerCharacter::RequestAttackB(void)
 {
+    m_thirdTap=false;
     if (!TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_C))
     {
         ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A |
@@ -1367,6 +1730,7 @@ void CPlayerCharacter::RequestAttackB(void)
 
 void CPlayerCharacter::RequestAttackC(void)
 {
+    m_thirdTap=false;
     if (!TestPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_C))
     {
         ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A |
@@ -1383,14 +1747,25 @@ PLAYERTYPES::FLAG CPlayerCharacter::CheckAttackConnect(PLAYERTYPES::FLAG mask)
 
     if (TestPlayerFlag(PLAYERTYPES::FLAG_ENABLE_ATTACK_CONNECT))
     {
-        float fStatusDuration = m_pStateMachine->GetStatusDuration();
-        float fChainMotionConnectTime = GetNextChainMotionConnectTime();
-        if (fChainMotionConnectTime <= 0.01f)
-            fChainMotionConnectTime = GetMotionEndTime() * 0.42f;
+        const bool bExpansion = (m_idPlayer >= PLAYERID::ID_HOMELANDER);
+        const float end = GetMotionEndTime();
+        // Missing chain markers are returned as the clip end by CCharacter.
+        // Follow playback, including speed changes, instead of wall time for boss attacks.
+        float connect = CombatTiming::ConnectAt(GetNextChainMotionConnectTime(), end, bExpansion);
+        if (bExpansion && (GetStatus()==PLAYERTYPES::STATUS_ATTACK_A ||
+                           GetStatus()==PLAYERTYPES::STATUS_ATTACK_AA))
+            connect=CombatTiming::ComboConnect(connect,end);
+        // Keep early taps buffered through the moving strike's active frames.
+        if (bExpansion && (GetStatus() == PLAYERTYPES::STATUS_ATTACK_RUN ||
+            (m_idPlayer == PLAYERID::ID_ELITE_GUARD &&
+             (GetStatus() == PLAYERTYPES::STATUS_ATTACK_AA || GetStatus() == PLAYERTYPES::STATUS_ATTACK_AAC))))
+            connect = CombatTiming::MovingConnect(connect, end);
 
-        if (fStatusDuration >= fChainMotionConnectTime)
+        const float elapsed = bExpansion ? GetMotionTime() : m_pStateMachine->GetStatusDuration();
+        if (elapsed >= connect)
         {
-            ClearPlayerFlag(PLAYERTYPES::FLAG_ENABLE_ATTACK_CONNECT);
+            if (!bExpansion)
+                ClearPlayerFlag(PLAYERTYPES::FLAG_ENABLE_ATTACK_CONNECT);
 
             //
             //  Simplify input for mobile device by converting:
@@ -1426,6 +1801,17 @@ PLAYERTYPES::FLAG CPlayerCharacter::CheckAttackConnect(PLAYERTYPES::FLAG mask)
             };
 
             result &= mask;
+
+            // Expansion characters keep the combo window open until a valid follow-up is pressed
+            // (preventing dropped combos when pressing F/D naturally in the second half of a strike).
+            if (bExpansion)
+            {
+                // A locked branch must not consume the next valid input.
+                if (result == PLAYERTYPES::FLAG_NONE)
+                    ClearPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_MASK);
+                else
+                    ClearPlayerFlag(PLAYERTYPES::FLAG_ENABLE_ATTACK_CONNECT);
+            }
         };
     };
 
@@ -1436,9 +1822,42 @@ PLAYERTYPES::FLAG CPlayerCharacter::CheckAttackConnect(PLAYERTYPES::FLAG mask)
 bool CPlayerCharacter::CheckChargeTime(float fTime, PLAYERTYPES::CHARGEPHASE* chargephase)
 {
     bool bResult = false;
-    int32 chargeLevel = CGameData::Record().Secret().GetChargeLevel();
-    
     m_chargephase = PLAYERTYPES::CHARGEPHASE_ZERO;
+
+    if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
+    {
+        // Expansion energy charging: accumulate energy while holding D, synchronize with
+        // real combat energy thresholds (30 / 65 / 100) and progressive tier unlocks.
+        const float dt = CGameProperty::GetElapsedTime();
+        const float fRate = TestAttribute(PLAYERTYPES::ATTRIBUTE_CHARGE_TIME_CUT) ? 120.0f : 38.0f;
+        ExpansionCombat::AddEnergy(m_nPlayerNo, dt * fRate);
+
+        const int32 nMaxLv   = ExpansionCombat::GetUnlockedMaxEnergyLevel(m_nPlayerNo);
+        const int32 nAvailLv = ExpansionCombat::GetAvailableEnergyLevel(m_nPlayerNo);
+        const bool bCut      = TestAttribute(PLAYERTYPES::ATTRIBUTE_CHARGE_TIME_CUT);
+
+        if ((nMaxLv >= 3) && (nAvailLv >= 3) && (bCut || (fTime >= 1.35f)))
+        {
+            m_chargephase = PLAYERTYPES::CHARGEPHASE_3RD;
+            bResult = true;
+        }
+        else if ((nMaxLv >= 2) && (nAvailLv >= 2) && (bCut || (fTime >= 0.90f)))
+        {
+            m_chargephase = PLAYERTYPES::CHARGEPHASE_2ND;
+            bResult = (nMaxLv < 3);
+        }
+        else if ((nMaxLv >= 1) && (nAvailLv >= 1) && (bCut || (fTime >= 0.45f)))
+        {
+            m_chargephase = PLAYERTYPES::CHARGEPHASE_1ST;
+            bResult = (nMaxLv < 2);
+        };
+
+        ASSERT(chargephase);
+        *chargephase = m_chargephase;
+        return bResult;
+    };
+
+    int32 chargeLevel = CGameData::Record().Secret().GetChargeLevel();
 
     if (((fTime >= 3.0f) || TestAttribute(PLAYERTYPES::ATTRIBUTE_CHARGE_TIME_CUT)) && (chargeLevel >= 2))
     {
@@ -1721,7 +2140,13 @@ bool CPlayerCharacter::IsEnableAttackJump(void) const
 bool CPlayerCharacter::IsEnableAttackKnife(void) const
 {
     if (m_idPlayer >= PLAYERID::ID_HOMELANDER)
-        return true;
+    {
+        // Expansion characters strictly respect real limited ammunition on R (never unlimited).
+        if (CGameProperty::Player(m_nPlayerNo)->GetShurikenNum() <= 0)
+            return false;
+
+        return !TestPlayerFlag(PLAYERTYPES::FLAG_DISABLE_THROW_KNIFE);
+    };
 
     if (CGameData::Record().Secret().IsUnlockedSecret(SECRETID::ID_CHEATCODE_SHURIKEN))
         return true;

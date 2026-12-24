@@ -1,5 +1,6 @@
 @echo off
 setlocal
+cd /d "%~dp0..\.." || exit /b 1
 
 set "build_config=debug"
 if not "%~1"=="" set "build_config=%~1"

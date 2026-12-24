@@ -4,7 +4,6 @@
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/Component/GameMain/GamePlayer.hpp"
 #include "Game/Component/GameMain/GameProperty.hpp"
-#include "Game/Component/GameMain/GamePlayer.hpp"
 #include "Game/System/Misc/Gamepad.hpp"
 #include "Game/System/Texture/TextureManager.hpp"
 #include "System/Common/Sprite.hpp"
@@ -53,6 +52,34 @@ public:
     void DekuDraw(void);
 
 private:
+    // The health fan and all seven sprites share one physical-pixel transform.
+    // Keep the original visible left/top margins and the 4:3 proportions even
+    // when the rest of the virtual screen stretches to a widescreen backbuffer.
+    struct MeterLayout
+    {
+        float x, y, scale;
+
+        void Update()
+        {
+            const float sx = float(CScreen::Width()) / CSprite::m_fVirtualScreenW;
+            const float sy = float(CScreen::Height()) / CSprite::m_fVirtualScreenH;
+            scale = Min(sx, sy);
+            x = -224.0f - 48.0f;
+            y = -152.0f - 48.0f;
+            CSprite::GetRealScreenPos(&x, &y);
+            // Align the centre and the fill with D3D9 pixel centres.
+            x = std::floor(x + 48.0f * scale + 0.5f) - 0.5f;
+            y = std::floor(y + 48.0f * scale + 0.5f) - 0.5f;
+        }
+
+        void Place(CSprite& sprite, float w, float h, float dx=0.0f, float dy=0.0f) const
+        {
+            sprite.SetPositionAndSizeRealScreen(x + dx * scale, y + dy * scale, w * scale, h * scale);
+        }
+    };
+
+    void DrawEmblem();
+    MeterLayout m_Meter;
     float       m_afGaugeCnt[4];
     uint8       m_aGaugeStep[4];
     bool        m_bGaugeMeterSetting;
@@ -135,14 +162,6 @@ void CGaugeMeter_Container::Period(void)
 
         GaugeUpdate();
 
-        m_aSprite[0].Resize(128.0f, 128.0f);
-        m_aSprite[0].SetOffset(0.5f, 0.5f);
-        m_aSprite[0].Move(-224.0f, -152.0f);
-
-        m_aSprite[6].Resize(64.0f, 64.0f);
-        m_aSprite[6].SetOffset(0.5f, 0.5f);
-        m_aSprite[6].Move(-192.0f, -120.0f);
-
         m_aSprite[1].SetTexture(m_apTexture[m_GaugeType]);
     }
     else
@@ -150,39 +169,21 @@ void CGaugeMeter_Container::Period(void)
         CTextureManager::SetCurrentTextureSet("gg_guage");
 
         m_aSprite[0].SetTexture(CTextureManager::GetRwTexture("gg_guage_waku"));
-        m_aSprite[0].Resize(128.0f, 128.0f);
-        m_aSprite[0].SetOffset(0.5f, 0.5f);
-        m_aSprite[0].Move(-224.0f, -152.0f);
-
         m_aSprite[6].SetTexture(CTextureManager::GetRwTexture("gg_deku"));
-        m_aSprite[6].Resize(64.0f, 64.0f);
-        m_aSprite[6].SetOffset(0.5f, 0.5f);
-        m_aSprite[6].Move(-192.0f, -120.0f);
 
         m_apTexture[0] = CTextureManager::GetRwTexture("gg_guage_type_katsu");
         m_apTexture[1] = CTextureManager::GetRwTexture("gg_guage_type_chu");
         m_apTexture[2] = CTextureManager::GetRwTexture("gg_guage_type_ki");
         m_apTexture[3] = CTextureManager::GetRwTexture("gg_guage_guage");
 
-        m_aSprite[1].SetTexture(m_apTexture[0]);
-        m_aSprite[1].Move(-224.0f, -152.0f);
-        m_aSprite[1].Resize(64.0f, 64.0f);
-
         m_aSprite[2].SetTexture(CTextureManager::GetRwTexture("gg_guage_recver_hikari"));
-        m_aSprite[2].Move(-224.0f, -152.0f);
-        m_aSprite[2].Resize(160.0f, 160.0f);
-
         m_aSprite[3].SetTexture(CTextureManager::GetRwTexture("gg_guage_type_fuku"));
-        m_aSprite[3].Resize(64.0f, 64.0f);
-
         m_aSprite[4].SetTexture(CTextureManager::GetRwTexture("gg_guage_type_fuku2"));
-        m_aSprite[4].Resize(64.0f, 64.0f);
-
         m_aSprite[5].SetTexture(CTextureManager::GetRwTexture("gg_guage_waku_dame"));
-        m_aSprite[5].Resize(128.0f, 128.0f);
 
         m_bGaugeMeterSetting = true;
         GaugeUpdate();
+        m_aSprite[1].SetTexture(m_apTexture[m_GaugeType]);
     };
 };
 
@@ -203,6 +204,8 @@ void CGaugeMeter_Container::Draw(void)
     RENDERSTATE_PUSH(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ALPHA);
+    m_Meter.Update();
+    m_Meter.Place(m_aSprite[0], 128.0f, 128.0f);
     m_aSprite[0].Draw();
     GaugeMeterDraw();
 
@@ -379,9 +382,8 @@ void CGaugeMeter_Container::GaugeMeterVertexSet(int32 nVertexNum, int32 aVertexL
             u = v = 0.0f;
         };
 
-        float x = u - 224.0f;
-        float y = v - 152.0f;
-        CSprite::GetRealScreenPos(&x, &y);
+        const float x = m_Meter.x + u * m_Meter.scale;
+        const float y = m_Meter.y + v * m_Meter.scale;
 
         float z = RwIm2DGetNearScreenZ();
         float rhw = 1.0f;
@@ -510,16 +512,25 @@ void CGaugeMeter_Container::AnimGaugeFont_Period(void)
 };
 
 
-void CGaugeMeter_Container::AnimGaugeFont_Draw(void)
+void CGaugeMeter_Container::DrawEmblem()
 {
-    m_aSprite[1].Move(-224.0f, -152.0f);
-    m_aSprite[1].Resize(64.0f, 64.0f);
+    // Reinforce the existing semi-transparent ink against the busy shell
+    // without replacing the three health symbols or tinting their highlights.
+    m_Meter.Place(m_aSprite[1], 64.0f, 64.0f);
+    m_aSprite[1].SetRGBA(0, 0, 0, 112);
+    m_aSprite[1].Draw();
     m_aSprite[1].SetRGBA(255, 255, 255, 255);
     m_aSprite[1].Draw();
+}
+
+
+void CGaugeMeter_Container::AnimGaugeFont_Draw(void)
+{
+    DrawEmblem();
+    if (!m_aAlpha[0]) return;
 
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ADD);
-    m_aSprite[1].Move(-224.0f, -152.0f);
-    m_aSprite[1].Resize(m_afWidth[0], m_afHeight[0]);
+    m_Meter.Place(m_aSprite[1], m_afWidth[0], m_afHeight[0]);
     m_aSprite[1].SetAlpha(m_aAlpha[0]);
     m_aSprite[1].Draw();
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ALPHA);
@@ -704,30 +715,26 @@ void CGaugeMeter_Container::LifeRecover_Period(void)
 
 void CGaugeMeter_Container::LifeRecover_Draw(void)
 {
-    m_aSprite[1].Move(-224.0f, -152.0f);
-    m_aSprite[1].Resize(64.0f, 64.0f);
-    m_aSprite[1].SetRGBA(255, 255, 255, 255);
-    m_aSprite[1].Draw();
+    DrawEmblem();
 
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ADD);
+    m_Meter.Place(m_aSprite[2], 160.0f, 160.0f);
     m_aSprite[2].SetRotate(m_fRecoverRot);
     m_aSprite[2].SetRGBA(255, 255, 255, m_aAlpha[3]);
     m_aSprite[2].DrawRotate();
 
-    m_aSprite[3].Move(-224.0f, -152.0f);
-    m_aSprite[3].Resize(m_afWidth[0], m_afHeight[0]);
+    m_Meter.Place(m_aSprite[3], m_afWidth[0], m_afHeight[0]);
     m_aSprite[3].SetRGBA(255, 255, 255, m_aAlpha[0]);
     m_aSprite[3].Draw();
 
-    m_aSprite[3].Move(-224.0f, -152.0f);
-    m_aSprite[3].Resize(m_afWidth[1], m_afHeight[1]);
+    m_Meter.Place(m_aSprite[3], m_afWidth[1], m_afHeight[1]);
     m_aSprite[3].SetRGBA(255, 255, 255, m_aAlpha[1]);
     m_aSprite[3].Draw();
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ALPHA);
 
     if (m_aGaugeStep[2])
     {
-        m_aSprite[4].Move(-224.0f, -152.0f);
+        m_Meter.Place(m_aSprite[4], 64.0f, 64.0f);
         m_aSprite[4].SetRGBA(255, 255, 255, m_aAlpha[2]);
         m_aSprite[4].Draw();
     };
@@ -768,15 +775,12 @@ void CGaugeMeter_Container::LifeDamage_Period(void)
 void CGaugeMeter_Container::LifeDamage_Draw(void)
 {
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ADD);
-    m_aSprite[5].Move(-224.0f, -152.0f);
+    m_Meter.Place(m_aSprite[5], 128.0f, 128.0f);
     m_aSprite[5].SetRGBA(255, 255, 255, m_aAlpha[0]);
     m_aSprite[5].Draw();
     CGaugeManager::SetGaugeAlphaMode(CGaugeManager::ALPHAMODE_ALPHA);
 
-    m_aSprite[1].Move(-224.0f, -152.0f);
-    m_aSprite[1].Resize(64.0f, 64.0f);
-    m_aSprite[1].SetRGBA(255, 255, 255, 255);
-    m_aSprite[1].Draw();
+    DrawEmblem();
 };
 
 
@@ -823,8 +827,7 @@ void CGaugeMeter_Container::DekuDraw(void)
         break;
     };
 
-    m_aSprite[6].Move(-192.0f, -120.0f);
-    m_aSprite[6].Resize(w, h);
+    m_Meter.Place(m_aSprite[6], w, h, 32.0f, 32.0f);
     m_aSprite[6].SetRGBA(255, 255, 255, uAlpha);
     m_aSprite[6].Draw();
 };

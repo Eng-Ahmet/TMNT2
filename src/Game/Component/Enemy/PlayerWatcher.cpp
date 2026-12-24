@@ -363,11 +363,12 @@ void CPlayerWatcher::Update(void)
 
 bool CPlayerWatcher::IsAttackWithinRange(float fLength, float fFrontAngle)
 {
+    int32 best=-1;
     int32 nPlayerCnt = CAIUtils::GetPlayerNum();
     for (int32 i = 0; i < nPlayerCnt; ++i)
     {
         float fDist = GetDistanceFromPlayer(i, &m_vMyPos);
-        if (fDist > fLength)
+        if (fDist > fLength || (best>=0 && fDist>=fLength))
             continue;
 
         if (!IsPlayerInTheFront(i, fFrontAngle))
@@ -377,23 +378,25 @@ bool CPlayerWatcher::IsAttackWithinRange(float fLength, float fFrontAngle)
         {
             if (IsPlayerAttack(i))
             {
-                SetPlayerData(i, PLAYER_DATA_TEMP);
-                return true;
+                best=i;
+                fLength=fDist;
             };
         };
     };
-
-    return false;
+    if (best<0) return false;
+    SetPlayerData(best,PLAYER_DATA_TEMP);
+    return true;
 };
 
 
 bool CPlayerWatcher::IsAttackTriggerWithinRange(float fLength, float fFrontAngle)
 {
+    int32 best=-1;
     int32 nPlayerCnt = CAIUtils::GetPlayerNum();
     for (int32 i = 0; i < nPlayerCnt; ++i)
     {
         float fDist = GetDistanceFromPlayer(i, &m_vMyPos);
-		if (fDist > fLength)
+		if (fDist > fLength || (best>=0 && fDist>=fLength))
 			continue;
 
 		if (!IsPlayerInTheFront(i, fFrontAngle))
@@ -403,13 +406,14 @@ bool CPlayerWatcher::IsAttackTriggerWithinRange(float fLength, float fFrontAngle
 		{
 			if (IsAttack(i) && (m_aPlayerStatusPrev[i] != m_aPlayerStatusCurr[i]))
 			{
-				SetPlayerData(i, PLAYER_DATA_TEMP);
-				return true;
+				best=i;
+                fLength=fDist;
 			};
 		};
     };
-
-	return false;
+    if (best<0) return false;
+    SetPlayerData(best,PLAYER_DATA_TEMP);
+    return true;
 };
 
 

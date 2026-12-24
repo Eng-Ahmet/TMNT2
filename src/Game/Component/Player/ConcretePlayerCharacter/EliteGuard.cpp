@@ -64,14 +64,19 @@ namespace EliteGuard
     //
 
 
+    static void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount, const RwV3d& rvOrigin, float fDuration = 12.0f);
+
+
     void CAttackAABBC::OnAttach(void)
     {
         PlayerStatus::CAttackAABBC::OnAttach();
         // original CSpinAttackStatusObserver uses "AAA" (6 hit spheres, REPEAT) for 1.0s
-        Character().ChangeMotion("AAA", true);
+        // The base finisher already selected AAA via the Elite Guard mapping.
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().SetMotionSpeed(1.10f);
-        m_fSpinTimer = 0.0f;
+        m_fSpinTimer  = 0.0f;
+        m_bEmpowered  = (ExpansionCombat::ConsumeEnergyForLevel(Character().GetPlayerNo(), 1) >= 1);
+        m_bCloneSplit = false;
     };
 
 
@@ -92,6 +97,16 @@ namespace EliteGuard
         Character().RotateVectorByDirection(&vVel, &vVel);
         Character().SetVelocity(&vVel);
 
+        // Empowered AABBC finisher: peel 1 flanking shadow clone directly out of the spin (no light flash)
+        if (m_bEmpowered && !m_bCloneSplit && (m_fSpinTimer >= 0.45f))
+        {
+            m_bCloneSplit = true;
+            RwV3d vPos = Math::VECTOR3_ZERO;
+            Character().GetPosition(&vPos);
+            SummonShadowClones(m_pPlayerChr, 1, vPos, 10.0f);
+            BOSSLOG("EliteGuard AABBC empowered shadow-split flank clone");
+        };
+
         if (m_fSpinTimer >= 1.0f)
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
@@ -99,7 +114,7 @@ namespace EliteGuard
 
     void CAttackAABBC::OnDischargeWave(void)
     {
-        // The spin attack has no magic: damage comes from the motion hit spheres.
+        // The spin attack has no magic: damage comes from the motion hit spheres (and optional shadow split).
     };
 
 
@@ -108,19 +123,56 @@ namespace EliteGuard
     //
 
 
-    static void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount)
+    static void SummonShadowClones(CPlayerCharacter* pOwner, int32 nCount, const RwV3d& rvOrigin, float fDuration)
     {
-        RwV3d vBasePos = Math::VECTOR3_ZERO;
-        pOwner->GetFootPosition(&vBasePos);
         const float fDir = pOwner->GetDirection();
+
+        // Shadow clones emerge directly from inside Elite Guard's body and peel outward
+        // (authentic CBunshinStatusObserver shadow-split, with NO warp light flash).
+        static const RwV3d s_avLocalDir1[1] =
+        {
+            {  1.0f, 0.0f, 0.0f },
+        };
+        static const RwV3d s_avLocalDir2[2] =
+        {
+            { -1.0f, 0.0f, 0.0f },
+            {  1.0f, 0.0f, 0.0f },
+        };
+        static const RwV3d s_avLocalDir3[3] =
+        {
+            { -1.0f, 0.0f, 0.0f },
+            {  1.0f, 0.0f, 0.0f },
+            {  0.0f, 0.0f, 1.0f },
+        };
+
+        const RwV3d* pavDirs = (nCount == 1) ? s_avLocalDir1
+                             : (nCount == 2) ? s_avLocalDir2
+                                             : s_avLocalDir3;
+
+        const float fSpawnOffset = 0.08f;
+        const float fSplitSpeed  = 4.8f;
+        const float fSplitTime   = 0.32f;
 
         for (int32 i = 0; i < nCount; ++i)
         {
-            const float fAngleOffset = (nCount == 1) ? 0.0f : ((i - (nCount - 1) * 0.5f) * 0.9f);
-            RwV3d vLocal = { Math::Sin(fAngleOffset) * 1.4f, 0.0f, 1.2f + Math::Cos(fAngleOffset) * 0.4f };
-            RwV3d vWorld = Math::VECTOR3_ZERO;
-            pOwner->RotateVectorByDirection(&vWorld, &vLocal);
-            Math::Vec3_Add(&vWorld, &vWorld, &vBasePos);
+            const RwV3d& rvLocalDir = pavDirs[i];
+
+            RwV3d vWorldDir = Math::VECTOR3_ZERO;
+            pOwner->RotateVectorByDirection(&vWorldDir, &rvLocalDir);
+
+            RwV3d vWorld =
+            {
+                rvOrigin.x + (vWorldDir.x * fSpawnOffset),
+                rvOrigin.y,
+                rvOrigin.z + (vWorldDir.z * fSpawnOffset),
+            };
+
+            RwV3d vSplitVel =
+            {
+                vWorldDir.x * fSplitSpeed,
+                0.0f,
+                vWorldDir.z * fSplitSpeed,
+            };
 
             ENEMYTYPES::CREATEINFO createInfo;
             std::memset(&createInfo, 0, sizeof(createInfo));
@@ -144,9 +196,9 @@ namespace EliteGuard
             if (rDummy.Compositor().GetModel())
             {
                 RwRGBA col = rDummy.Compositor().GetModel()->GetColor();
-                col.red   = static_cast<RwUInt8>(static_cast<float>(col.red)   * 0.35f);
-                col.green = static_cast<RwUInt8>(static_cast<float>(col.green) * 0.35f);
-                col.blue  = static_cast<RwUInt8>(static_cast<float>(col.blue)  * 0.35f);
+                col.red   = static_cast<RwUInt8>(static_cast<float>(col.red)   * 0.28f);
+                col.green = static_cast<RwUInt8>(static_cast<float>(col.green) * 0.28f);
+                col.blue  = static_cast<RwUInt8>(static_cast<float>(col.blue)  * 0.28f);
                 rDummy.Compositor().GetModel()->SetColor(col);
             };
 
@@ -154,12 +206,11 @@ namespace EliteGuard
             rDummy.Compositor().SetDirection(fDir);
             rDummy.Compositor().SetPosition(&vWorld);
             rDummy.Compositor().ChangeMotion("Idle", true);
-            rDummy.SetFriendlyAlly(12.0f);
-
-            CEffectManager::Play(EFFECTID::ID_WARP_START, &vWorld);
+            rDummy.SetFriendlyAlly(fDuration);
+            rDummy.SetFriendlyAllySplit(vSplitVel, fSplitTime);
         };
 
-        BOSSLOG("EliteGuard summoned %d shadow clone(s)", nCount);
+        BOSSLOG("EliteGuard shadow-split %d clone(s) from body for %.1fs (no warp flash)", nCount, fDuration);
     };
 
 
@@ -168,33 +219,53 @@ namespace EliteGuard
         PlayerStatus::CAttackB::OnAttach();
         HideChargeAura(Character());
 
+        int32 nRequestedClones = 0;
         switch (Character().GetChargePhase())
         {
-        case PLAYERTYPES::CHARGEPHASE_1ST:  m_nClones = 1; break;
-        case PLAYERTYPES::CHARGEPHASE_2ND:  m_nClones = 2; break;
-        case PLAYERTYPES::CHARGEPHASE_3RD:  m_nClones = 3; break;
-        default:                            m_nClones = 0; break; // Quick-tap spinning weapon strike
+        case PLAYERTYPES::CHARGEPHASE_1ST:  nRequestedClones = 1; break;
+        case PLAYERTYPES::CHARGEPHASE_2ND:  nRequestedClones = 2; break;
+        case PLAYERTYPES::CHARGEPHASE_3RD:  nRequestedClones = 3; break;
+        default:                            nRequestedClones = 0; break; // Quick-tap spinning weapon strike
         };
 
-        m_fTimer = 0.0f;
-        m_bSummoned = false;
+        m_nClones        = ExpansionCombat::ConsumeEnergyForLevel(Character().GetPlayerNo(), nRequestedClones);
+        m_fTimer         = 0.0f;
+        m_bSummoned      = false;
+        m_bFollowUp      = false;
+        m_fFollowUpTimer = 0.0f;
+        m_vAnchorPos     = Math::VECTOR3_ZERO;
 
-        if (m_nClones == 0)
+        m_bChargeDenied=(nRequestedClones>0 && m_nClones==0);
+        if (m_bChargeDenied)
+        {
+            // A charged release without energy must not become an advancing spin.
+            Character().ResetVelocity();
+            Character().ChangeMotion("Idle", true);
+            BOSSLOG("EliteGuard D insufficient energy level=%d",nRequestedClones);
+        }
+        else if (m_nClones == 0)
         {
             // Quick-tap D: signature spinning weapon strike ("AAA", 6 hit spheres, REPEAT) — no clones
             Character().ChangeMotion("AAA", true);
             Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
             Character().SetMotionSpeed(1.10f);
-            BOSSLOG("EliteGuard D quick-tap spin motion=AAA chargePhase=%d",
-                    static_cast<int>(Character().GetChargePhase()));
+            BOSSLOG("EliteGuard D quick-tap spin motion=AAA req=%d energyRem=%.0f",
+                    nRequestedClones, ExpansionCombat::GetEnergy(Character().GetPlayerNo()));
         }
         else
         {
-            // Charged D: original CBunshinStatusObserver — stays in Idle while clones appear
-            Character().ChangeMotion("Idle", true);
+            // Charged D: authentic CBunshinStatusObserver — rapid silhouette vibration then dark shadows split out
+            Character().GetPosition(&m_vAnchorPos);
+            // Keep the guard stance through the split instead of flashing Idle.
+            Character().ChangeMotion("G2", true);
             Character().ResetVelocity();
-            BOSSLOG("EliteGuard D (bunshin) clones=%d chargePhase=%d",
-                    m_nClones, static_cast<int>(Character().GetChargePhase()));
+            Character().SetEnableBodyHit(false);
+
+            CGameSound::PlayObjectSE(&Character(), SDCODE_SE(4371));
+            CGameSound::PlayObjectSE(&Character(), SDCODE_SE(8449));
+
+            BOSSLOG("EliteGuard D (bunshin shadow-split) req=%d clones=%d energyRem=%.0f",
+                    nRequestedClones, m_nClones, ExpansionCombat::GetEnergy(Character().GetPlayerNo()));
         };
 
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_OCCURED_TIMING);
@@ -204,6 +275,9 @@ namespace EliteGuard
     void CAttackB::OnDetach(void)
     {
         LogMotion("D end", *m_pPlayerChr);
+        if ((m_nClones > 0) && !m_bSummoned)
+            Character().SetPosition(&m_vAnchorPos);
+        Character().SetEnableBodyHit(true);
         Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
         Character().ResetVelocity();
         PlayerStatus::CAttackB::OnDetach();
@@ -213,26 +287,116 @@ namespace EliteGuard
     void CAttackB::OnRun(void)
     {
         HideChargeAura(Character());
-        m_fTimer += CGameProperty::GetElapsedTime();
+        const float dt = CGameProperty::GetElapsedTime();
+        m_fTimer += dt;
 
+        if (m_bChargeDenied)
+        {
+            StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+            return;
+        }
         if (m_nClones == 0)
         {
+            if (TryChainTapDToAttackA(Character(), StateMachine(), m_fTimer >= 0.28f))
+                return;
+
             RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * 0.9f };
             Character().RotateVectorByDirection(&vVel, &vVel);
-            Character().SetVelocity(&vVel);
+            if (Character().GetCollisionWall()->m_bHit)
+                Character().ResetVelocity();
+            else
+                Character().SetVelocity(&vVel);
 
-            if (m_fTimer >= 0.65f)
+            if (m_fTimer >= (2.0f * Character().GetMotionEndTime() / 1.10f))
                 StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
             return;
         };
 
-        if (!m_bSummoned && (m_fTimer >= 0.25f))
+        if (!m_bSummoned)
         {
-            m_bSummoned = true;
-            SummonShadowClones(m_pPlayerChr, m_nClones);      // ONE summon event for the whole attack
+            if (m_fTimer < 0.32f)
+            {
+                // Sample the original lateral shake by time, independently of frame rate.
+                // Keep the collision body on the ground and never integrate a lateral impulse.
+                RwV3d offset = { 0.14f * std::sin(m_fTimer * MATH_PI2 * 12.5f), 0.0f, 0.0f };
+                Character().RotateVectorByDirection(&offset, &offset);
+                RwV3d pose = m_vAnchorPos;
+                Math::Vec3_Add(&pose, &pose, &offset);
+                RwV3d from = m_vAnchorPos, to = pose;
+                from.y += 0.8f;
+                to.y += 0.8f;
+                if (std::fabs(offset.x) + std::fabs(offset.z) > 0.001f &&
+                    !CWorldMap::CheckCollisionLine(&from, &to))
+                    Character().SetPosition(&pose);
+                else
+                    Character().SetPosition(&m_vAnchorPos);
+            }
+            else
+            {
+                m_bSummoned = true;
+                Character().SetPosition(&m_vAnchorPos);
+                Character().ResetVelocity();
+                Character().SetEnableBodyHit(true);
+
+                const float fCloneDuration = (m_nClones >= 3) ? 15.0f : 12.0f;
+                SummonShadowClones(m_pPlayerChr, m_nClones, m_vAnchorPos, fCloneDuration);
+
+                // Distinct per-level follow-up combat actions after shadow split:
+                // Lv1 (1 clone): clean tactical shadow decoy split
+                // Lv2 (2 clones): immediate advancing "A" weapon strike with native hit spheres
+                // Lv3 (3 clones): immediate advancing "AAA" shadow whirlwind spin alongside 3 clones
+                if (m_nClones == 2)
+                {
+                    m_bFollowUp      = true;
+                    m_fFollowUpTimer = 0.0f;
+                    Character().ChangeMotion("A", true);
+                    Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+                    Character().SetMotionSpeed(1.15f);
+                    CGameSound::PlayAttackSE(m_pPlayerChr);
+                }
+                else if (m_nClones >= 3)
+                {
+                    m_bFollowUp      = true;
+                    m_fFollowUpTimer = 0.0f;
+                    Character().ChangeMotion("AAA", true);
+                    Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+                    Character().SetMotionSpeed(1.15f);
+                    CGameSound::PlayAttackSE(m_pPlayerChr);
+                };
+            };
+            return;
         };
 
-        if (m_fTimer >= 0.60f)
+        if (m_bFollowUp)
+        {
+            m_fFollowUpTimer += dt;
+            const CCharacter::COLLISIONWALLINFO* pWall = Character().GetCollisionWall();
+            const float fSpeedMult = (m_nClones >= 3) ? 1.25f : 1.15f;
+            if (!(pWall && pWall->m_bHit) && (m_nClones!=2 || m_fFollowUpTimer<0.40f))
+            {
+                RwV3d vVel = { 0.0f, 0.0f, Character().Feature().m_fRunMoveSpeed * fSpeedMult };
+                Character().RotateVectorByDirection(&vVel, &vVel);
+                Character().SetVelocity(&vVel);
+            }
+            else
+            {
+                Character().ResetVelocity();
+            };
+
+            if (m_nClones == 2)
+            {
+                if (Character().IsMotionEnd() || (m_fFollowUpTimer >= Character().GetMotionEndTime()/1.15f+0.12f))
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+            }
+            else
+            {
+                if (m_fFollowUpTimer >= (2.0f * Character().GetMotionEndTime() / 1.15f))
+                    StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+            };
+            return;
+        };
+
+        if (m_fTimer >= 0.50f)
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -244,51 +408,9 @@ namespace EliteGuard
 
 
     //
-    //  R : shadow warp. Original CEliteWarpStatusObserver plays EFFECT warp_start at the start and the end
-    //      of the warp. Here the warp ends right behind the nearest enemy, then the original "A" strike plays.
+    //  R : fast, fluid shadow rush toward the nearest hostile enemy followed by the "A" blade strike.
+    //      Smooth continuous velocity (no instant teleportation, no light flashes), consumes 1 R ammo.
     //
-    class CAttackWarp : public CBossChainAttack
-    {
-    public:
-        CAttackWarp(const BOSSCHAINSTEP* pSteps, int32 nSteps)
-        : CBossChainAttack(pSteps, nSteps, "EliteGuard-R", 1.10f)
-        {
-            ;
-        };
-
-        virtual void OnAttach(void) override
-        {
-            RwV3d vMe = Math::VECTOR3_ZERO;
-            Character().GetPosition(&vMe);
-
-            CEffectManager::Play(EFFECTID::ID_WARP_START, &vMe);
-
-            RwV3d vEnemy = Math::VECTOR3_ZERO;
-            if (FindNearestEnemy(&vMe, &vEnemy, 12.0f))
-            {
-                const float dx = vEnemy.x - vMe.x;
-                const float dz = vEnemy.z - vMe.z;
-                const float fDir = Math::ATan2(dx, dz);
-
-                RwV3d vBehind = vEnemy;
-                vBehind.x += Math::Sin(fDir) * 1.5f;
-                vBehind.z += Math::Cos(fDir) * 1.5f;
-                vBehind.y = vMe.y;
-
-                Character().SetPosition(&vBehind);
-                Character().SetDirection(fDir + MATH_PI);
-
-                CEffectManager::Play(EFFECTID::ID_WARP_START, &vBehind);
-                BOSSLOG("EliteGuard warp (%.1f,%.1f) -> (%.1f,%.1f)", vMe.x, vMe.z, vBehind.x, vBehind.z);
-            }
-            else
-            {
-                BOSSLOG("EliteGuard warp: no enemy in range, strike in place");
-            };
-
-            CBossChainAttack::OnAttach();
-        };
-    };
 }; /* namespace EliteGuard */
 
 
@@ -296,35 +418,29 @@ CEliteGuard::CEliteGuard(GAMETYPES::COSTUME costume)
 : CPlayerCharacter("eliteguard", PLAYERID::ID_ELITE_GUARD, costume)
 {
     // Original Foot Elite A ("enemy076") from Common/Stage/ST52FB.lpac
-    // Boss speeds: walk 2.16, run 5.7, dash 10.4 -> moderate improvement only.
     CPlayerCharacter::PARAMETER parameter = {};
     parameter.m_chrparameter.m_bToon            = true;
     parameter.m_chrparameter.m_pszModelName     = "enemy076";
     parameter.m_chrparameter.m_pszMotionSetName = "enemy076";
-    parameter.m_feature.m_fWalkMoveSpeed        = 2.6f;
-    parameter.m_feature.m_fLiftWalkMoveSpeed    = 4.0f;
-    parameter.m_feature.m_fRunMoveSpeed         = 6.6f;
-    parameter.m_feature.m_fDashMoveSpeed        = 16.5f;
-    parameter.m_feature.m_fDashTime             = 0.22f;
-    parameter.m_feature.m_fJumpInitializeSpeed  = 7.5f;
-    parameter.m_feature.m_fAerialMoveSpeed      = 5.6f;
-    parameter.m_feature.m_fAerialAcceleration   = 12.0f;
+    ApplyEliteGuardMovementStandard(parameter.m_feature);
     parameter.m_feature.m_nKnifeAttachBoneID    = 3;
 
     parameter.m_pStateMachine = new CPlayerStateMachine(this, PLAYERTYPES::STATUS::NORMALMAX);
 
     CStatus::RegistDefaultForStateMachine(*parameter.m_pStateMachine);
 
-    static const BOSSCHAINSTEP s_aWarpChain[] =
+    static const BOSSCHAINSTEP s_aRushChain[] =
     {
-        { "A", 0.0f, 0.0f, -1.0f },
+        { "Run", 18.0f, 0.0f,  0.0f },  // smooth high-speed rush straight to nearest enemy
+        { "A",    0.0f, 0.0f, -1.0f },  // immediate blade strike on arrival
     };
 
-    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,  new EliteGuard::CAttackJump);
+    parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_JUMP,
+                                            new CExpansionAttackJump("B", 8.5f, 2.0f, 18, 1.15f));
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_AABBC, new EliteGuard::CAttackAABBC);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_B,     new EliteGuard::CAttackB);
     parameter.m_pStateMachine->RegistStatus(PLAYERTYPES::STATUS_ATTACK_KNIFE,
-                                            new EliteGuard::CAttackWarp(s_aWarpChain, COUNT_OF(s_aWarpChain)));
+                                            new CBossChainAttack(s_aRushChain, COUNT_OF(s_aRushChain), "EliteGuard-R", 1.15f));
 
     Initialize(&parameter);
 

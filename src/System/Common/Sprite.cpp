@@ -328,6 +328,39 @@ void CSprite::Draw(void) const
 };
 
 
+// Keep the full colour of the portrait until the final band. One strip,
+// no raster mutation, and the same UV interpolation as a regular sprite.
+void CSprite::DrawFadedBottom(float fraction) const
+{
+    if (!CCamera::CameraCurrent()) return;
+    if (fraction<=0.f || fraction>1.f) { Draw(); return; }
+    RwIm2DVertex vertices[6];
+    const float x=m_fX-m_fOffsetX*m_fW, y=m_fY-m_fOffsetY*m_fH;
+    const float rhw=1.f/RwCameraGetNearClipPlane(CCamera::CameraCurrent());
+    for (int i=0;i<6;++i)
+    {
+        const bool right=(i&1)!=0;
+        const float t=i<2 ? 0.f : (i<4 ? 1.f-fraction : 1.f);
+#ifdef TMNT2_BUILD_EU
+        const RwRGBA color=m_aColor[right?3:1];
+#else
+        const RwRGBA color=m_Color;
+#endif
+        auto* v=&vertices[i];
+        RwIm2DVertexSetScreenX(v,x+(right?m_fW:0.f));
+        RwIm2DVertexSetScreenY(v,y+m_fH*t);
+        RwIm2DVertexSetScreenZ(v,m_fZ);
+        RwIm2DVertexSetU(v,(right?m_fU1:m_fU0),rhw);
+        RwIm2DVertexSetV(v,(m_fV0+t*(m_fV1-m_fV0)),rhw);
+        RwIm2DVertexSetRecipCameraZ(v,rhw);
+        RwIm2DVertexSetIntRGBA(v,color.red,color.green,color.blue,(i<4?color.alpha:0));
+    }
+    if (m_pTexture)
+        RENDERSTATE_PUSH(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(m_pTexture));
+    RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP,vertices,COUNT_OF(vertices));
+};
+
+
 void CSprite::DrawRotate(void) const
 {
     if (!CCamera::CameraCurrent())

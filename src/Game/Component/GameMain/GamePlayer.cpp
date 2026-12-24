@@ -162,7 +162,7 @@ void CGamePlayerProperty::AddShurikenNum(int32 nShurikenNum)
 
 void CGamePlayerProperty::SetShurikenNum(int32 nShurikenNum)
 {
-    m_nShuriken = nShurikenNum;
+    m_nShuriken = (m_nShurikenMax > 0) ? Clamp(nShurikenNum, 0, m_nShurikenMax) : Max(0, nShurikenNum);
 };
 
 

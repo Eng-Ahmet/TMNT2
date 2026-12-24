@@ -1,6 +1,7 @@
 #include "098Fugitoid.hpp"
 
 #include "Game/Component/GameMain/GameProperty.hpp"
+#include "Game/Component/Effect/Magic.hpp"
 #include "Game/System/Character/CharacterAttackCalculator.hpp"
 #include "Game/System/GameObject/GameObjectManager.hpp"
 #include "Game/System/Sound/GameSound.hpp"
@@ -193,13 +194,28 @@ C098Fugitoid::C098Fugitoid(void)
     if (attackType == CHARACTERTYPES::ATTACKTYPE_THROW)
         return CBaseGeneralEnemyChr::OnDamage(rCalc);
 
-    /* ignore all PLAYERS attack except throw */
+    /* ignore all PLAYERS / friendly allies / player-cast magic attacks except throw */
     CGameObject* pAttacker = rCalc.GetAttacker();
-    if (pAttacker && (pAttacker->GetType() == GAMEOBJECTTYPE::CHARACTER))
+    if (pAttacker)
     {
-        CCharacter* pChr = static_cast<CCharacter*>(pAttacker);
-        if (pChr->GetCharacterType() == CCharacter::TYPE_PLAYER)
-            return CHARACTERTYPES::ATTACKRESULTTYPE_INEFFECTIVE;
+        if (pAttacker->GetType() == GAMEOBJECTTYPE::CHARACTER)
+        {
+            CCharacter* pChr = static_cast<CCharacter*>(pAttacker);
+            if (pChr->GetCharacterType() == CCharacter::TYPE_PLAYER)
+                return CHARACTERTYPES::ATTACKRESULTTYPE_INEFFECTIVE;
+            if (pChr->GetCharacterType() == CCharacter::TYPE_ENEMY)
+            {
+                CCharacterCompositor* pComp = static_cast<CCharacterCompositor*>(pChr);
+                if (pComp->EnemyChr().IsFriendlyAlly())
+                    return CHARACTERTYPES::ATTACKRESULTTYPE_INEFFECTIVE;
+            };
+        }
+        else if (pAttacker->GetType() == GAMEOBJECTTYPE::EFFECT)
+        {
+            const CMagic* pMagic = static_cast<const CMagic*>(pAttacker);
+            if (pMagic->IsCastByPlayer())
+                return CHARACTERTYPES::ATTACKRESULTTYPE_INEFFECTIVE;
+        };
     };
 
     return CBaseGeneralEnemyChr::OnDamage(rCalc);

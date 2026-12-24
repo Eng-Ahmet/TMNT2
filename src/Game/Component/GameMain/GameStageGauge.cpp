@@ -119,7 +119,7 @@ uint32 CBossExGauge::findBoss(int32 no) const
         for (int32 i = 0; i < enemyCount; ++i)
         {
             CEnemy* pEnemy = CGameProperty::GetEnemy(i);
-            if (pEnemy && (pEnemy->Character().GetID() == enemyId))
+            if (pEnemy && !pEnemy->Character().IsFriendlyAlly() && (pEnemy->Character().GetID() == enemyId))
                 return pEnemy->GetHandle();
         };
     };

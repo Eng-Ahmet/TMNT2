@@ -1,0 +1,82 @@
+[23:11:51.222][PCGraphicsDevice.cpp::206]: [DBG][Video] MSAA requested=4 maximum=8
+[23:11:51.407][GraphicsDevice.cpp::298]: [DBG][Video] Screen=2560x1440 framebuffer=2560x1440
+[23:11:51.410][PCGraphicsDevice.cpp::269]: [DBG][Video] D3D9 backbuffer=2560x1440 MSAA_type=4
+[23:11:51.553][TextureManager.cpp::216]: [DBG][Texture] MainFont enhanced=0 resident=0 KiB
+[23:12:05.804][MovieManager.cpp::130]: Playing "OP_TMNT2.sfd" movie from AFS
+[23:14:15.038][TextureManager.cpp::216]: [DBG][Texture] Title enhanced=0 resident=0 KiB
+[23:14:15.088][TextureManager.cpp::216]: [DBG][Texture] Title enhanced=0 resident=0 KiB
+[23:14:19.884][TextureManager.cpp::216]: [DBG][Texture] charselect enhanced=0 resident=0 KiB
+[23:14:46.810][TextureManager.cpp::216]: [DBG][Texture] gg_guage enhanced=0 resident=1024 KiB
+[23:14:46.899][MaterialDetail.inl::131]: [DBG][Portrait] set=enemy090 texture=s_shr slot=1 loaded=1
+[23:14:47.000][MaterialDetail.inl::131]: [DBG][Portrait] set=enemy085 texture=usagi_tx slot=7 loaded=1
+[23:14:47.041][MaterialDetail.inl::131]: [DBG][Portrait] set=enemy092 texture=foot_elt slot=0 loaded=1
+[23:14:47.047][MaterialDetail.inl::131]: [DBG][Portrait] set=enemy076 texture=foot_elt slot=0 loaded=1
+[23:14:47.089][MaterialDetail.inl::131]: [DBG][Portrait] set=enemy083 texture=hun slot=3 loaded=1
+[23:14:47.218][TextureManager.cpp::216]: [DBG][Texture] maptex enhanced=52 resident=17733 KiB
+[23:14:57.132][PlayerCharacter.cpp::1183]: [DBG][Stride] hun time=0.12 distance=0.77 rush=0
+[23:15:06.293][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.65 dy=-0.00 turn=0.00 actor=67110177 target=67109656
+[23:15:07.241][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.58 dy=-0.00 turn=0.25 actor=67110177 target=67109656
+[23:15:07.388][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:07.633][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:07.862][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:07.894][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:08.318][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.57 dy=-0.00 turn=-0.21 actor=67110177 target=67109656
+[23:15:08.644][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:11.172][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.63 dy=-0.00 turn=0.00 actor=67110187 target=67109656
+[23:15:11.336][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110187 target=67109656 result=1 hit=1
+[23:15:11.646][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.65 dy=-0.00 turn=0.00 actor=67110177 target=67109656
+[23:15:11.793][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:11.842][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=16777867 result=0 hit=0
+[23:15:12.036][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:12.280][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:12.622][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.65 dy=-0.00 turn=0.00 actor=67113255 target=67109656
+[23:15:12.769][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113255 target=67109656 result=1 hit=1
+[23:15:12.801][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113255 target=16777867 result=0 hit=0
+[23:15:12.834][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.46 dy=0.00 turn=-0.29 actor=67110177 target=67109656
+[23:15:13.012][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113255 target=67109656 result=1 hit=1
+[23:15:13.256][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113255 target=67109656 result=1 hit=1
+[23:15:13.288][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113255 target=67109656 result=1 hit=1
+[23:15:13.729][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.34 dy=0.00 turn=-0.13 actor=67110177 target=67109656
+[23:15:13.875][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=1 hit=1
+[23:15:14.347][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=0 hit=0
+[23:15:14.363][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67110177 target=67109656 result=0 hit=0
+[23:15:16.348][PlayerCharacter.cpp::1183]: [DBG][Stride] eliteguard time=1.32 distance=7.94 rush=1
+[23:15:21.123][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.63 dy=0.00 turn=0.00 actor=67113255 target=67110117
+[23:15:22.017][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.49 dy=0.00 turn=0.00 actor=67113255 target=67110117
+[23:15:25.076][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.65 dy=-0.00 turn=0.00 actor=67112075 target=67110117
+[23:15:25.223][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:25.468][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:25.696][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:25.745][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:26.070][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.59 dy=-0.00 turn=0.00 actor=67113258 target=67110687
+[23:15:26.332][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.65 dy=0.00 turn=0.00 actor=67112075 target=67110117
+[23:15:26.966][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.59 dy=0.00 turn=0.10 actor=67113258 target=67110687
+[23:15:27.113][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:27.259][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.65 dy=0.00 turn=0.00 actor=67112075 target=67110117
+[23:15:27.359][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:27.406][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:27.407][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110085 result=1 hit=1
+[23:15:27.407][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110085 result=1 hit=1
+[23:15:27.586][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:27.635][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:27.651][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:27.667][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110085 result=1 hit=1
+[23:15:27.863][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110085 result=1 hit=1
+[23:15:27.863][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110085 result=1 hit=1
+[23:15:27.895][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:28.219][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.62 dy=0.00 turn=0.00 actor=67113258 target=67110687
+[23:15:28.528][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.63 dy=-0.00 turn=-0.04 actor=67112075 target=67110687
+[23:15:29.116][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.43 dy=0.00 turn=0.14 actor=67113258 target=67110687
+[23:15:29.262][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:29.440][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.63 dy=-0.00 turn=0.00 actor=67116333 target=67110687
+[23:15:29.457][EnemyCharacter.cpp::547]: [DBG][AllyStrike] A dist=1.32 dy=-0.00 turn=-0.25 actor=67112075 target=67110687
+[23:15:29.489][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:29.587][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67116333 target=67110687 result=1 hit=1
+[23:15:29.603][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110117 result=1 hit=1
+[23:15:29.620][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110687 result=1 hit=1
+[23:15:29.733][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67113258 target=67110687 result=1 hit=1
+[23:15:29.815][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67116333 target=67110687 result=1 hit=1
+[23:15:29.831][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67112075 target=67110687 result=1 hit=1
+[23:15:30.060][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67116333 target=67110687 result=1 hit=1
+[23:15:30.093][EnemyCharacter.cpp::779]: [DBG][AllyContact] actor=67116333 target=67110687 result=1 hit=1
+[23:15:30.222][EnemyCharacter.cpp::547]: [DBG][AllyStrike] B dist=1.53 dy=0.00 turn=-0.38 actor=67113258 target=67110687

@@ -1,4 +1,7 @@
 #include "Model.hpp"
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+#include "System/Common/EnemyQA.hpp"
+#endif
 
 #include "Game/System/Misc/RenderStateManager.hpp"
 #include "System/Common/Camera.hpp"
@@ -318,6 +321,10 @@ void CModel::Draw(void)
     ReplaceMaterialColor(m_MaterialColor);
 
     RpClumpRender(m_pClump);
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9)
+    if (EnemyQA::Selected())
+        EnemyQA::Draw(GetName());
+#endif
 
     CRenderStateManager::EndBlock();
 };

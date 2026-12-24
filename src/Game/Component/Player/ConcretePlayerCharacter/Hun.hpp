@@ -9,12 +9,11 @@
 //  Hun (rig "enemy083" = Hun B, Common/Stage/ST56NB.lpac)
 //
 //  Ability <-> original motion / timing (BaseHunChr.cpp, 083Hun.cpp):
-//      D  tap (0)  motion "D"   Signature spinning double-arm strike (8 hit spheres, no magic, no aura)
-//      D  charge 1 motion "B"   Wind Press at the motion's timing marker, feet + (0,0,0.9), scale 1.0,
-//                               status FLYAWAY, camera shake (0.75, 1.0, 8)      -> ONE damage event
-//      D  charge 2 motion "C"   Heavy charge smash (hit spheres from motion data)
-//      D  charge 3 motion "B"   Super Wind Press (scale 1.6) at timing marker
-//      AABBC       motion "D"   Spinning finisher
+//      D  tap (0)  motion "D"   Signature spinning double-arm strike (0 energy; chains D->F->F at Tier >= 1)
+//      D  charge 1 motion "B"   [30 Energy] Seismic Shockwave Slam: Wind Press (scale 1.0, FLYAWAY) + camera shake
+//      D  charge 2 motion "C"   [65 Energy] Armored Juggernaut Bull-Charge Smash: high-speed forward rush into heavy slam
+//      D  charge 3 motion "D"   [100 Energy] Titan Earthquake Whirlwind: advancing spin + massive Wind Press (scale 1.8, FLYAWAY)
+//      AABBC       motion "D"   Spinning finisher (empowered Wind Press scale 1.3 FLYAWAY if >= 30 energy)
 //      R           motion "A"   original punch (aimed at the target) preceded by a short gap-closing step
 //
 namespace Hun
@@ -37,6 +36,10 @@ namespace Hun
         virtual void OnDetach(void) override;
         virtual void OnRun(void) override;
         virtual void OnDischargeWave(void) override;
+
+    private:
+        bool    m_bEmpowered;
+        bool    m_bWaveFired;
     };
 
     class CAttackB : public PlayerStatus::CAttackB
@@ -49,6 +52,7 @@ namespace Hun
 
     private:
         int32   m_level;
+        float   m_fTimer;
         bool    m_bFired;
     };
 

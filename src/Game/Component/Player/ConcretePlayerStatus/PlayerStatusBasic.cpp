@@ -1,4 +1,5 @@
 #include "PlayerStatusBasic.hpp"
+#include "../ConcretePlayerCharacter/CombatTiming.hpp"
 
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/Component/Player/PlayerCharacter.hpp"
@@ -83,12 +84,18 @@ namespace PlayerStatus
     void CRun::OnAttach(void)
     {
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::RUN);
+        if (Character().GetID() == PLAYERID::ID_HOMELANDER)
+        {
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.35f);
+        };
     };
 
 
     void CRun::OnDetach(void)
     {
-        ;
+        if (Character().GetID() == PLAYERID::ID_HOMELANDER)
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
     };
 
 
@@ -158,9 +165,20 @@ namespace PlayerStatus
 
         Character().SetCharacterFlag(CHARACTERTYPES::FLAG_FIXED_DIRECTION);
 
-        RwV3d vOffset = Math::VECTOR3_ZERO;
-        CEffectManager::PlayTrace(PLAYERTYPES::EFFECTNAMES::DASH, new CPlayerTracer(m_pPlayerChr), &vOffset);
-        CEffectManager::PlayTrace(PLAYERTYPES::EFFECTNAMES::DASH_SMOKE, new CPlayerTracer(m_pPlayerChr), &vOffset);
+        if (Character().GetID() == PLAYERID::ID_HOMELANDER)
+        {
+            Character().SetCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
+            Character().SetMotionSpeed(1.6f);
+        };
+
+        // Original characters play dash flash/smoke; expansion characters follow the clean
+        // ELITE_GUARD movement style (no light flashes or glowing effects during movement).
+        if (Character().GetID() < PLAYERID::ID_HOMELANDER)
+        {
+            RwV3d vOffset = Math::VECTOR3_ZERO;
+            CEffectManager::PlayTrace(PLAYERTYPES::EFFECTNAMES::DASH, new CPlayerTracer(m_pPlayerChr), &vOffset);
+            CEffectManager::PlayTrace(PLAYERTYPES::EFFECTNAMES::DASH_SMOKE, new CPlayerTracer(m_pPlayerChr), &vOffset);
+        };
         
         CGameSound::PlayObjectSE(m_pPlayerChr, SDCODE_SE(4122));
     };
@@ -168,7 +186,8 @@ namespace PlayerStatus
 
     void CDash::OnDetach(void)
     {
-        ;
+        if (Character().GetID() == PLAYERID::ID_HOMELANDER)
+            Character().ClearCharacterFlag(CHARACTERTYPES::FLAG_MOTION_SPEED_CTRL);
     };
 
 
@@ -190,7 +209,19 @@ namespace PlayerStatus
     void CDashFinish::OnAttach(void)
     {
         Character().ChangeMotion(PLAYERTYPES::MOTIONNAMES::DASH_FINISH);
-        Character().ResetVelocity();
+        if (Character().GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            // Preserve smooth directional momentum decay instead of an abrupt dead stop.
+            RwV3d vVel = Math::VECTOR3_ZERO;
+            Character().GetVelocity(&vVel);
+            vVel.x *= 0.35f;
+            vVel.z *= 0.35f;
+            Character().SetVelocity(&vVel);
+        }
+        else
+        {
+            Character().ResetVelocity();
+        };
     };
 
 
@@ -203,7 +234,7 @@ namespace PlayerStatus
     void CDashFinish::OnRun(void)
     {
         if (Character().IsMotionEnd() ||
-            (Character().GetID() >= PLAYERID::ID_HOMELANDER && StateMachine().GetStatusDuration() >= 0.12f))
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER && StateMachine().GetStatusDuration() >= 0.07f))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 
@@ -230,7 +261,9 @@ namespace PlayerStatus
 
     void CDownCommon::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        if (Character().IsMotionEnd() ||
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER &&
+             CombatTiming::RecoveryExpired(StateMachine().GetStatusDuration(), Character().GetMotionEndTime())))
             StateMachine().ChangeStatus(GetNextStatus());
     };
 
@@ -291,7 +324,7 @@ namespace PlayerStatus
 
         if (Math::Vec3_Length(&vVelocity) > 0.0f)
         {
-            float fMotionEndT = Character().GetMotionEndTime();
+            float fMotionEndT = CombatTiming::RecoveryDuration(Character().GetMotionEndTime());
             
             RwV3d vAcceleration = Math::VECTOR3_ZERO;
             vAcceleration.x = vVelocity.x * -(1.0f / fMotionEndT);
@@ -311,7 +344,9 @@ namespace PlayerStatus
 
     void CTumblerCommon::OnRun(void)
     {
-        if (Character().IsMotionEnd())
+        if (Character().IsMotionEnd() ||
+            (Character().GetID() >= PLAYERID::ID_HOMELANDER &&
+             CombatTiming::RecoveryExpired(StateMachine().GetStatusDuration(), Character().GetMotionEndTime())))
             StateMachine().ChangeStatus(PLAYERTYPES::STATUS_IDLE);
     };
 

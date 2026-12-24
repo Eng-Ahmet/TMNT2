@@ -76,6 +76,7 @@ public:
     MAGICID::VALUE GetID(void) const;
     bool IsRivalAttack(CHitAttackData* pAttack, const CGameObject* pObject);
     uint32 GetParent(void) const;
+    bool IsCastByPlayer(void) const;
     void SetFeature(MAGICTYPES::FEATURE feature);
     void AddFeature(MAGICTYPES::FEATURE feature);
     bool CheckFeature(MAGICTYPES::FEATURE feature) const;
@@ -96,6 +97,7 @@ private:
     int32 m_nMapObjectHitNum;
     CGameObject* m_pParent;
     uint32 m_hParentObj;
+    bool m_bCastByPlayer;
     CTracer* m_pTarget;
     float m_fChangeSize;
     char m_szBaseEffectName[GAMEOBJECTTYPES::GO_NAME_MAX];

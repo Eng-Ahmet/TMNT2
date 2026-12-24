@@ -4,6 +4,52 @@
 
 #include "Game/System/Texture/TextureManager.hpp"
 
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9) && !defined(TMNT_BEFORE_MESH)
+#include "rpskin.h"
+#include "System/Common/Configure.hpp"
+#include "System/Common/Memory.hpp"
+#include "CharacterNormals.hpp"
+
+// Work on the source clump once, before cloning or D3D instancing. The toon
+// extrusion normals, geometry, UVs and animation weights stay untouched.
+static RpAtomic* PrepareCharacterNormals(RpAtomic* atomic, void* name)
+{
+    RpGeometry* geometry = RpAtomicGetGeometry(atomic);
+    if (!geometry || (RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVEFLAGSMASK) ||
+        !(RpGeometryGetFlags(geometry) & rpGEOMETRYNORMALS) ||
+        RpGeometryGetNumMorphTargets(geometry) != 1 || !RpGeometryGetNumTexCoordSets(geometry))
+        return atomic;
+
+    RpSkin* skin = RpSkinGeometryGetSkin(geometry);
+    const int count = RpGeometryGetNumVertices(geometry);
+    if (!skin || count < 2 || count > 8192)
+        return atomic;
+
+    const RwUInt32* indices = RpSkinGetVertexBoneIndices(skin);
+    const RwMatrixWeights* weights = RpSkinGetVertexBoneWeights(skin);
+    if (!indices || !weights)
+        return atomic;
+    int* order = static_cast<int*>(CMemory::malloc(sizeof(int) * count, __FILE__, __LINE__));
+    if (!order)
+        return atomic;
+    if (RpGeometryLock(geometry, rpGEOMETRYLOCKNORMALS))
+    {
+        RpMorphTarget* target = RpGeometryGetMorphTarget(geometry, 0);
+        const RwV3d* positions = RpMorphTargetGetVertices(target);
+        RwV3d* normals = RpMorphTargetGetVertexNormals(target);
+        const RwTexCoords* uv = RpGeometryGetVertexTexCoords(geometry, rwTEXTURECOORDINATEINDEX0);
+        if (positions && normals && uv)
+        {
+            const int changed = CharacterNormals::Repair(count, positions, uv, indices, weights, normals, order);
+            OUTPUT("[DBG][Mesh] %s seamNormals=%d vertices=%d\n", static_cast<const char*>(name), changed, count);
+        }
+        RpGeometryUnlock(geometry);
+    }
+    CMemory::free(order);
+    return atomic;
+}
+#endif
+
 
 #define MODEL_CLUMP_NUM (256)
 
@@ -100,6 +146,11 @@ void CClumpContainer::CClump::Read(const char* pszName,
 
     m_pClump = ReadRpClump(pBuffer, uBufferSize);
     ASSERT(m_pClump);
+#if defined(TARGET_PC) && defined(TMNT2_RWDRV_D3D9) && !defined(TMNT_BEFORE_MESH)
+    if (m_pClump && modeltype == CModelManager::MODELTYPE_TOON &&
+        !CConfigure::CheckArg("native") && !CConfigure::CheckArg("originalmesh"))
+        RpClumpForAllAtomics(m_pClump, PrepareCharacterNormals, m_szName);
+#endif
 };
 
 

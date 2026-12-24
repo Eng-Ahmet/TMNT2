@@ -1,4 +1,6 @@
 #include "Manipulator.hpp"
+#include "CarryConfig.hpp"
+#include "Game/System/GameObject/GameObjectManager.hpp"
 #include "PlayerCharacter.hpp"
 
 #include "ConcreteManipulator/ManipulatorLeonardo.hpp"
@@ -113,6 +115,16 @@ void CManipulator::BranchForStatus(PLAYERTYPES::STATUS status)
         RunRun();
         break;
 
+    case PLAYERTYPES::STATUS_JUMP_READY:
+        if (m_pPlayerChr->GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            if (m_input.m_attack != ATTACK_OFF)
+                m_pPlayerChr->SetPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
+            if (m_input.m_move)
+                m_pPlayerChr->SetDirection(m_input.m_fDirection);
+        };
+        break;
+
     case PLAYERTYPES::STATUS_JUMP:
         RunJump();
         break;
@@ -131,6 +143,14 @@ void CManipulator::BranchForStatus(PLAYERTYPES::STATUS status)
 
     case PLAYERTYPES::STATUS_AERIAL_MOVE:
         RunAerialMove();
+        break;
+
+    case PLAYERTYPES::STATUS_ATTACK_JUMP:
+        if (m_pPlayerChr->GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            if (m_input.m_move)
+                m_pPlayerChr->RotateDirection(m_input.m_fDirection);
+        };
         break;
 
     case PLAYERTYPES::STATUS_GUARD_READY:
@@ -171,6 +191,21 @@ void CManipulator::BranchForStatus(PLAYERTYPES::STATUS status)
 
     case PLAYERTYPES::STATUS_ATTACK_AABBC:
         RunAttackAABBC();        
+        break;
+
+    case PLAYERTYPES::STATUS_ATTACK_RUN:
+        if (m_pPlayerChr->GetID() >= PLAYERID::ID_HOMELANDER)
+            RunAttackCommon();
+        break;
+
+    case PLAYERTYPES::STATUS_ATTACK_B:
+        if (m_pPlayerChr->GetID() >= PLAYERID::ID_HOMELANDER)
+        {
+            if (m_input.m_attack == ATTACK_A)
+                m_pPlayerChr->RequestAttackA();
+            if (m_input.m_move)
+                m_pPlayerChr->RotateDirection(m_input.m_fDirection);
+        };
         break;
 
     case PLAYERTYPES::STATUS_ATTACK_B_CHARGE:
@@ -241,7 +276,14 @@ void CManipulator::RunGrounding(void)
     PLAYERTYPES::STATUS status = PLAYERTYPES::STATUS_IDLE;
 	bool bChangeStatus = true;
 
-    if (m_input.m_attack == ATTACK_A)
+    const bool bExpansion = (m_pPlayerChr->GetID() >= PLAYERID::ID_HOMELANDER);
+    if (bExpansion && (m_input.m_jump == JUMP_ON) && (m_input.m_attack != ATTACK_OFF))
+    {
+        // Simultaneous Jump + Attack: launch the jump AND queue the aerial attack without blocking either
+        status = PLAYERTYPES::STATUS_JUMP;
+        m_pPlayerChr->SetPlayerFlag(PLAYERTYPES::FLAG_REQUEST_ATTACK_A);
+    }
+    else if (m_input.m_attack == ATTACK_A)
     {
         status = PLAYERTYPES::STATUS_ATTACK_A;
     }
@@ -288,10 +330,15 @@ void CManipulator::RunGrounding(void)
         status = PLAYERTYPES::STATUS_IDLE;
     };
 
+    // For expansion characters, apply directional input BEFORE changing status so attacks,
+    // dashes, jumps, and R abilities always execute in the exact intended facing direction.
+    if (bExpansion && m_input.m_move)
+        m_pPlayerChr->SetDirection(m_input.m_fDirection);
+
     if (bChangeStatus)
 		m_pPlayerChr->ChangeStatus(status);
 
-    if (m_input.m_move)
+    if (!bExpansion && m_input.m_move)
         m_pPlayerChr->SetDirection(m_input.m_fDirection);
 };
 
@@ -509,6 +556,18 @@ void CManipulator::RunLiftCommon(void)
 {
     m_pPlayerChr->LiftInfo().m_bMissThrow = true;
     
+    if (m_input.m_attack == ATTACK_A && CarryConfig::Find(m_pPlayerChr->GetID()))
+    {
+        CGameObject* held = CGameObjectManager::GetObject(m_pPlayerChr->LiftInfo().m_szLiftObjectName);
+        if (held && held->GetType() == GAMEOBJECTTYPE::CHARACTER &&
+            static_cast<CCharacter*>(held)->GetCharacterType() == CCharacter::TYPE_ENEMY)
+        {
+            m_pPlayerChr->LiftInfo().m_bMissThrow = false;
+            m_pPlayerChr->ChangeStatus(PLAYERTYPES::STATUS_THROW_BACK);
+            return;
+        }
+    }
+
     if (m_input.m_attack == ATTACK_B)
     {
         m_pPlayerChr->LiftInfo().m_bMissThrow = false;

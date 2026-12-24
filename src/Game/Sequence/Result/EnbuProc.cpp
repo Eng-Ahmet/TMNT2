@@ -54,9 +54,13 @@ public:
     const char* GetMvpNameStr(void) const;
     const char* GetBossModelNameStr(void) const;
     const char* GetBossEnbuMotionStr(void) const;
+    int32 ComputeBossStageTier(void) const;
+    void BuildBossCelebrationSequence(void);
+    void UpdateBossCelebrationPose(void);
     const char* GetRankNameStr(void) const;
 
 private:
+    static const int32   BOSS_CELEB_MAX = 4;
     static TESTREQUEST   m_testRequest;
     PLAYERID::VALUE      m_idPlayerMvp;
     GAMETYPES::COSTUME   m_costume;
@@ -75,6 +79,12 @@ private:
     bool                 m_bFlagBandana;
     bool                 m_bFlagIdle;
     RANKVALUE            m_rankValue;
+    const char*          m_apszBossSteps[BOSS_CELEB_MAX];
+    int32                m_nBossStepCount;
+    int32                m_nBossStepIdx;
+    int32                m_nStageTier;
+    float                m_fDanceTime;
+    float                m_fCurrentYaw;
 };
 
 
@@ -106,10 +116,16 @@ CEnbuProc_Container::CEnbuProc_Container(void)
 , m_bFlagBandana(false)
 , m_bFlagIdle(false)
 , m_rankValue(RANKVALUE_HIGH)
+, m_nBossStepCount(0)
+, m_nBossStepIdx(0)
+, m_nStageTier(0)
+, m_fDanceTime(0.0f)
+, m_fCurrentYaw(0.0f)
 {
     std::memset(m_apTexture, 0x00, sizeof(m_apTexture));
     std::memset(m_afAnimOfsX, 0x00, sizeof(m_afAnimOfsX));
     std::memset(m_afAnimCnt, 0x00, sizeof(m_afAnimCnt));
+    std::memset(m_apszBossSteps, 0x00, sizeof(m_apszBossSteps));
 
     int32 mvp = CGameData::PlayResult().GetMVP();
 
@@ -226,13 +242,38 @@ void CEnbuProc_Container::Settings(void)
 
     if (bIsCustomBoss)
     {
-        const char* pszIntroMotion = GetBossEnbuMotionStr();
+        BuildBossCelebrationSequence();
 
         CMotionManager::SetCurrentMotionSet(pszModelName);
-        m_pMotionController->AddMotion(pszIntroMotion);
-        m_pMotionController->AddMotion("Idle");
+        for (int32 i = 0; i < m_nBossStepCount; ++i)
+        {
+            bool bDup = false;
+            for (int32 j = 0; j < i; ++j)
+            {
+                if (std::strcmp(m_apszBossSteps[i], m_apszBossSteps[j]) == 0)
+                {
+                    bDup = true;
+                    break;
+                };
+            };
+            if (!bDup)
+                m_pMotionController->AddMotion(m_apszBossSteps[i]);
+        };
 
-        m_pMotionController->SetCurrentMotion(pszIntroMotion, 0.0f, 0.0f, 0.0f, false);
+        bool bHasIdle = false;
+        for (int32 i = 0; i < m_nBossStepCount; ++i)
+        {
+            if (std::strcmp(m_apszBossSteps[i], "Idle") == 0)
+                bHasIdle = true;
+        };
+        if (!bHasIdle)
+            m_pMotionController->AddMotion("Idle");
+
+        m_nBossStepIdx = 0;
+        m_fDanceTime = 0.0f;
+        m_fCurrentYaw = 0.0f;
+        const char* pszFirstMotion = (m_nBossStepCount > 0) ? m_apszBossSteps[0] : "Idle";
+        m_pMotionController->SetCurrentMotion(pszFirstMotion, 0.0f, 0.0f, 0.0f, false);
         m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_ONESHOT);
         m_pMotionController->Play();
     }
@@ -310,6 +351,11 @@ void CEnbuProc_Container::Settings(void)
 void CEnbuProc_Container::Period(void)
 {
     float dt = CGameProperty::GetElapsedTime();
+    const bool bIsCustomBoss = (m_idPlayerMvp >= PLAYERID::ID_HOMELANDER) && (m_idPlayerMvp < PLAYERID::ID_MAX);
+
+    m_fDanceTime += dt;
+    if (bIsCustomBoss)
+        UpdateBossCelebrationPose();
     
     m_pMotionController->Update(dt);
     EnbuBandanaSet();
@@ -317,7 +363,7 @@ void CEnbuProc_Container::Period(void)
 
     if (!m_bFlagIdle)
     {
-        if ((m_pMotionController->GetCurrentMotionEndTime() < 3.0f) && (m_fTime > 3.0f))
+        if (!bIsCustomBoss && (m_pMotionController->GetCurrentMotionEndTime() < 3.0f) && (m_fTime > 3.0f))
             m_bFlagIdle = true;
 
 		m_fTime += CGameProperty::GetElapsedTime();
@@ -327,16 +373,26 @@ void CEnbuProc_Container::Period(void)
     {
         if (m_pMotionController->GetCurrentMotionEndTime() <= m_pMotionController->GetTime())
         {
+            if (bIsCustomBoss && ((m_nBossStepIdx + 1) < m_nBossStepCount))
+            {
+                ++m_nBossStepIdx;
+                // Smoothly crossfade into the next progressive celebration step (no abrupt snap).
+                m_pMotionController->SetCurrentMotion(m_apszBossSteps[m_nBossStepIdx], 0.0f, 0.0f, 0.18f, true);
+                m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_ONESHOT);
+                m_pMotionController->Play();
+                return;
+            };
+
             m_bFlagEnd = true;
             
-            if (m_pMotionController->GetCurrentMotionEndTime() > 3.0f)
+            if (bIsCustomBoss || (m_pMotionController->GetCurrentMotionEndTime() > 3.0f))
                 m_bFlagIdle = true;
             
             m_pMotionController->Pause();
 
-            if ((m_idPlayerMvp >= PLAYERID::ID_HOMELANDER) && (m_idPlayerMvp < PLAYERID::ID_MAX))
+            if (bIsCustomBoss)
             {
-                m_pMotionController->SetCurrentMotion("Idle", 0.0f, 0.0f, 0.0f, false);
+                m_pMotionController->SetCurrentMotion("Idle", 0.0f, 0.0f, 0.20f, false);
                 m_pMotionController->SetPlaymode(CMotionController::PLAYMODE_REPEAT);
                 m_pMotionController->Play();
             }
@@ -886,33 +942,121 @@ const char* CEnbuProc_Container::GetBossModelNameStr(void) const
 };
 
 
-const char* CEnbuProc_Container::GetBossEnbuMotionStr(void) const
+int32 CEnbuProc_Container::ComputeBossStageTier(void) const
 {
+    const AREAID::VALUE idArea = CGameData::PlayParam().GetArea();
+
+    // Progressive stage tiers:
+    //  Tier 0 (Early):        Areas 01..11 (Worlds 0-2, New York opening)
+    //  Tier 1 (Intermediate): Areas 12..24 (Worlds 3-4, Space / D'Hoonnib)
+    //  Tier 2 (Advanced):     Areas 25..47 (Worlds 5-9, Triceraton / Japan / NY Return)
+    //  Tier 3 (Final/Nexus):  Areas 48..58 (Worlds 10-11, Future NY / Kuraiyama) & Battle Nexus
+    if ((idArea >= AREAID::ID_AREA48) && (idArea <= AREAID::ID_AREA58))
+        return 3;
+    if ((idArea >= AREAID::NEXUSSTART) && (idArea < AREAID::NEXUSMAX))
+        return 3;
+    if ((idArea >= AREAID::ID_AREA25) && (idArea <= AREAID::ID_AREA47))
+        return 2;
+    if ((idArea >= AREAID::ID_AREA12) && (idArea <= AREAID::ID_AREA24))
+        return 1;
+    return 0;
+};
+
+
+void CEnbuProc_Container::BuildBossCelebrationSequence(void)
+{
+    m_nStageTier = ComputeBossStageTier();
+    const AREAID::VALUE idArea = CGameData::PlayParam().GetArea();
+    const int32 nVariant = (static_cast<int32>(idArea) + static_cast<int32>(m_rankValue)) & 1;
+
+    m_nBossStepCount = 0;
+
+    auto setSteps = [&](const char* s0, const char* s1 = nullptr, const char* s2 = nullptr, const char* s3 = nullptr)
+    {
+        if (s0) m_apszBossSteps[m_nBossStepCount++] = s0;
+        if (s1) m_apszBossSteps[m_nBossStepCount++] = s1;
+        if (s2) m_apszBossSteps[m_nBossStepCount++] = s2;
+        if (s3) m_apszBossSteps[m_nBossStepCount++] = s3;
+    };
+
     switch (m_idPlayerMvp)
     {
-    case PLAYERID::ID_HOMELANDER:
-        if (m_rankValue == RANKVALUE_HIGH)   return "E";     // Thunder victory pose
-        if (m_rankValue == RANKVALUE_NORMAL) return "AA";    // Tengu Sword slash
-        return "C";                                          // Electric stance
+    case PLAYERID::ID_HOMELANDER: // Shredder
+        switch (m_nStageTier)
+        {
+        case 0:  if (nVariant == 0) setSteps("AA");                    else setSteps("C");                      break;
+        case 1:  if (nVariant == 0) setSteps("B1", "AA");              else setSteps("C", "E");                 break;
+        case 2:  if (nVariant == 0) setSteps("B1", "B2", "E");         else setSteps("AA", "C", "F3");          break;
+        default: if (nVariant == 0) setSteps("B1", "B2", "AA", "E");   else setSteps("C", "B3", "F3", "E");     break;
+        };
+        break;
 
-    case PLAYERID::ID_USAGI:
-        if (m_rankValue == RANKVALUE_HIGH)   return "BB";    // Blade Flash samurai kata
-        if (m_rankValue == RANKVALUE_NORMAL) return "AAAAA"; // 5-hit flurry
-        return "Counter";                                    // Quickdraw slash
+    case PLAYERID::ID_USAGI: // Miyamoto Usagi
+        switch (m_nStageTier)
+        {
+        case 0:  if (nVariant == 0) setSteps("Counter");                        else setSteps("Kick");                           break;
+        case 1:  if (nVariant == 0) setSteps("Counter", "AAA");                 else setSteps("DAttack1", "DAttack3");           break;
+        case 2:  if (nVariant == 0) setSteps("Counter", "AAAAA", "DAttack3");   else setSteps("Kick", "AAA", "BB");              break;
+        default: if (nVariant == 0) setSteps("DAttack1", "AAAAA", "Counter", "BB"); else setSteps("Kick", "DAttack2", "DAttack3", "BB"); break;
+        };
+        break;
 
-    case PLAYERID::ID_ELITE_GUARD:
-        if (m_rankValue == RANKVALUE_HIGH)   return "A";     // Polearm flourish
-        if (m_rankValue == RANKVALUE_NORMAL) return "B";     // Acrobatic strike
-        return "AAB";                                        // Stance recovery
+    case PLAYERID::ID_ELITE_GUARD: // Elite Guard
+        switch (m_nStageTier)
+        {
+        case 0:  if (nVariant == 0) setSteps("A");                      else setSteps("AAB");                    break;
+        case 1:  if (nVariant == 0) setSteps("A", "AAC");               else setSteps("B", "AAB");               break;
+        case 2:  if (nVariant == 0) setSteps("AAB", "AAA", "AAC");      else setSteps("A", "B", "AAA");          break;
+        default: if (nVariant == 0) setSteps("A", "AAA", "B", "AAC");   else setSteps("AAB", "AAA", "A", "B");   break;
+        };
+        break;
 
-    case PLAYERID::ID_HUN:
-        if (m_rankValue == RANKVALUE_HIGH)   return "B";     // Ground slam power pose
-        if (m_rankValue == RANKVALUE_NORMAL) return "D";     // Spinning power showcase
-        return "C";                                          // Heavy smash
+    case PLAYERID::ID_HUN: // Hun
+        switch (m_nStageTier)
+        {
+        case 0:  if (nVariant == 0) setSteps("A");                      else setSteps("C");                      break;
+        case 1:  if (nVariant == 0) setSteps("A", "D");                 else setSteps("C", "B");                 break;
+        case 2:  if (nVariant == 0) setSteps("A", "C", "D");            else setSteps("D", "B", "C");            break;
+        default: if (nVariant == 0) setSteps("A", "D", "C", "B");       else setSteps("Nage1", "D", "B", "C");   break;
+        };
+        break;
 
     default:
-        return "Idle";
+        setSteps("Idle");
+        break;
     };
+};
+
+
+void CEnbuProc_Container::UpdateBossCelebrationPose(void)
+{
+    if (!m_pModel)
+        return;
+
+    // Smooth, coordinated stage-tier presentation sway (no teleportation, no light flashes).
+    // Returns smoothly to facing the camera once the choreography finishes.
+    float fTargetYaw = 0.0f;
+    if (!m_bFlagEnd)
+    {
+        const float afAmp[4]  = { 0.14f, 0.28f, 0.45f, 0.62f };
+        const float afFreq[4] = { 1.4f,  1.8f,  2.2f,  2.6f  };
+        const int32 tier = Clamp(m_nStageTier, 0, 3);
+        fTargetYaw = Math::Sin(m_fDanceTime * afFreq[tier]) * afAmp[tier];
+    };
+
+    const float dt = CGameProperty::GetElapsedTime();
+    const float fLerp = Clamp(dt * 6.0f, 0.0f, 1.0f);
+    m_fCurrentYaw += (fTargetYaw - m_fCurrentYaw) * fLerp;
+
+    RwV3d vRot = { 0.0f, m_fCurrentYaw, 0.0f };
+    m_pModel->SetRotation(&vRot);
+    m_pModel->UpdateFrame();
+};
+
+
+const char* CEnbuProc_Container::GetBossEnbuMotionStr(void) const
+{
+    return (m_nBossStepCount > 0) ? m_apszBossSteps[0] : "Idle";
 };
 
 

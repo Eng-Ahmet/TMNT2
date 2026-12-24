@@ -1,4 +1,5 @@
 #include "PCFrameSkipController.hpp"
+#include "System/Common/ContinueQA.hpp"
 #include "PCTimer.hpp"
 
 #include "System/Common/Screen.hpp"
@@ -71,6 +72,8 @@ bool CPCFrameSkipController::IsEnabled(void) const
 
 bool CPCFrameSkipController::IsSkip(void) const
 {
-    return m_bSkip;
+    // The isolated QHD capture runner reads the current back buffer. A
+    // skipped draw would label yesterday's pose with today's frame number.
+    return m_bSkip && !ContinueQA::Enabled();
 };
 

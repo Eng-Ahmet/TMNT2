@@ -94,6 +94,8 @@ public:
     virtual void OnLift(CCharacter::MSG_LIFT_INFO* pMsgLiftInfo);
     virtual void OnMissThrow(RwV3d* pvVelocity);
     virtual void OnThrow(RwV3d* pvVelocity);
+    float GetLiftRadius(void) const;
+    void SetThrowOrigin(const RwV3d& rvPos);
 
 protected:
     void init(void* pParam);
