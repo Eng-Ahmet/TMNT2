@@ -79,7 +79,8 @@ bool CGraphicsDevice::Initialize(void)
         return false;
     };
 
-    if (!RwEngineSetSubSystem(Subsystem()))
+    const int32 subsystem = Subsystem();
+    if (subsystem < 0 || !RwEngineSetSubSystem(subsystem))
     {
         OUTPUT("RwEngineSetSubSystem failed");
         return false;

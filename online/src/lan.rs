@@ -244,16 +244,11 @@ async fn launch() -> io::Result<i32> {
     let mut game = Command::new(std::env::current_dir()?.join("TMNT2_HD.exe"));
     game.env_remove("TMNT_GAME_PIPE")
         .env("TMNT_LAN_PIPE", id)
-        .args([
-            "-wnd",
-            "-dbg",
-            "-noeval",
-            "-qhd",
-            "-detail2x",
-            "-msaa4",
-            "-sharp",
-            "-lanmenu",
-        ]);
+        .args(["-wnd", "-dbg", "-noeval", "-lanmenu"])
+        .arg(if qa.is_some() { "-qhd" } else { "-desktop" });
+    if std::env::var_os("TMNT2_SAFE_VIDEO").is_none() {
+        game.args(["-detail2x", "-msaa4", "-sharp"]);
+    }
     if let Some(q) = &qa {
         game.args(["-sceneqa", "-trainingqa", "-lanqa", q]);
         if q == "-raceqa" {

@@ -15,6 +15,16 @@
 #include "System/Common/Screen.hpp"
 #if defined(TMNT2_RWDRV_D3D9)
 #include "SharpPass.inl"
+namespace
+{
+    rwD3D9DeviceReleaseCallBack previousRelease = nullptr;
+    void ReleaseVideoSurfaces()
+    {
+        SharpPass::Release();
+        RemotePlay::ReleaseVideo();
+        if (previousRelease) previousRelease();
+    }
+}
 #endif
 
 
@@ -157,23 +167,7 @@ struct CPCGraphicsDevice::DEVICEINFO : public RwSubSystemInfo
         (pVideomode->depth > iMaxDepth))
         return false;
 
-    if (!(pVideomode->flags & rwVIDEOMODEEXCLUSIVE))
-        return true;
-
-    static const RwV2d s_aAspectRatio[] =
-    {
-        { 4,    3   },
-        { 5,    4   },
-        { 16,   9   },
-    };
-
-    for (int32 i = 0; i < COUNT_OF(s_aAspectRatio); ++i)
-    {
-        if ((pVideomode->width * s_aAspectRatio[i].y) == (pVideomode->height * s_aAspectRatio[i].x))
-            return true;
-    };
-
-    return false;
+    return true;
 };
 
 
@@ -185,6 +179,7 @@ CPCGraphicsDevice::CPCGraphicsDevice(void)
 , m_multisamplingLvl(0)
 , m_bFullscreen(false)
 , m_bHighReso(false)
+, m_desktop{}
 {
     ;
 };
@@ -208,7 +203,7 @@ bool CPCGraphicsDevice::Initialize(void)
     if (!m_bFullscreen && CConfigure::CheckArg("msaa4"))
     {
         const int32 limit = RwDrvGetMaxMultiSamplingLevels();
-        m_multisamplingLvl = limit >= 4 ? 4 : (limit >= 2 ? 2 : 1);
+        m_multisamplingLvl = DesktopDisplay::Samples(limit, CPCSetting::m_videomode.w, CPCSetting::m_videomode.h);
         RwDrvSetMultiSamplingLevels(m_multisamplingLvl);
         OUTPUT("[DBG][Video] MSAA requested=%d maximum=%d\n", m_multisamplingLvl, limit);
     }
@@ -243,6 +238,8 @@ void CPCGraphicsDevice::Terminate(void)
 {
     RemotePlay::Stop();
 #if defined(TMNT2_RWDRV_D3D9)
+    if (_rwD3D9DeviceGetReleaseCallback() == ReleaseVideoSurfaces)
+        _rwD3D9DeviceSetReleaseCallback(previousRelease);
     SharpPass::Release();
 #endif
     Cleanup();
@@ -270,6 +267,10 @@ bool CPCGraphicsDevice::Start(void)
     };
 
 #if defined(TMNT2_RWDRV_D3D9)
+    // RenderWare owns Reset. Drop our D3DPOOL_DEFAULT resources before it
+    // resets the device on a display change or return from a lost device.
+    previousRelease = _rwD3D9DeviceGetReleaseCallback();
+    _rwD3D9DeviceSetReleaseCallback(ReleaseVideoSurfaces);
     auto* device = static_cast<IDirect3DDevice9*>(RwD3D9GetCurrentD3DDevice());
     IDirect3DSurface9* back = nullptr;
     if (device)
@@ -393,16 +394,73 @@ void* CPCGraphicsDevice::Configure(void)
 };
 
 
+int32 CPCGraphicsDevice::SelectDesktop()
+{
+    POINT cursor = {};
+    HMONITOR preferred = GetCursorPos(&cursor) ? MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY) : nullptr;
+    int choice = -1, best = 0;
+#if defined(TMNT2_RWDRV_D3D9)
+    auto* api = Direct3DCreate9(D3D_SDK_VERSION);
+#endif
+    for (int i=0; i<m_numDevices; ++i)
+    {
+        if (m_pDeviceInfo[i].m_idxModeWnd < 0) continue;
+        HMONITOR monitor = nullptr;
+#if defined(TMNT2_RWDRV_D3D9)
+        if (api && UINT(i)<api->GetAdapterCount()) monitor=api->GetAdapterMonitor(i);
+#endif
+        if (!monitor && i==0) monitor=MonitorFromPoint(POINT{0,0},MONITOR_DEFAULTTOPRIMARY);
+        MONITORINFOEXA info = {};
+        info.cbSize=sizeof(info);
+        if (!monitor || !GetMonitorInfoA(monitor,&info)) continue;
+        const RECT r=info.rcMonitor;
+        DesktopDisplay::Bounds bounds={int(r.left),int(r.top),int(r.right),int(r.bottom)};
+        const int rank=DesktopDisplay::Rank(bounds,(info.dwFlags & MONITORINFOF_PRIMARY)!=0,monitor==preferred);
+        OUTPUT("[Video] Monitor %s adapter=%d bounds=%d,%d %dx%d\n", info.szDevice,i,
+               bounds.left,bounds.top,bounds.Width(),bounds.Height());
+        if (rank>best) { best=rank; choice=i; m_desktop=bounds; }
+    }
+#if defined(TMNT2_RWDRV_D3D9)
+    if (api) api->Release();
+#endif
+    if (choice<0) return -1;
+    // A windowed RW driver can present native desktop sizes that are
+    // absent from its list of exclusive modes (including rotated panels).
+    DEVICEINFO& device=m_pDeviceInfo[choice];
+    if (!RwEngineSetSubSystem(choice)) return -1;
+    VIDEOMODE& mode=device.m_pModes[0];
+    if (!RwEngineGetVideoModeInfo(&mode,device.m_idxModeWnd)) return -1;
+    mode.width=m_desktop.Width();
+    mode.height=m_desktop.Height();
+    mode.depth=32;
+    mode.m_index=device.m_idxModeWnd;
+    device.m_numModes=1;
+    device.m_curMode=0;
+    CPCSetting::m_videomode={mode.width,mode.height,mode.depth};
+    OUTPUT("[Video] Borderless adapter=%d origin=%d,%d desktop=%dx%d\n",
+           choice,m_desktop.left,m_desktop.top,mode.width,mode.height);
+    return choice;
+}
+
+
 int32 CPCGraphicsDevice::Subsystem(void)
 {
     bool bResult = EnumerateVideomodes();
     ASSERT(bResult);
+    if (!bResult) return -1;
 
 #ifdef _DEBUG
     OutputInfo();
 #endif    
 
     m_bFullscreen = !CPCSetting::m_bWindowMode;
+    if (CPCSetting::m_bDesktop)
+    {
+        m_curDevice=SelectDesktop();
+        if (m_curDevice>=0) return m_curDevice;
+        OUTPUT("[Video] No usable desktop monitor found.\n");
+        return -1;
+    }
     m_curDevice = SearchAndSetVideomode(CPCSetting::m_videomode, false);
     
     if (m_curDevice == -1)
@@ -427,7 +485,7 @@ int32 CPCGraphicsDevice::Subsystem(void)
 int32 CPCGraphicsDevice::Videomode(void)
 {
     if (m_bFullscreen)
-        return m_pDeviceInfo[m_curDevice].m_pModes[m_pDeviceInfo->m_curMode].m_index;
+        return m_pDeviceInfo[m_curDevice].m_pModes[m_pDeviceInfo[m_curDevice].m_curMode].m_index;
     
     return m_pDeviceInfo[m_curDevice].m_idxModeWnd;
 };
@@ -441,7 +499,7 @@ bool CPCGraphicsDevice::EnumerateVideomodes(void)
     if (!m_numDevices)
         return false;
 
-    m_pDeviceInfo = new DEVICEINFO[m_numDevices];
+    m_pDeviceInfo = new DEVICEINFO[m_numDevices]();
     if (!m_pDeviceInfo)
     {
         m_numDevices = 0;
@@ -452,12 +510,12 @@ bool CPCGraphicsDevice::EnumerateVideomodes(void)
     {
         DEVICEINFO* pDeviceInfo = &m_pDeviceInfo[i];
         
-        RwEngineGetSubSystemInfo(pDeviceInfo, i);
-        RwEngineSetSubSystem(i);
-        int32 numModes = RwEngineGetNumVideoModes();
-        
-        pDeviceInfo->m_numMultisamplingLvls = 0;
         pDeviceInfo->m_idxModeWnd = -1;
+        if (!RwEngineGetSubSystemInfo(pDeviceInfo, i) || !RwEngineSetSubSystem(i)) continue;
+        int32 numModes = RwEngineGetNumVideoModes();
+        if (numModes <= 0) continue;
+
+        pDeviceInfo->m_numMultisamplingLvls = 0;
         pDeviceInfo->m_numModes = 0;
         pDeviceInfo->m_curMode = 0;
         pDeviceInfo->m_pModes = new VIDEOMODE[numModes];
@@ -466,9 +524,10 @@ bool CPCGraphicsDevice::EnumerateVideomodes(void)
         
         for (int32 j = 0; j < numModes; ++j)
         {
-            RwEngineGetVideoModeInfo(pVideomode, j);
+            if (!RwEngineGetVideoModeInfo(pVideomode, j)) continue;
 
-            if (!VIDEOMODE::Eval(pVideomode))
+            if (CPCSetting::m_bDesktop && (pVideomode->flags & rwVIDEOMODEEXCLUSIVE)) continue;
+            if (!CPCSetting::m_bDesktop && !VIDEOMODE::Eval(pVideomode))
                 continue;
            
             if (pVideomode->flags & rwVIDEOMODEEXCLUSIVE)
@@ -509,7 +568,7 @@ void CPCGraphicsDevice::Cleanup(void)
 {
     for (int32 i = 0; i < m_numDevices; ++i)
     {
-        if (m_pDeviceInfo[i].m_numModes)
+        if (m_pDeviceInfo[i].m_pModes)
         {
             delete[] m_pDeviceInfo[i].m_pModes;
             m_pDeviceInfo[i].m_pModes = nullptr;
@@ -620,7 +679,7 @@ void CPCGraphicsDevice::SetWindowRect(int32 iWidth, int32 iHeight)
         {
             SetWindowLongA(hWnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
             SetWindowLongA(hWnd, GWL_EXSTYLE, 0);
-            SetWindowPos(hWnd, HWND_NOTOPMOST, 0, 0, iWidth, iHeight, SWP_NOACTIVATE | SWP_FRAMECHANGED);
+            SetWindowPos(hWnd, HWND_NOTOPMOST, m_desktop.left, m_desktop.top, iWidth, iHeight, SWP_NOACTIVATE | SWP_FRAMECHANGED);
             return;
         }
         const uint32 WndStyle = (WS_OVERLAPPEDWINDOW) ^ (WS_THICKFRAME | WS_MAXIMIZEBOX);
@@ -657,6 +716,7 @@ void CPCGraphicsDevice::SetWindowRect(int32 iWidth, int32 iHeight)
 
 bool CPCGraphicsDevice::SetVideomode(const PC::VIDEOMODE& vm)
 {
+    if (CPCSetting::m_bDesktop) return vm.w==m_desktop.Width() && vm.h==m_desktop.Height();
     //
     //  search for new videomode
     //
@@ -826,6 +886,7 @@ bool CPCGraphicsDevice::IsFullscreenWindow(void) const
 {
     if (m_bFullscreen)
         return false; // not a windowed mode
+    if (CPCSetting::m_bDesktop) return true;
 
     const DEVICEINFO* pDeviceInfo = &m_pDeviceInfo[m_curDevice];
 

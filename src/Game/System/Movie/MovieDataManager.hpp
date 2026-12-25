@@ -29,6 +29,9 @@ public:
     static void LoadAfsPartition(const AFS_DATA* pAfsData, int32 nAfsDataCount);
     static void DeleteMovieAfs(void);
     static bool IsValidMovie(MVNAME mvname);
+#ifdef TARGET_PC
+    static bool IsPlaceholder(MVNAME mvname);
+#endif
     static int32 GetMovieDataNum(void);
     static const MOVIE_DATA* GetMovieData(int32 id);
     static const MOVIE_DATA* GetMovieDataName(MVNAME mvname);

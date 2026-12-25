@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PCTypedefs.hpp"
+#include "DesktopDisplay.hpp"
 
 #include "System/Common/GraphicsDevice.hpp"
 
@@ -41,6 +42,7 @@ public:
 private:
     void OutputInfo(void);
     bool IsFullscreenWindow(void) const;
+    int32 SelectDesktop();
 
 private:
     CPCFrameTimer* m_pFrameTimer;
@@ -50,4 +52,5 @@ private:
     int32 m_multisamplingLvl;
     bool m_bFullscreen;
     bool m_bHighReso;
+    DesktopDisplay::Bounds m_desktop;
 };

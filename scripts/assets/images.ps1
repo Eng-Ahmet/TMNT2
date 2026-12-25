@@ -3,7 +3,7 @@ param([ValidateSet('Ensure','Pack','Previews')] [string]$Mode = 'Ensure',
       [string]$Prefix = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$root = (Resolve-Path "$PSScriptRoot\..\..").Path + '\'
+$root = (Resolve-Path -LiteralPath "$PSScriptRoot\..\..").Path + '\'
 if ($Mode -eq 'Ensure' -and $env:TMNT2_INSTALL_ROOT) {
     $root = (Resolve-Path -LiteralPath $env:TMNT2_INSTALL_ROOT).Path.TrimEnd('\') + '\'
 }
@@ -18,9 +18,12 @@ function Read-EntryHash($entry) {
 
 if ($Mode -eq 'Pack') {
     $files = @{}
-    Get-ChildItem "${root}assets","${root}data\portraits" -Recurse -File | ForEach-Object {
+    Get-ChildItem -LiteralPath "${root}assets","${root}data\portraits" -Recurse -File | ForEach-Object {
         $name = $_.FullName.Substring($root.Length).Replace('\','/')
-        if ($name -match $pattern) { $files[$name] = $_.FullName }
+        # Versioned art is already in the executable. Keep recovery compatible.
+        if ($name -match $pattern -and $name -notmatch '^assets/(portraits|materials)/edition/') {
+            $files[$name] = $_.FullName
+        }
     }
     if ($files.Count -eq 0) { throw 'No runtime images found' }
     if (Test-Path -LiteralPath $bundle) {

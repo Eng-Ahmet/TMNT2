@@ -1,5 +1,5 @@
 @echo off
-setlocal
-cd /d "%~dp0"
-call "%~dp0run_tmnt2_lan.bat"
+setlocal EnableExtensions DisableDelayedExpansion
+cd /d "%~dp0" || exit /b 1
+call .\run_tmnt2_lan.bat
 exit /b %errorlevel%

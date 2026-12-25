@@ -1,10 +1,17 @@
 # Build a public code-only update and selected per-user installers. Never publishes files.
 [CmdletBinding()]
-param([string]$Seed,
+param([string]$Seed,[string]$SigningThumbprint,[switch]$Preview,
       [string]$Output='build\Installer',[string]$Repository='Eng-Ahmet/TMNT2')
 $ErrorActionPreference='Stop'
 if ($PWD.Path -ne (Split-Path -Parent $PSScriptRoot)) {throw 'Run at repository root.'}
 if ($Repository -notmatch '^[a-zA-Z0-9][a-zA-Z0-9-]*/[a-zA-Z0-9][a-zA-Z0-9._-]*$') {throw 'Invalid GitHub owner/repository'}
+if ($Seed -and ($Preview -or $PSBoundParameters.ContainsKey('SigningThumbprint'))) {
+    throw 'Build previews and signed public releases from local build outputs, without a private seed.'
+}
+if ($PSBoundParameters.ContainsKey('SigningThumbprint')) {
+    . "$PSScriptRoot\installer\signing.ps1"
+    $signTool=Initialize-EditionSigning $SigningThumbprint
+} else { $signTool=$null }
 if ($Seed) { $inputFile=(Resolve-Path -LiteralPath $Seed).Path }
 $dir=(New-Item -ItemType Directory -Path $Output).FullName
 $pub=(New-Item -ItemType Directory -Path "$dir\GitHub-Release").FullName
@@ -49,6 +56,19 @@ try {
             foreach ($name in $code) {
                 $path=if ($name.EndsWith('.dll')) {$runtime} else {(Resolve-Path -LiteralPath $name).Path}
                 if (!(Get-Item -LiteralPath $path).Length) {throw "Empty file $name"}
+                if ($signTool -and $name -match '\.(exe|ps1)$') {
+                    $copy=Join-Path $work "signed\$name"
+                    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $copy))
+                    [IO.File]::Copy($path,$copy)
+                    Set-EditionSignature $copy $signTool $SigningThumbprint
+                    $path=$copy
+                }
+                if ($signTool -and $name.EndsWith('.dll')) {
+                    $sig=Get-AuthenticodeSignature -LiteralPath $path
+                    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+                        throw 'Expected an authentic Microsoft Visual C++ runtime.'
+                    }
+                }
                 $meta+="code $((Get-FileHash -LiteralPath $path).Hash) $name"
                 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($update,$path,$name,'Optimal')
             }
@@ -71,14 +91,17 @@ try {
 [IO.File]::WriteAllLines("$work\files.txt",[string[]]$meta,[Text.Encoding]::ASCII)
 $launcher=Join-Path $work 'Launcher.exe'
 & "$PSScriptRoot\installer\build-launcher.ps1" -Output $launcher
+if ($signTool) { Set-EditionSignature $launcher $signTool $SigningThumbprint }
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $installers=@("$pub\Setup.exe")
 if ($Seed) {$installers+="$dir\TMNT2-Setup.exe"}
 foreach ($file in $installers) {
     $extra=@()
+    if ($Preview) { $extra+="/resource:$package,Preview" }
     if ($file -eq "$dir\TMNT2-Setup.exe") {$extra+="/resource:$inputFile,Seed"}
-    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra "/resource:$launcher,Launcher" /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs scripts\installer\Upgrade.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs scripts\installer\SetupFiles.cs
+    & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra "/resource:$launcher,Launcher" /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs scripts\installer\Upgrade.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs scripts\installer\SetupFiles.cs scripts\installer\SetupShortcut.cs
     if ($LASTEXITCODE) {throw 'Installer compilation failed.'}
+    if ($signTool) { Set-EditionSignature $file $signTool $SigningThumbprint }
 }
 $hashes=Get-FileHash -LiteralPath ($installers+@($package))
 $hashes | Format-List Path,Hash

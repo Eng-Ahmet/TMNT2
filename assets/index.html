@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset library · TMNT 2</title>
+<link rel="icon" href="../docs/branding/shell.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--acid:#c0f87c;--pale:#aac0bb;--edge:#30403f}
+body{margin:0;color:#f5f7f0;background:#0a1012;font:15px/1.5 "Segoe UI",sans-serif}
+header,main,footer{max-width:1620px;margin:auto;padding:0 4vw}
+header{display:flex;align-items:center;gap:12px;padding-top:22px;padding-bottom:22px;flex-wrap:wrap}
+header img{width:40px;height:40px}
+.brand{font-weight:800;font-size:16px;letter-spacing:1px}
+header span{color:var(--pale);font-weight:400;letter-spacing:0}
+header nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:18px}
+a{color:inherit;text-decoration:none}
+a:hover,a:focus-visible{color:var(--acid)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:transparent;border:0}
+button:disabled{opacity:.35;cursor:default}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--acid);outline-offset:3px}
+.hero{background:linear-gradient(90deg,rgba(8,22,23,.99) 0%,rgba(8,22,23,.91) 33%,rgba(8,22,23,.12) 100%),url(../docs/branding/banner.png) center 46%/cover;border:1px solid var(--edge);border-radius:16px;padding:clamp(20px,3vw,49px)}
+.kicker{color:var(--acid);font:700 12px Consolas,monospace;letter-spacing:2px}
+h1{font-size:clamp(36px,4vw,60px);letter-spacing:-.05em;line-height:1.04;margin:10px 0 15px}
+p{margin:0;color:#bfceca;max-width:60ch}
+.tabs{display:flex;gap:23px;border-bottom:1px solid var(--edge);overflow:auto;margin:15px 0 21px}
+.tabs button{font-weight:600;white-space:nowrap;padding:14px 0;border-bottom:3px solid transparent;color:var(--pale)}
+.tabs button[aria-pressed=true]{color:var(--acid);border-color:currentColor}
+.tabs small{margin-left:7px;font:12px Consolas,monospace}
+.tools,#pager{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin:20px 0}
+input{width:min(100%,520px);border:1px solid #39504d;background:#131f21;border-radius:8px;padding:12px 16px}
+input::placeholder{color:#95aaa8}
+output{color:var(--pale);margin-left:auto}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(224px,100%),1fr));gap:18px}
+article{min-width:0;background:#141e20;border:1px solid #253435;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+article:hover{border-color:#62825d}
+.art{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 70%,#273737,#10191a);position:relative}
+.art img,.blank{width:100%;height:204px;object-fit:contain;display:block;padding:9px}
+.blank{display:grid;place-items:center;font:bold 29px Consolas,monospace;color:#627876}
+.maps .art img{height:auto;aspect-ratio:16/9;object-fit:cover;padding:0}
+.models .art img{padding:0;background:black}
+.textures .art{background:repeating-conic-gradient(#2c3b42 0 25%,#223036 0 50%) 0/24px 24px}
+.label{padding:13px 15px 10px;overflow-wrap:anywhere;flex:1}
+.label small{font:13px Consolas,monospace;color:var(--acid)}
+h2{font-size:16px;line-height:1.3;margin:5px 0}
+.label p{font-size:13px}
+.actions{display:flex;align-items:center;gap:14px;padding:11px 15px;border-top:1px solid #293638;font-size:13px}
+.actions a:first-child{color:var(--acid)}
+.actions a:last-child{margin-left:auto}
+#pager{justify-content:center}
+#pager button{padding:8px 20px;border-radius:6px;border:1px solid var(--edge)}
+#missing{padding:26px 0}
+#missing a,footer a{color:var(--acid)}
+footer{color:var(--pale);padding-top:16px;padding-bottom:32px;font-size:13px}
+@media(max-width:720px){header nav{margin-left:0;width:100%;gap:16px;font-size:13px}.hero{background-position:62% center}output{margin-left:0}.tabs{gap:18px}#grid{grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:12px}.actions{gap:9px;padding:10px}}
+</style>
+</head>
+<body>
+<header>
+<img src="../docs/branding/shell.png" alt="">
+<div class="brand">TMNT 2 <span>/ Expanded Edition</span></div>
+<nav><a href="../AssetWorkshop/07-Edition-v1.0.6/index.html" id="edition" hidden>Edition 1.0.6 ↗</a><a href="README.md">File guide</a><a href="../.agent/skills/tmnt-maintenance/references/project/README.md">Handbook</a><a href="../.agent/skills/tmnt-maintenance/references/project/roadmap/README.md">Roadmap</a></nav>
+</header>
+<main>
+<section class="hero">
+<div class="kicker">LOCAL WORKSHOP</div>
+<h1>Asset library</h1>
+<p>Find a character, map or texture. Open a preview, inspect the source package or jump to its working folder.</p>
+</section>
+<section id="missing"><p>Open this page in the project checkout with the local workshop available. See the <a href="../.agent/rules/asset-workshop.md">export guide</a> for the required source files.</p></section>
+<div id="browser" hidden>
+<nav id="tabs" class="tabs" aria-label="Asset type"></nav>
+<div class="tools"><input type="search" id="query" aria-label="Search current category" placeholder="Search by name, rig, stage ID or package…"><output id="count" aria-live="polite"></output></div>
+<div id="grid"></div>
+<div id="pager"><button id="prev">Previous</button><span id="position"></span><button id="next">Next</button></div>
+</div>
+</main>
+<footer>Working copies live in <code>AssetWorkshop/</code>. Editing them leaves the runtime files unchanged. <a id="library" hidden href="../AssetWorkshop/README.md">Library guide ↗</a></footer>
+<script src="../AssetWorkshop/library-data.js"></script>
+<script>
+'use strict';
+if(window.workshopLibrary){
+    const data=window.workshopLibrary;
+    const cards=["00-leonardo","01-raphael","02-michelangelo","03-donatello","04-slashuur","05-casey","06-karai","07-splinter","08-shredder","09-usagi","10-elite-guard","11-hun"];
+    const types={characters:'Characters',models:'Model views',maps:'Maps',packages:'LPAC',textures:'Textures'};
+    const id=name=>document.getElementById(name);
+    const el=(tag,label,cls)=>{
+        const node=document.createElement(tag);
+        if(label)node.textContent=label;
+        if(cls)node.className=cls;
+        return node;
+    };
+    const source=f=>'../AssetWorkshop/'+f.split('/').map(encodeURIComponent).join('/');
+    const link=(text,f,cls)=>{
+        const a=el('a',text,cls);
+        a.href=source(f);
+        return a;
+    };
+    const search=id('query'),grid=id('grid'),size=36;
+    const buttons={};
+    for(const [key,name] of Object.entries(types)){
+        const b=el('button',name);
+        b.append(el('small',data[key].length.toLocaleString('en-US')));
+        b.onclick=()=>{location.hash=key};
+        buttons[key]=b;
+        id('tabs').append(b);
+    }
+    function card(item){
+        const node=el('article');
+        const slot=data.characters.indexOf(item);
+        const updated=slot>=0 && slot<cards.length ? 'portraits/edition/'+cards[slot]+'.png' : '';
+        const art=link('',item.full||item.image||item.page,'art');
+        if(updated) art.href=updated;
+        if(item.image){
+            const image=el('img');
+            image.loading='lazy';
+            image.alt=item.title;
+            image.src=updated||source(item.image);
+            art.append(image);
+        }else art.append(el('span','LPAC','blank'));
+        const label=el('div','','label');
+        label.append(el('small',item.tag),el('h2',item.title),el('p',item.detail));
+        const actions=el('div','','actions');
+        actions.append(link(item.tag.includes('×')?'Source':'Gallery',item.page),
+            link('README',item.folder+'/README.md'),link('Folder ↗',item.folder+'/'));
+        node.append(art,label,actions);
+        return node;
+    }
+    function show(){
+        const [type,q,p]=location.hash.slice(1).split('&');
+        const key=Object.hasOwn(types,type)?type:'characters';
+        let value='';
+        try{value=decodeURIComponent(q||'')}catch{}
+        if(search.value!==value)search.value=value;
+        const words=value.toLowerCase().trim().split(/\s+/);
+        const matches=data[key].filter(item=>{
+            const text=[item.title,item.detail,item.tag,item.key].join(' ').toLowerCase();
+            return words.every(w=>text.includes(w));
+        });
+        const pages=Math.max(1,Math.ceil(matches.length/size));
+        const page=Math.min(pages,Math.max(1,parseInt(p,10)||1));
+        for(const [name,b] of Object.entries(buttons)) b.setAttribute('aria-pressed',String(name===key));
+        grid.className=key;
+        grid.replaceChildren(...matches.slice((page-1)*size,page*size).map(card));
+        if(!matches.length)grid.append(el('p','No matches in this category. Try a shorter name or another tab.'));
+        id('count').textContent=matches.length.toLocaleString('en-US')+' / '+data[key].length.toLocaleString('en-US')+' · '+types[key];
+        id('position').textContent=page+' / '+pages;
+        id('prev').disabled=page===1;
+        id('next').disabled=page===pages;
+        id('pager').hidden=pages===1;
+        const go=n=>{location.hash=key+'&'+encodeURIComponent(value)+'&'+n;id('tabs').scrollIntoView()};
+        id('prev').onclick=()=>go(page-1);
+        id('next').onclick=()=>go(page+1);
+        search.oninput=()=>{
+            history.replaceState(null,'','#'+key+'&'+encodeURIComponent(search.value));
+            show();
+        };
+    }
+    window.addEventListener('hashchange',show);
+    id('missing').hidden=true;
+    id('browser').hidden=false;
+    id('library').hidden=false;
+    const probe=new Image();
+    probe.onload=()=>{id('edition').hidden=false};
+    probe.src='../AssetWorkshop/07-Edition-v1.0.6/Lineup.png';
+    show();
+}
+</script>
+</body>
+</html>

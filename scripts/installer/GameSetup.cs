@@ -129,12 +129,7 @@ internal sealed class GameSetup : Form
         string shortcut=Path.Combine(Environment.GetFolderPath(place),"TMNT 2 - Battle Nexus QHD.lnk");
         string original=shortcut;
         for (int i=2;File.Exists(shortcut);++i) shortcut=Path.ChangeExtension(original,null)+" ("+i+").lnk";
-        dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
-        dynamic entry=shell.CreateShortcut(shortcut);
-        entry.TargetPath=Path.Combine(dest,"TMNT2.exe");
-        entry.IconLocation=Path.Combine(dest,"TMNT2.exe")+",0";
-        entry.WorkingDirectory=dest;
-        entry.Save();
+        SetupShortcut.Write(shortcut,Path.Combine(dest,"TMNT2.exe"));
     }
 
     void Place(Control parent,Control c,string text,int x,int y,int w,int h)

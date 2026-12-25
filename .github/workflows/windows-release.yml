@@ -33,6 +33,9 @@ jobs:
       - name: Build the Release executable
         run: cmake --build build/windows --config Release --target TMNT2
 
+      - name: Verify the embedded Windows artwork and package tables
+        run: node scripts/qa/edition.cjs
+
       - name: Test training and controller mappings with assertions enabled
         shell: cmd
         run: |
@@ -41,6 +44,10 @@ jobs:
           build\Training.exe || exit /b 1
           cl /nologo /std:c++17 /EHsc /O2 /Isrc /Fo:build\PCPad.obj /Fe:build\PCPad.exe tests\PCPad.cpp || exit /b 1
           build\PCPad.exe || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /Isrc /Fo:build\DesktopDisplay.obj /Fe:build\DesktopDisplay.exe tests\DesktopDisplay.cpp || exit /b 1
+          build\DesktopDisplay.exe || exit /b 1
+          cl /nologo /std:c++17 /EHsc /O2 /Isrc /Fo:build\PortraitFrame.obj /Fe:build\PortraitFrame.exe tests\PortraitFrame.cpp || exit /b 1
+          build\PortraitFrame.exe || exit /b 1
 
       - name: Test and build both x64 network helpers
         run: ./scripts/build-online.ps1 -RuntimeOnly
@@ -56,6 +63,10 @@ jobs:
 
       - name: Verify the hosted image bundle and both installer languages
         run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /out:build\SetupNetwork.exe /reference:System.Drawing.dll /reference:System.Windows.Forms.dll tests\SetupNetwork.cs scripts\installer\SetupImages.cs scripts\installer\EditionBrand.cs
+          if ($LASTEXITCODE) {throw 'Network test compilation failed'}
+          .\build\SetupNetwork.exe
+          if ($LASTEXITCODE) {throw 'Network test failed'}
           $expected = (Get-Content scripts/installer/base.sha256 | Where-Object { $_.EndsWith(' archives/runtime-images.zip') }).Split(' ')[1]
           if ((Get-FileHash archives/runtime-images.zip).Hash -ne $expected) { throw 'Unexpected runtime image digest' }
           ./scripts/qa/setup-ui.ps1
@@ -91,5 +102,5 @@ jobs:
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
           sha256sum --check SHA256SUMS.txt
           gh release create "$TAG" --verify-tag --title "TMNT 2 QHD $TAG" \
-            --notes "Expanded Edition is an unofficial fan modification by Ahmet Asaad Hammoud · Eng-Ahmet. Choose English or العربية in setup. The game stays in English. Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/download/$TAG/Setup.exe) and select Install on a new PC. To upgrade, close the game and run Setup.exe beside run_tmnt2.bat. Choose Update to keep your saves, settings and movies in the same folder. The launcher checks for updates at startup. Connect a Windows gamepad before or during play. Use A or Cross to join and ready up, then Start or Options to launch the match as host. This build has empty movie volumes and lacks optional voice and music packs. All original rights remain with their owners. [Installation and credits](https://github.com/Eng-Ahmet/TMNT2#installation)" \
+            --notes "Expanded Edition is an unofficial fan modification by Ahmet Asaad Hammoud · Eng-Ahmet. This unsigned Windows build includes multilingual paths and shortcuts, borderless fullscreen, a safe graphics option, twelve coordinated character cards and material adjustments for matching PC packages. Windows can still block unverified publishers. Choose English or العربية in setup. The game stays in English. Download [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/download/$TAG/Setup.exe) and select Install on a new PC. To upgrade, close the game and run Setup.exe beside run_tmnt2.bat. Choose Update to keep your saves, settings and movies in the same folder. The launcher checks for updates at startup. Connect a Windows gamepad before or during play. Use A or Cross to join and ready up, then Start or Options to launch the match as host. This build has empty movie volumes and lacks optional voice and music packs. All original rights remain with their owners. [Installation and credits](https://github.com/Eng-Ahmet/TMNT2#installation)" \
             Setup.exe TMNT2-Update.zip SHA256SUMS.txt

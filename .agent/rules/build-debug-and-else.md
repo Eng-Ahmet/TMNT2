@@ -8,7 +8,7 @@
   - Uses relative paths from the repository root (`%~dp0`).
   - Backs up original `TMNT2.exe` once to `game\TMNT2_original.exe`.
   - Copies newly built `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2_HD.exe`.
-  - Launches `game\TMNT2_HD.exe -wnd -noeval -dbg -qhd -msaa4 -detail2x -sharp`. Use [LAN](lan.md) for two local renderers. Use `run_tmnt2.bat noaa` to skip MSAA. Desktop-sized windows are borderless. Check [DBG][Video] for the actual D3D9 surface.
+  - Launches `game\TMNT2_HD.exe -wnd -noeval -dbg -desktop -msaa4 -detail2x -sharp`. Use [LAN](lan.md) for two local renderers. Use `run_tmnt2.bat noaa` to skip MSAA. Desktop-sized windows are borderless. Check [DBG][Video] for the actual D3D9 surface.
 
 ## Live Debug Console & Log File (`-dbg`)
 - Passing `-dbg` enables `CPCDebug::Initialize()` even in `Release` builds (`src/System/PC/main.cpp`).

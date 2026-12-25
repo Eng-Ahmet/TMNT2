@@ -1,9 +1,31 @@
 #pragma once
+#ifdef TARGET_PC
+#include "System/PC/EditionArt.hpp"
+#endif
 
 // Menu-local resources. An absent replacement leaves the original
 // dictionary texture intact. The game and replay use the same paths.
 namespace SelectionArt
 {
+#ifdef TARGET_PC
+    // One embedded RGBA card per slot, including on older installations.
+    constexpr const char* sheets[]={
+        "00-leonardo.png",
+        "01-raphael.png",
+        "02-michelangelo.png",
+        "03-donatello.png",
+        "04-slashuur.png",
+        "05-casey.png",
+        "06-karai.png",
+        "07-splinter.png",
+        "08-shredder.png",
+        "09-usagi.png",
+        "10-elite-guard.png",
+        "11-hun.png",
+    };
+    constexpr int SheetFor(int id) { return id; }
+    static_assert(COUNT_OF(sheets)==COUNT_OF(PortraitFrame::full),"Check card order");
+#else
     constexpr const char* sheets[]={
         "../assets/portraits/2686_db_ch_la_01.png",
         "../assets/portraits/2726_db_ch_rb_01.png",
@@ -168,7 +190,7 @@ namespace SelectionArt
         return input;
     }
 
-    static RwTexture* Read(int index,RwTexture* stock)
+    static RwImage* ReadLegacy(int index,RwTexture* stock)
     {
         auto* file=std::fopen(sheets[index],"rb");
         if (!file) return nullptr;
@@ -188,6 +210,18 @@ namespace SelectionArt
             image=pose;
             if (!image) return nullptr;
         }
+        return image;
+    }
+#endif
+
+    static RwTexture* Read(int index,RwTexture* stock)
+    {
+#ifdef TARGET_PC
+        RwImage* image=EditionArt::Portrait(index);
+#else
+        RwImage* image=ReadLegacy(index,stock);
+#endif
+        if (!image) return nullptr;
         auto* raster=RwRasterCreate(RwImageGetWidth(image),RwImageGetHeight(image),32,
                                     rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
         RwTexture* texture=nullptr;

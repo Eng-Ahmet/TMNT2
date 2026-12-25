@@ -58,6 +58,22 @@ The downloadable data has empty movie volumes and lacks optional music and voice
 - **Multiplayer** discovers rooms on the same LAN or Wi-Fi. Each PC needs a full matching installation and renders locally. Up to four players can join story sessions. Press **Tab** to inspect the connection and checkpoint status.
 - **Coin races** use collected medals to decide the result. A shared top score is a tie. See the [room and control guide](.agent/rules/lan.md).
 
+## Windows v1.0.6
+
+The game opens borderless on the display under the pointer. Run `TMNT2.exe --safe` to keep fullscreen with extra texture detail, sharpening and multisampling disabled. Windows paths and shortcuts support mixed scripts. This build is unsigned. If Windows blocks the publisher, keep security protections enabled and wait for a trusted signed build.
+
+The Windows update includes [twelve coordinated selection cards](assets/portraits/edition/), [five material sheets](assets/materials/edition/) and color adjustments for 167 matching PC packages. The game applies the adjustments in memory and preserves the original archives. See the [art direction and Blender workflow](.agent/rules/visual-style.md).
+
+تفتح اللعبة بملء الشاشة على الشاشة التي يوجد بها مؤشر الفأرة، وتدعم مسارات التثبيت والاختصارات المجلدات العربية ومتعددة اللغات. يضم التحديث ١٢ بطاقة شخصيات موحّدة وتحسينات للخامات مع الحفاظ على أرشيف اللعبة الأصلي. لمشاكل العرض، استخدم `TMNT2.exe --safe`. هذا الإصدار غير موقّع. إذا منع Windows التطبيق بسبب الناشر، اترك الحماية مفعّلة وانتظر النسخة الموقّعة.
+
+## Project files and future plans
+
+**[Project handbook](.agent/skills/tmnt-maintenance/references/project/README.md)** · [Source tree](.agent/skills/tmnt-maintenance/references/project/tree/README.md) · [Artwork and file locations](assets/README.md) · [Roadmap](.agent/skills/tmnt-maintenance/references/project/roadmap/README.md)
+
+The handbook maps each source directory to its responsibilities, relevant files and checks. The [design brief](.agent/skills/tmnt-maintenance/references/EXPANDED_EDITION_DESIGN.md) and roadmap describe proposed work, including a model inspector, World Builder and the NYC Underground prototype.
+
+On the development PC, open `assets/index.html` for the offline image and model browser. The full editable library lives inside the project at `AssetWorkshop/`. Each character, stage and package folder has an English README with links to its files. The [workshop guide](.agent/rules/asset-workshop.md) lists the required local inputs, which are separate from the public source checkout.
+
 ## Development
 
 <img src="docs/branding/shell.png" align="right" width="82" alt="Expanded Edition game icon">

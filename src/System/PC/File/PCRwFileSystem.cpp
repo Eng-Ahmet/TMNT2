@@ -1,6 +1,5 @@
 #include "PCRwFileSystem.hpp"
 
-#include "System/Common/Configure.hpp"
 #include "System/PC/PCTypedefs.hpp"
 
 #include "rtfsyst.h"
@@ -13,17 +12,10 @@
 
 bool CPCRwFileSystem::Initialize(void)
 {
-    char szDrive[MAX_PATH];
-    szDrive[0] = '\0';
-
-    char szDirectory[MAX_PATH];
-    szDirectory[0] = '\0';
-
-    const char* pszAfsPath = nullptr;
-    if (CConfigure::CheckArgValue("afspath", &pszAfsPath))
-        _splitpath(pszAfsPath, szDrive, nullptr, nullptr, nullptr);
-    else
-        GetModulePathSplit(szDrive, szDirectory, nullptr, nullptr);
+    wchar_t cwd[MAX_PATH]={};
+    const DWORD len=GetCurrentDirectoryW(COUNT_OF(cwd),cwd);
+    if (len<2 || len>=COUNT_OF(cwd) || cwd[1]!=L':') return false;
+    char szDrive[]={static_cast<char>(cwd[0]),':','\0'};
 
     char fsName[] = "PC";
     RtFileSystem* pWinFS = RtWinFSystemInit(4, szDrive, fsName);

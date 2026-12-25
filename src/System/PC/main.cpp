@@ -3,6 +3,7 @@
 #include "PCDebug.hpp"
 #include "PCSpecific.hpp"
 #include "PCSetting.hpp"
+#include "PCPaths.hpp"
 #include "PCFramework.hpp"
 
 #include "System/Common/Configure.hpp"
@@ -34,7 +35,17 @@ _tWinMain(
     VLDEnable();
 #endif /* VLDCHECK */
 
-    SetProcessDPIAware();
+    // Let Windows report physical pixels even on mixed-DPI desktops.
+    using SetDpiContext = BOOL (WINAPI*)(HANDLE);
+    auto dpi = reinterpret_cast<SetDpiContext>(
+        GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext"));
+    if (!dpi || !dpi(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)))) SetProcessDPIAware();
+    if (!PCPaths::EnterGameDirectory())
+    {
+        MessageBoxW(nullptr,L"Cannot open the game data folder. Check the game location or -afspath.",
+                    L"TMNT 2",MB_OK|MB_ICONERROR);
+        return EXIT_FAILURE;
+    }
     bool bEnableDebug = false;
     for (int32 i = 1; i < __argc; ++i)
     {

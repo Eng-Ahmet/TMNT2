@@ -115,7 +115,7 @@ def parse(file):
             assert pos==start+total,(file,path,pos,start+total)
 
 progress=root/'.agent/skills/tmnt-maintenance/references/remaster-progress.md'
-files=sorted(p for p in root.rglob('*') if p.is_file() and p.relative_to(root).parts[0] not in {'.git','Phase1','UltraAudit'})
+files=sorted(p for p in root.rglob('*') if p.relative_to(root).parts[0] not in {'.git','Phase1','UltraAudit','AssetWorkshop'} and p.is_file())
 outputs={'inventory.csv','errors.csv','links.csv'}
 for p in files:
     if p.parent==out and p.name in outputs: continue

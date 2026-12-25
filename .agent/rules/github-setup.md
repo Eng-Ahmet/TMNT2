@@ -25,6 +25,27 @@ Close the game. Run the current public Setup.exe beside `run_tmnt2.bat` or brows
 
 [Upgrade.cs](../../scripts/installer/Upgrade.cs) recognizes the installed layout and rejects unrelated destinations, source checkouts and linked paths. It locks the startup updater, verifies installed core data, retrieves missing data when needed and leaves incompatible originals untouched. It stages the release, preserves settings, saves and optional media, and backs up only replaced files under `build/updates/backup-*`. A failed move triggers rollback. The release stamp is written last. The launcher prefers that installation over an older cached update even offline. Keep the backup if a rollback error is reported.
 
+## Local previews and publisher signing
+
+The stable release feed can supersede an unpublished build. For a local test, use a fresh output folder and run the preview checks.
+
+```powershell
+powershell -NoProfile -File scripts/pack-online.ps1 -Preview -Output build/preview-check
+powershell -NoProfile -STA -File scripts/qa/clean-install.ps1 -Folder build/preview-check -Preview
+```
+
+The preview bundles the nine local program files, requires internet for the verified data and images, and defaults to `TMNT2-Preview`. It keeps its own shortcut and records the last stable GitHub tag in `build/updates/preview.txt`. A later stable release can update it. Keep preview installers local. Once the regular installer writes `base.txt`, the stable stamp takes precedence.
+
+For a signed production package, use a publicly trusted code signing certificate in the current user's Windows personal store. A token or supported cloud key adapter can hold the private key. Use the certificate provider's own identity verification and setup process. Keep credentials, token PINs, signing keys and identity documents outside the repository.
+
+```powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject,Thumbprint,NotAfter
+powershell -NoProfile -File scripts/pack-online.ps1 -Output build/signed-release -SigningThumbprint $env:TMNT2_SIGNING_THUMBPRINT
+powershell -NoProfile -File scripts/qa/updates.ps1 -Folder build/signed-release
+```
+
+Set the thumbprint variable to the verified signer before packaging. The [signing helper](../../scripts/installer/signing.ps1) uses Windows SDK [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool), SHA-256 and a timestamp. It signs staged game and helper executables, PowerShell scripts, the embedded launcher before compilation, and the installer before checksums. The Microsoft runtime keeps its vendor signature. Batch files remain outside Authenticode signing. A request to sign fails if the key, signature or timestamp is unavailable. The default GitHub-hosted job has no access to the local key and still builds unsigned files. Keep release tags on hold until a signed publishing path is authorized and tested. Check the installed binaries on a Windows machine with Smart App Control enabled. New files can still trigger [download reputation warnings](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation).
+
 ## Prepare a release
 
 Run in Windows PowerShell from the repository root with fresh output names. To build the public installer and [test a real download](../../scripts/qa/clean-install.ps1) after compiling the game and helpers, use the following commands.

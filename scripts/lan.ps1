@@ -138,6 +138,7 @@ function Invoke-GameUpdate {
         # Setup can upgrade the base in place while an earlier startup
         # update is still cached. Prefer that base even when offline.
         $stamp=Join-Path $store 'base.txt'
+        if (!(Test-Path -LiteralPath $stamp)) { $stamp=Join-Path $store 'preview.txt' }
         if (Test-Path -LiteralPath $stamp) {
             $lines=[IO.File]::ReadAllLines($stamp)
             if ($lines.Count -eq 2 -and $lines[0] -cmatch '^v\d+\.\d+\.\d+$' -and $lines[1] -match '^[a-f0-9]{64}$') {
@@ -163,7 +164,9 @@ function Invoke-GameUpdate {
         $digest=$assets[0].digest.Substring(7)
         if ($local -and $version -le $local.Version) {
             if ($version -eq $local.Version -and $local.Digest -ne $digest) {throw 'Published version changed unexpectedly'}
-            Write-Host "[Update] Installed v$($local.Version)."
+            if (!$selected -and (Split-Path -Leaf $stamp) -eq 'preview.txt') {
+                Write-Host "[Update] Local preview. Last stable release v$($local.Version)."
+            } else { Write-Host "[Update] Installed v$($local.Version)." }
         } else {
             Write-Host "[Update] Downloading and verifying $tag..."
             $id=[guid]::NewGuid().ToString('N')
@@ -210,7 +213,7 @@ if ($CheckUpdates) {
 # Ordinary in-game LAN launch after deployment.
 $launcher = Join-Path $codeRoot 'build\kora-target\release\tmnt-lan.exe'
 if (!(Test-Path -LiteralPath $launcher)) { throw 'Build LAN with scripts\build-online.ps1 first.' }
-Push-Location (Join-Path $root 'game')
+Push-Location -LiteralPath (Join-Path $root 'game')
 try {
     # Campaign records are separate from binary and retail data checks.
     $sha = [Security.Cryptography.SHA256]::Create()

@@ -43,9 +43,10 @@ int main()
             for (auto a:roster) validate(a);
             for (auto a:fallback) validate(a);
             for (auto a:full) validate(a);
+            validate(edition);
         }
       }
       assert(std::fabs(edge-285.f)<.001f);
     }
-    std::printf("PASS %d layouts (16 occupancy masks, 12 portraits + 12 full + 4 fallbacks, 9 displays, team-independent)\n",total);
+    std::printf("PASS %d layouts (16 occupancy masks, 12 portraits + 12 full + 4 fallbacks + edition, 9 displays)\n",total);
 }

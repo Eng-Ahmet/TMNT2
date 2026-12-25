@@ -7,6 +7,7 @@ namespace RemotePlay
     void AllowInput(bool allow);
     unsigned int ReadPad(unsigned port);
     void Present();
+    void ReleaseVideo();
     void Stop();
 #else
     inline bool Start() { return false; }

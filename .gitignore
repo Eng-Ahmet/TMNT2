@@ -22,6 +22,7 @@
 !/UltraAudit/ULTRA_HD_*.md
 !/UltraAudit/QHD-check.csv
 /Phase1/
+/AssetWorkshop/
 *.obj
 *.pdb
 *.ilk

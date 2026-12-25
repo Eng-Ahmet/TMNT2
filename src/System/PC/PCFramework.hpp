@@ -25,6 +25,7 @@ public:
     virtual void Move(void) override;
     virtual void Render(void) override;
     virtual void FlipNoSync(void);  // makes gfx flip without subsystems sync
+    bool CanPaint() const { return m_pProcessDispatcher!=nullptr; }
     CPCGraphicsDevice& GraphicsDevice(void);
     bool SetVideomode(int32 No);
     bool GetVideomode(int32 No, PC::VIDEOMODE& vm);

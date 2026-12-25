@@ -1,8 +1,6 @@
 #include "PCSoundDevice.hpp"
 #include "PCSpecific.hpp"
 
-#include "System/Common/Configure.hpp"
-#include "System/Common/File/Filename.hpp"
 #include "System/Common/Sound/SdDrv.hpp"
 
 #include "cri_adxt.h"
@@ -104,19 +102,8 @@ void CPCSoundDevice::Terminate(void)
 
 bool CPCSoundDevice::StartupFramework(void)
 {
-    char szPath[MAX_PATH];
-    szPath[0] = '\0';
-    
-    const char* pszSdPath = nullptr;	
-    if (CConfigure::CheckArgValue("afspath", &pszSdPath))
-    {
-        if (!pszSdPath || std::strlen(pszSdPath)>=sizeof(szPath)) return false;
-        std::strcpy(szPath, pszSdPath);
-        CFilename::ConvPathPlatform(szPath);		
-    };
-
-    if (szPath[0] == '\0')
-        GetModulePath(szPath);
+    // The host directory was selected with SetCurrentDirectoryW at startup.
+    const char* szPath=".";
 
     uint32 OptFlag = GetFrameworkOptFlags();
     void* HeapPtr = nullptr;

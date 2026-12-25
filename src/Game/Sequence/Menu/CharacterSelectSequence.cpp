@@ -943,7 +943,12 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
     else
     {
         // Use the entire drawing, even when the team already contains players.
-        const auto& art=full ? PortraitFrame::full[id] :
+#ifdef TARGET_PC
+        const auto& selected=PortraitFrame::edition;
+#else
+        const auto& selected=PortraitFrame::full[id];
+#endif
+        const auto& art=full ? selected :
                         custom>=0 && !external ? PortraitFrame::fallback[custom] : PortraitFrame::roster[id];
         const auto box=PortraitFrame::Fit(art,sx,sy,panel.scale);
         m_sprite.SetUV(box.u0,box.v0,box.u1,box.v1);

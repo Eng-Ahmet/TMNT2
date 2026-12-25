@@ -5,6 +5,7 @@
 namespace PortraitFrame
 {
     struct Art { int width,height,left,top,right,bottom; float pixelAspect=1.f; };
+    constexpr Art edition={512,896,0,0,512,896};
     constexpr Art roster[] = {
         {128,256, 4,12,122,253}, {128,256,10, 2,125,254},
         {128,256, 4, 6,125,253}, {128,256, 4, 3,124,253},

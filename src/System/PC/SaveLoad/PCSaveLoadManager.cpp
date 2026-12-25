@@ -6,13 +6,11 @@
 
 #include "System/Common/SaveLoad/SaveLoadData.hpp"
 #include "System/Common/SaveLoad/SaveLoadFrame.hpp"
-#include "System/Common/File/Filename.hpp"
-#include "System/Common/Configure.hpp"
 #include "System/Common/Screen.hpp"
 #include "System/Common/SystemText.hpp"
 #include "System/Common/TextData.hpp"
 
-#include "rtfsyst.h"
+#include <cstdio>
 
 
 static CSaveLoadFrameBase* s_pSaveloadFrame = nullptr;
@@ -217,7 +215,7 @@ bool CPCWarningManager::Proc(void)
 //
 
 
-/*static*/ const char* CPCSaveLoadManagerBase::FILENAME = "tmntsave.dat";
+/*static*/ const wchar_t* CPCSaveLoadManagerBase::FILENAME = L"tmntsave.dat";
 
 
 CPCSaveLoadManagerBase::CPCSaveLoadManagerBase(void)
@@ -275,61 +273,13 @@ void CPCSaveLoadManagerBase::SyncTime(void)
 };
 
 
-void CPCSaveLoadManagerBase::MakeFilePath(char* pszFilepathBuff, size_t buffSize) const
-{
-    char szMyPath[MAX_PATH];
-    szMyPath[0] = '\0';
-
-    const char* pszAfsPath = nullptr;
-    if (CConfigure::CheckArgValue("afspath", &pszAfsPath))
-    {
-        size_t len = std::strlen(pszAfsPath);
-
-        if (len > 0 &&
-            (pszAfsPath[len - 1] != '/') &&
-            (pszAfsPath[len - 1] != '\\'))
-        {
-            std::snprintf(szMyPath, sizeof(szMyPath), "%s/", pszAfsPath);
-        }
-        else
-        {
-            std::strcpy(szMyPath, pszAfsPath);
-        };
-
-        CFilename::ConvPathPlatform(szMyPath);
-    }
-    else
-    {
-        GetModulePath(szMyPath);
-    };
-
-    std::snprintf(pszFilepathBuff, buffSize, "%s%s", szMyPath, FILENAME);
-};
-
-
 bool CPCSaveLoadManagerBase::CheckFileExist(void) const
 {
-    bool bResult = false;
-
-    char szFilepath[MAX_PATH];
-    szFilepath[0] = '\0';
-
-    MakeFilePath(szFilepath, sizeof(szFilepath));
-
-    void* hFile = RwFopen(szFilepath, "r");
-    if (hFile)
-    {
-        bResult = (hFile != nullptr);
-        RwFclose(hFile);
-    };
-
-    return bResult;
+    FILE* file=_wfopen(FILENAME,L"rb");
+    if (!file) return false;
+    std::fclose(file);
+    return true;
 };
-
-
-//
-// *********************************************************************************
-//
 
 
 CPCLoadManager::CPCLoadManager(void)
@@ -470,48 +420,25 @@ bool CPCLoadManager::Proc(void)
 bool CPCLoadManager::FileLoad(void) const
 {
     if (Lan::Active()) return Lan::LoadStory(&CPCSaveLoadManager::Data());
-    bool bResult = false;
+    FILE* file=_wfopen(FILENAME,L"rb");
+    if (!file) return false;
 
-    char szFilepath[MAX_PATH];
-    szFilepath[0] = '\0';
-
-    MakeFilePath(szFilepath, sizeof(szFilepath));
-
-    void* hFile = RwFopen(szFilepath, "r");
-    if (!hFile)
-        return bResult;
-
-    RwFseek(hFile, 0, SEEK_END);
-    uint32 uFileSize = static_cast<uint32>(RwFtell(hFile));
-    RwFseek(hFile, 0, SEEK_SET);
-
-    if (uFileSize)
+    bool loaded=false;
+    const long length=std::fseek(file,0,SEEK_END)==0 ? std::ftell(file) : -1;
+    if (length>0 && std::fseek(file,0,SEEK_SET)==0)
     {
-        uint8* pFileData = new uint8[uFileSize];
-        if (pFileData)
+        const uint32 size=static_cast<uint32>(length);
+        uint8* data=new uint8[size];
+        if (data && std::fread(data,1,size,file)==size)
         {
-            uint32 uReaded = static_cast<uint32>(RwFread(pFileData, sizeof(uint8), static_cast<size_t>(uFileSize), hFile));
-            if (uReaded == uFileSize)
-            {
-                CPCSaveLoadManager::Data().Initialize(pFileData, uFileSize);
-                bResult = true;
-            };
-        };
-
-        delete[] pFileData;
-        pFileData = nullptr;
-    };
-
-    RwFclose(hFile);
-    hFile = nullptr;
-
-    return bResult;
+            CPCSaveLoadManager::Data().Initialize(data,size);
+            loaded=true;
+        }
+        delete[] data;
+    }
+    std::fclose(file);
+    return loaded;
 };
-
-
-//
-// *********************************************************************************
-//
 
 
 CPCSaveManager::CPCSaveManager(void)
@@ -592,24 +519,13 @@ bool CPCSaveManager::Proc(void)
 bool CPCSaveManager::FileSave(void) const
 {
     if (Lan::Active()) return Lan::SaveStory();
-    char szFilepath[MAX_PATH];
-    szFilepath[0] = '\0';
-
-    MakeFilePath(szFilepath, sizeof(szFilepath));
-
-    void* hFile = RwFopen(szFilepath, "w+");
-    if (!hFile)
-        return false;
-
     CPCSaveLoadManager::Data().Initialize();
+    void* data=CPCSaveLoadManager::Data().GetData();
+    const uint32 size=CPCSaveLoadManager::Data().GetSize();
+    if (!data || !size) return false;
 
-    void* pData = CPCSaveLoadManager::Data().GetData();
-    uint32 uDataSize = CPCSaveLoadManager::Data().GetSize();
-
-    size_t uWritten = RwFwrite(pData, static_cast<size_t>(uDataSize), sizeof(uint8), hFile);
-
-    RwFclose(hFile);
-    hFile = nullptr;
-
-    return (uWritten > 0);
+    FILE* file=_wfopen(FILENAME,L"wb");
+    if (!file) return false;
+    const size_t written=std::fwrite(data,1,size,file);
+    return std::fclose(file)==0 && written==size;
 };

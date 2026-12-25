@@ -54,7 +54,8 @@ function Test-Import([string]$source,[string]$target,[int]$expected) {
 [IO.File]::WriteAllText("$old\game\TMNT2V05.DAT",'last reel')
 [IO.File]::WriteAllText("$old\game\tmntsave.dat",'progress')
 [IO.File]::WriteAllText("$old\game\TMNT2.exe",'legacy executable')
-Test-Import "$old\game" "$work\From folder" 0
+$installed="$work\From folder " + (-join [char[]](0x644,0x639,0x628,0x629,32,0x6771,0x4eac)) + [char]::ConvertFromUtf32(0x1F3AE)
+Test-Import "$old\game" $installed 0
 if ([IO.File]::ReadAllText("$old\game\tmntsave.dat") -ne 'progress' -or
     [IO.File]::ReadAllText("$old\game\TMNT2.ini") -ne 'WIDTH=800' -or
     [IO.File]::ReadAllText("$old\game\TMNT2.exe") -ne 'legacy executable' -or
@@ -77,7 +78,6 @@ function Test-Upgrade([string]$target,[int]$expected) {
     if ($p.ExitCode -ne $expected) {throw "Unexpected upgrade result for $target ($($p.ExitCode)) $(Get-Content -LiteralPath "$work\upgrade.log")"}
     if (Get-ChildItem -LiteralPath $work -Directory -Filter '*.part-*') {throw 'Staging directory leaked'}
 }
-$installed="$work\From folder"
 $keep=@{
     'game\tmntsave.dat'='local progress'
     'game\coop\shared.sav'='team progress'

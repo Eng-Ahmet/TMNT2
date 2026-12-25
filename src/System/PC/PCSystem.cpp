@@ -19,7 +19,7 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
 
     case WM_ACTIVATE:
         {
-            CPCSystem::Instance().SetFocused(wParam != WA_INACTIVE);            
+            CPCSystem::Instance().SetFocused(LOWORD(wParam) != WA_INACTIVE && !HIWORD(wParam));
             if (CPCSystem::Instance().IsFocused())
                 UpdateWindow(hWnd);
         }
@@ -37,7 +37,8 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lPar
             HDC hDc = BeginPaint(hWnd, &ps);
             if (hDc != NULL)
             {
-                if (!Lan::Active())
+                // A loader dialog can trigger WM_PAINT before the game is ready.
+                if (!Lan::Active() && CPCSystem::Instance().Framework().CanPaint())
                 {
                     CPCSystem::Instance().Framework().Render();
                     CPCSystem::Instance().Framework().FlipNoSync();

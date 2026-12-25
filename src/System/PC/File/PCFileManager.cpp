@@ -3,8 +3,6 @@
 #include "../PCTypedefs.hpp"
 #include "../PCError.hpp"
 
-#include "System/Common/Configure.hpp"
-#include "System/Common/File/Filename.hpp"
 
 #include <mmsystem.h>
 #include "adx_pc.h"
@@ -13,9 +11,8 @@
 CPCFileManager::CPCFileManager(void)
 : m_rwFileSystemPC()
 , m_adxfic(NULL)
-, m_szAfsPath()
+, m_szAfsPath{'.','\0'}
 {
-    m_szAfsPath[0] = '\0';
 };
 
 
@@ -27,8 +24,6 @@ CPCFileManager::~CPCFileManager(void)
 
 bool CPCFileManager::Start(void)
 {
-    SetCwd();
-    SetAfsPath();
     
     if (!CAdxFileManager::Start())
         return false;
@@ -76,40 +71,4 @@ void CPCFileManager::ShutdownFileSystem(void)
     };
 
     ADXPC_ShutdownWinFs();
-};
-
-
-void CPCFileManager::SetAfsPath(void)
-{
-    const char* pszArgValue = nullptr;
-    
-    if (CConfigure::CheckArgValue("afspath", &pszArgValue))
-    {
-        std::strcpy(m_szAfsPath, pszArgValue);
-        CFilename::ConvPathPlatform(m_szAfsPath);
-    }
-    else
-    {
-        char szCwd[MAX_PATH];
-        szCwd[0] = '\0';
-        
-        GetCurrentDirectory(COUNT_OF(szCwd), szCwd);
-
-        std::strcpy(m_szAfsPath, szCwd);
-    };
-};
-
-
-void CPCFileManager::SetCwd(void)
-{
-    char szMyPath[MAX_PATH];
-    szMyPath[0] = '\0';
-
-    const char* pszAfsPath = nullptr;
-    if (CConfigure::CheckArgValue("afspath", &pszAfsPath))
-        std::strcpy(szMyPath, pszAfsPath);
-    else
-        GetModulePath(szMyPath);
-
-    SetCurrentDirectoryA(szMyPath);
 };

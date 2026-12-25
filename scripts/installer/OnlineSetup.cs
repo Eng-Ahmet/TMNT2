@@ -20,6 +20,7 @@ internal sealed partial class OnlineSetup : Form
     const long Limit = 128L*1024*1024;
     static readonly Assembly Self=Assembly.GetExecutingAssembly();
     static readonly bool Embedded=Self.GetManifestResourceInfo("Seed")!=null;
+    static readonly bool Preview=Self.GetManifestResourceInfo("Preview")!=null;
     static readonly Dictionary<string,string> Data=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     static readonly Dictionary<string,string> Code=new Dictionary<string,string>();
     static readonly string Repo;
@@ -66,8 +67,8 @@ internal sealed partial class OnlineSetup : Form
             var req=(HttpWebRequest)WebRequest.Create(uri);
             req.UserAgent="TMNT2-Windows-Setup";
             req.AllowAutoRedirect=false;
-            req.Timeout=12000;
-            req.ReadWriteTimeout=30000;
+            req.Timeout=30000;
+            req.ReadWriteTimeout=60000;
             var res=(HttpWebResponse)req.GetResponse();
             if (res.StatusCode==HttpStatusCode.OK) return res;
             using (res)
@@ -151,13 +152,6 @@ internal sealed partial class OnlineSetup : Form
                 throw new InvalidDataException(T("Game data failed verification.","فشل التحقق من سلامة بيانات اللعبة."));
             input.Position=0;
             return input;
-        }
-        catch (WebException e)
-        {
-            input.Dispose();
-            if (e.Response!=null) e.Response.Dispose();
-            throw new IOException(T("Game download failed. Check your connection and retry.",
-                "تعذّر تنزيل بيانات اللعبة. تحقق من اتصالك وأعد المحاولة."));
         }
         catch
         {
@@ -345,19 +339,22 @@ internal sealed partial class OnlineSetup : Form
             progress(4,T("Checking GitHub for the latest release","جارٍ البحث عن آخر إصدار على GitHub"));
             try
             {
-                var a=Latest();
+                var a=SetupImages.Retry(Latest,msg=>progress(4,msg));
                 if (a!=null)
                 {
-                    progress(12,T("Downloading and verifying the update","جارٍ تنزيل التحديث والتحقق من سلامته"));
-                    patch=Download(a);
+                    progress(12,Preview?T("Checking the local preview","جارٍ فحص النسخة التجريبية المحلية"):
+                        T("Downloading and verifying the update","جارٍ تنزيل التحديث والتحقق من سلامته"));
+                    patch=Preview?Self.GetManifestResourceStream("Preview"):
+                        SetupImages.Retry(()=>Download(a),msg=>progress(12,msg));
                     fetched=a;
-                    result=T("Installed the latest GitHub release.","تم تثبيت آخر إصدار من GitHub");
+                    result=Preview?T("Local preview installed.","تم تثبيت النسخة التجريبية المحلية."):
+                        T("Installed the latest GitHub release.","تم تثبيت آخر إصدار من GitHub");
                 }
                 else result=T("No update is available. Installed the included version.","لا يوجد تحديث متاح. تم تثبيت النسخة المدمجة");
             }
-            catch (WebException)
+            catch (WebException error)
             {
-                if (!Embedded) throw new IOException(T("Could not download the update. Check your internet connection and the public release.","تعذر تنزيل التحديث. تحقق من الإنترنت ومن وجود إصدار عام على GitHub"));
+                if (!Embedded) throw new IOException(SetupImages.NetworkError(error),error);
                 result=T("GitHub was unavailable. Installed the included version.","تعذّر الوصول للإصدار العام. تم تثبيت النسخة المدمجة");
             }
         }
@@ -368,7 +365,8 @@ internal sealed partial class OnlineSetup : Form
         {
             if (upgrade) CheckVersion(target,fetched);
             bool missing=!upgrade || CheckExistingData(target,progress);
-            using (var seed=Embedded?Self.GetManifestResourceStream("Seed"):automatic && missing?DownloadData(stage,progress):File.Exists(source)?File.OpenRead(source):null)
+            using (var seed=Embedded?Self.GetManifestResourceStream("Seed"):automatic && missing?
+                SetupImages.Retry(()=>DownloadData(stage,progress),msg=>progress(14,msg)):File.Exists(source)?File.OpenRead(source):null)
             using (var zip=seed==null?null:new ZipArchive(seed,ZipArchiveMode.Read))
             {
                 var entries=zip==null?null:IndexArchive(zip);
@@ -413,7 +411,7 @@ internal sealed partial class OnlineSetup : Form
                     ExtractImages(stage);
                 }
                 progress(90,T("Preparing the launcher and multiplayer","جارٍ تجهيز المشغّل واللعب الجماعي"));
-                if (patch!=null) Update(stage,patch,test!=null);
+                if (patch!=null) Update(stage,patch,test!=null || Preview);
                 else if (Embedded) foreach (var item in Code)
                     using (var src=zip.GetEntry(item.Key).Open()) Write(stage,item.Key,src,item.Value);
                 else throw new InvalidDataException(T("A verified GitHub update is required.","يلزم تحديث موثّق من GitHub"));
@@ -423,7 +421,8 @@ internal sealed partial class OnlineSetup : Form
             {
                 string state=Path.Combine(stage,@"build\updates");
                 Directory.CreateDirectory(state);
-                string stamp=Path.Combine(stage,Stamp);
+                // A local preview records only the last stable version it supersedes.
+                string stamp=Path.Combine(stage,Preview?PreviewStamp:Stamp);
                 created.Add(stamp);
                 File.WriteAllLines(stamp,new[]{fetched.Tag,fetched.digest.Substring(7)});
             }
@@ -481,6 +480,9 @@ internal sealed partial class OnlineSetup : Form
         else if (upgrade)
             state.Text=T("Close the game, then choose Update. Your saves and settings will stay in this folder.",
                 "أغلق اللعبة ثم اضغط تحديث. ستبقى ملفات الحفظ والإعدادات في هذا المجلد.");
+        else if (Preview)
+            state.Text=T("This test build uses a separate folder. Windows may block unsigned apps.",
+                "تُثبّت نسخة الاختبار في مجلد منفصل. قد يمنع Windows تشغيل التطبيقات غير الموقّعة.");
         else if (Embedded)
             state.Text=T("All game data is included. You can install offline.","كل بيانات اللعبة مدمجة. يمكنك التثبيت دون إنترنت.");
         else
@@ -519,7 +521,8 @@ internal sealed partial class OnlineSetup : Form
         }
         var language=EditionBrand.Apply(this,Repo,delegate {
             Text=T("TMNT 2   /   Expanded Edition Setup","TMNT 2   /   تثبيت النسخة المعدّلة");
-            title.Text=Embedded?T("TMNT 2   /   FULL SETUP","TMNT 2   /   التثبيت الكامل"):
+            title.Text=Preview?T("TMNT 2   /   LOCAL PREVIEW","TMNT 2   /   نسخة تجريبية محلية"):
+                Embedded?T("TMNT 2   /   FULL SETUP","TMNT 2   /   التثبيت الكامل"):
                 T("TMNT 2   /   ONLINE SETUP","TMNT 2   /   التثبيت عبر الإنترنت");
             foreach (Control c in new Control[]{destinationLabel,online,downloadLabel,shortcut,state})
                 c.RightToLeft=EditionBrand.Direction;
@@ -548,7 +551,7 @@ internal sealed partial class OnlineSetup : Form
                 pickFolder.Enabled=shortcut.Enabled=folder.Enabled=true; online.Enabled=Embedded; return;
             }
             bar.Value=100; state.Text=(string)e.Result; go.Text=T("Play","تشغيل اللعبة");
-            if (!Embedded)
+            if (!Embedded && !Preview)
             {
                 try { Registry.SetValue(InstallKey,"InstallDir",installed); }
                 catch (Exception) { } // The installation works without a remembered path.
@@ -561,8 +564,19 @@ internal sealed partial class OnlineSetup : Form
         };
         go.Click+=delegate {
             if (installed!=null) {
-                Process.Start(new ProcessStartInfo(Path.Combine(installed,"TMNT2.exe")) {WorkingDirectory=installed,UseShellExecute=true});
-                Close();return;
+                try
+                {
+                    Process.Start(new ProcessStartInfo(Path.Combine(installed,"TMNT2.exe")) {WorkingDirectory=installed,UseShellExecute=true});
+                    Close();
+                }
+                catch (Win32Exception error)
+                {
+                    string message=T("Windows could not start TMNT2.exe. Check Windows Security > Protection history.",
+                        "تعذّر تشغيل TMNT2.exe. راجع سجل الحماية في أمن Windows.");
+                    MessageBox.Show(this,message+Environment.NewLine+error.Message+" ("+error.NativeErrorCode+")",
+                        Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                }
+                return;
             }
             language.Enabled=pickFolder.Enabled=go.Enabled=shortcut.Enabled=folder.Enabled=online.Enabled=false;
             job.RunWorkerAsync(new[]{folder.Text,online.Checked?"yes":"no"});
@@ -572,25 +586,23 @@ internal sealed partial class OnlineSetup : Form
     static void CreateShortcut(string installed,string desktop)
     {
         if (String.IsNullOrEmpty(desktop)) throw new DirectoryNotFoundException();
-        string name=Path.Combine(desktop,"TMNT 2 QHD");
+        string name=Path.Combine(desktop,Preview?"TMNT 2 Preview":"TMNT 2 QHD");
         var link=name+".lnk";
-        dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true));
         for (int i=2;File.Exists(link);++i)
         {
             try
             {
-                string path=shell.CreateShortcut(link).TargetPath;
+                string path=SetupShortcut.Read(link)[0];
                 if (String.Equals(path,Path.Combine(installed,"TMNT2.exe"),StringComparison.OrdinalIgnoreCase) ||
                     String.Equals(path,Path.Combine(installed,"run_tmnt2.bat"),StringComparison.OrdinalIgnoreCase)) break;
             }
             catch (System.Runtime.InteropServices.COMException) { }
+            catch (ArgumentException) { }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
             link=name+" ("+i+").lnk";
         }
-        dynamic entry=shell.CreateShortcut(link);
-        entry.TargetPath=Path.Combine(installed,"TMNT2.exe");
-        entry.IconLocation=Path.Combine(installed,"TMNT2.exe")+",0";
-        entry.WorkingDirectory=installed;
-        entry.Save();
+        SetupShortcut.Write(link,Path.Combine(installed,"TMNT2.exe"));
     }
     [STAThread] static int Main(string[] args)
     {

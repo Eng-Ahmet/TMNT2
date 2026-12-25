@@ -9,6 +9,8 @@ internal sealed partial class OnlineSetup
 {
     const string InstallKey=@"HKEY_CURRENT_USER\Software\Eng-Ahmet\TMNT2";
     const string Stamp=@"build\updates\base.txt";
+    const string PreviewStamp=@"build\updates\preview.txt";
+    static string FolderName { get {return Preview?"TMNT2-Preview":"TMNT2-QHD";} }
 
     static bool IsInstallation(string path)
     {
@@ -18,6 +20,7 @@ internal sealed partial class OnlineSetup
             if (!Path.IsPathRooted(path.Trim())) return false;
             string root=Path.GetFullPath(path.Trim());
             return !root.StartsWith(@"\\") && Directory.Exists(root) &&
+                (!Preview || (File.Exists(Path.Combine(root,PreviewStamp)) && !File.Exists(Path.Combine(root,Stamp)))) &&
                 !Directory.Exists(Path.Combine(root,".git")) && !File.Exists(Path.Combine(root,".git")) &&
                 !File.Exists(Path.Combine(root,"CMakeLists.txt")) &&
                 Directory.Exists(Path.Combine(root,"game")) &&
@@ -34,14 +37,14 @@ internal sealed partial class OnlineSetup
         if (IsInstallation(selected)) return selected;
         if (String.Equals(Path.GetFileName(selected),"game",StringComparison.OrdinalIgnoreCase) &&
             IsInstallation(Path.GetDirectoryName(selected))) return Path.GetDirectoryName(selected);
-        return Path.Combine(selected,"TMNT2-QHD");
+        return Path.Combine(selected,FolderName);
     }
 
     static string SuggestedFolder()
     {
         string beside=Path.GetDirectoryName(Self.Location);
         if (IsInstallation(beside)) return beside;
-        if (!Embedded)
+        if (!Embedded && !Preview)
         {
             try
             {
@@ -50,8 +53,8 @@ internal sealed partial class OnlineSetup
             }
             catch (Exception) { } // Remembering the destination is optional.
         }
-        string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TMNT2-QHD");
-        if (!Embedded && !IsInstallation(home))
+        string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),FolderName);
+        if (!Embedded && !Preview && !IsInstallation(home))
         {
             // Older versions remembered custom locations only through the shortcut.
             try

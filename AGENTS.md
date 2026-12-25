@@ -4,9 +4,15 @@ Read [project rules](.agent/rules/project-rules.md) before changes. Run commands
 
 ## Select the relevant guide
 
+Start with the [project handbook](.agent/skills/tmnt-maintenance/references/project/README.md) for directory ownership, file links and checks. Use the [roadmap](.agent/skills/tmnt-maintenance/references/project/roadmap/README.md) for proposals and their acceptance criteria. The local browser at `assets/index.html` points to the same files as `AssetWorkshop/`. Use the README in each exported folder for the source ID, package, images and model records.
+
 | Task | Read |
 |---|---|
 | Repository layout, launch, image recovery or archive maintenance | [Project overview](.agent/rules/project-overview.md) |
+| Find and edit local character portraits, model views, map previews, textures, DFF, BSP or LPAC files | [Asset workshop](.agent/rules/asset-workshop.md) |
+| Create a character card, inspect meshes in Blender, adjust materials or validate LPAC changes | [Visual style and Blender workflow](.agent/rules/visual-style.md) |
+| Review the supplied design, campaign, World Builder proposal and NYC Underground milestones | [Expanded Edition design brief](.agent/skills/tmnt-maintenance/references/EXPANDED_EDITION_DESIGN.md) |
+| Diagnose a non-English installation path, shortcut, profile or save | [Windows paths](.agent/rules/windows.md#multilingual-installation-paths) |
 | Maintain title credits, icons, the English and Arabic installers, GitHub Actions, releases or startup updates | [GitHub setup](.agent/rules/github-setup.md) and [public installation guide](README.md) |
 | Complete portable ZIP, Setup.exe, runtime dependencies or clean install checks | [Windows package](.agent/rules/portable.md) |
 | In-game Multiplayer, LAN / Wi-Fi discovery, 2-4 PCs, co-op Story saves, coin races, Tab or the update bundle | [Direct LAN](.agent/rules/lan.md) |
@@ -58,5 +64,7 @@ Use the [maintenance skill](.agent/skills/tmnt-maintenance/SKILL.md) for gamepla
 - [Outstanding training and boss parity work](.agent/skills/tmnt-maintenance/references/KNOWN_ISSUES.md)
 
 ## Verify and document
+
+For source tree changes, update the relevant handbook chapters above the directory index marker. Run `node scripts/docs/handbook.cjs` to refresh generated indexes and `node scripts/docs/handbook.cjs --check` to validate them. For the local library, run `node scripts/assets/workshop-guides.cjs --check` when the export is present.
 
 Run checks appropriate to the change. State what ran, failures and remaining gaps. For documentation changes, verify links, paths and commands. Local Phase1, UltraAudit, build and archive evidence may be absent from another checkout. Keep project guidance in English under .agent/rules and reusable workflows and reports under .agent/skills. Update this index and any generating scripts when moving files. Keep manual progress notes above the generated audit marker.

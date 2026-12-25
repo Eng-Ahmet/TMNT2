@@ -1,4 +1,7 @@
 #include "DataLoaderImpl.hpp"
+#ifdef TARGET_PC
+#include "System/PC/EditionArt.hpp"
+#endif
 
 #include "Game/Component/Effect/EffectManager.hpp"
 #include "Game/Component/Enemy/EnemyParameter.hpp"
@@ -495,6 +498,9 @@ CDataLoaderFromBinary::~CDataLoaderFromBinary(void)
 
 void CDataLoaderFromBinary::Eval(void* pBufferOrg, uint32 sizeBuffer, const void* fid)
 {
+#ifdef TARGET_PC
+    EditionArt::ApplyPackage(pBufferOrg,sizeBuffer);
+#endif
     uint8* pBuffer = static_cast<uint8*>(pBufferOrg)
                     + sizeof(CFileHeader)
                     + (CHUNK_ALIGNMENT_SIZE - (sizeof(CFileHeader) % CHUNK_ALIGNMENT_SIZE));

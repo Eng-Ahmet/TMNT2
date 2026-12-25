@@ -15,6 +15,7 @@ internal static class EditionBrand
 
     internal static string Error(Exception error)
     {
+        if (error is System.Net.WebException) return SetupImages.NetworkError((System.Net.WebException)error);
         if (error is UnauthorizedAccessException)
             return T("Access denied. Choose a writable folder.","تعذر الوصول. اختر مجلدًا يسمح بالكتابة.");
         if (error is PathTooLongException || error is ArgumentException || error is NotSupportedException)
@@ -74,6 +75,13 @@ internal static class EditionBrand
         };
         form.Controls.Add(language);
         language.SelectedIndex=Arabic?1:0;
+        Rectangle work=Screen.FromControl(form).WorkingArea;
+        if (form.Width>work.Width || form.Height>work.Height)
+        {
+            form.AutoScroll=true;
+            form.AutoScrollMinSize=form.ClientSize;
+            form.Size=new Size(Math.Min(form.Width,work.Width),Math.Min(form.Height,work.Height));
+        }
         form.ResumeLayout();
         return language;
     }

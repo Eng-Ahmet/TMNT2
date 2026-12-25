@@ -99,7 +99,7 @@ void CDisplayOptionData::Restore(const RAWDATA& rRawData)
 #ifdef TMNT2_FEATURE_DISPLAYRESO
     m_iVideomodeCur     = rRawData.m_iVideomodeNo;
     
-    if (m_iVideomodeCur >= CPCSpecific::GetVideomodeNum())
+    if (m_iVideomodeCur < 0 || m_iVideomodeCur >= CPCSpecific::GetVideomodeNum())
         m_iVideomodeCur = CPCSpecific::GetVideomodeCur();
 #endif /* TMNT2_FEATURE_DISPLAYRESO */
 };

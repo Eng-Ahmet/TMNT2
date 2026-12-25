@@ -72,6 +72,8 @@ namespace RemotePlay
         }
     }
 
+    void ReleaseVideo() { ReleaseSurfaces(); }
+
     bool Start()
     {
         if (Lan::Start()) { hosting = true; return true; }

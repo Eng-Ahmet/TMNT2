@@ -133,6 +133,7 @@ static void OutputCommon(bool ln, const char* fname, int32 fline, const char* fo
     va_start(vl, reason);
     std::vsprintf(szFatalBuffer, reason, vl);
     va_end(vl);
+    OUTPUT("[Startup] %s\n",szFatalBuffer);
 
     uint32 Flags = (MB_ICONERROR);
 #ifdef _DEBUG    

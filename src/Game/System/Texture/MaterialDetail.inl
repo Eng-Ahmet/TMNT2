@@ -1,6 +1,9 @@
 #include "rtpng.h"
 #include <cstring>
 #include "SurfacePalette.hpp"
+#if defined(TARGET_PC) && !defined(TMNT_PREVIEW)
+#include "System/PC/EditionArt.hpp"
+#endif
 
 namespace MaterialDetail
 {
@@ -28,7 +31,11 @@ namespace MaterialDetail
         if (!tried[i])
         {
             tried[i] = true;
-            RwImage* image = RtPNGImageRead(files[i]);
+            RwImage* image = nullptr;
+#if defined(TARGET_PC) && !defined(TMNT_PREVIEW)
+            image = EditionArt::Material(i);
+#endif
+            if (!image) image = RtPNGImageRead(files[i]);
             if (image && RwImageGetDepth(image) == 32 &&
                 RwImageGetWidth(image) == 1254 && RwImageGetHeight(image) == 1254)
                 pages[i] = image;

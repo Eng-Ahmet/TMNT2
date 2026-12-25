@@ -235,18 +235,9 @@ CPadStream::CPCPadFileStream::CPCPadFileStream(FILEMODE filemode, STAGEID::VALUE
     {
     case FILEMODE_RECORD:
         {
-            char szDrive[MAX_PATH];
-            szDrive[0] = '\0';
-
-            char szDir[MAX_PATH];
-            szDir[0] = '\0';
-
-            GetModulePathSplit(szDrive, szDir, nullptr, nullptr);
-
-            std::sprintf(szFilePath,
-                         "%s%s..\\..\\..\\data\\Common\\Demo\\PC\\demo%03d%d.dat",
-                         szDrive, szDir,
-                         idStage, nControllerNo);
+            std::snprintf(szFilePath, sizeof(szFilePath),
+                          "..\\..\\..\\data\\Common\\Demo\\PC\\demo%03d%d.dat",
+                          idStage, nControllerNo);
 
             pszFilemode = "wb";
         }

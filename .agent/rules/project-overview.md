@@ -66,7 +66,7 @@ Double-click or run:
 ```powershell
 .\run_tmnt2.bat
 ```
-This automatically copies `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2_HD.exe` and launches the game in windowed mode with live debug logging (`-wnd -noeval -dbg -qhd -msaa4 -detail2x`, written to `game\tmnt2_debug.log`).
+This automatically copies `bin\win\d3d9\release\TMNT2.exe` into `game\TMNT2_HD.exe` and launches the game in borderless fullscreen with live debug logging (`-wnd -noeval -dbg -desktop -msaa4 -detail2x -sharp`, written to `game\tmnt2_debug.log`).
 
 ---
 

@@ -1,5 +1,5 @@
 @echo off
-setlocal EnableExtensions
+setlocal EnableExtensions DisableDelayedExpansion
 
 REM Do not modify the running script. A verified release is a separate
 REM code directory, while game data, images and saves stay at the install root.
@@ -23,7 +23,7 @@ echo.
 
 if not exist "%SRC_EXE%" (
     echo [ERROR] Built TMNT2.exe not found:
-    echo   %SRC_EXE%
+    echo   "%SRC_EXE%"
     echo.
     echo Build it first with:
     echo   cmake --build "%ROOT_DIR%build\win_vs2026" --config Release --target TMNT2
@@ -33,10 +33,10 @@ if not exist "%SRC_EXE%" (
 
 if not exist "%GAME_DIR%\TMNT.DAT" (
     echo [ERROR] Game runtime folder or TMNT.DAT not found:
-    echo   %GAME_DIR%
+    echo   "%GAME_DIR%"
     echo.
     echo Place the original PC game assets ^(TMNT.DAT, TMNTE.DAT, WaveData.bin, SeData.bin, TrSeData.bin, TMNT2V*.DAT^) into:
-    echo   %GAME_DIR%
+    echo   "%GAME_DIR%"
     pause
     exit /b 1
 )
@@ -64,10 +64,18 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Starting TMNT 2: Battle Nexus - Expanded Edition ^(windowed debug-log mode^)...
-cd /d "%GAME_DIR%"
+echo Starting TMNT 2: Battle Nexus - Expanded Edition ...
+cd /d "%GAME_DIR%" || exit /b 1
 set "AA=-msaa4"
 set "DETAIL=-detail2x -sharp"
+set "DISPLAY_MODE=-desktop"
+if /I "%~1"=="qhd" set "DISPLAY_MODE=-qhd"
+if /I "%~1"=="windowed" set "DISPLAY_MODE="
+if /I "%~1"=="safe" (
+    set "AA="
+    set "DETAIL="
+    set "TMNT2_SAFE_VIDEO=1"
+)
 if /I "%~1"=="native" set "DETAIL=-native"
 if /I "%~1"=="noaa" set "AA="
 if /I "%~1"=="soft" set "DETAIL=-detail2x"
@@ -80,8 +88,9 @@ if /I "%~1"=="online" goto online
 if /I "%~1"=="stream" goto online
 :offline
 set "TMNT_LAN_DISCONNECTED="
-start "" /wait "%DST_EXE%" -wnd -noeval -dbg -qhd %AA% %DETAIL% %LAN_BUTTON%
+start "" /wait "%DST_EXE%" -wnd -noeval -dbg %DISPLAY_MODE% %AA% %DETAIL% %LAN_BUTTON%
 if "%errorlevel%"=="42" goto lan
+if not "%errorlevel%"=="0" exit /b %errorlevel%
 
 endlocal
 exit /b 0
@@ -111,7 +120,7 @@ if not exist "%HOST_EXE%" (
 set "GUEST=-guestqhd"
 if /I "%~3"=="compact" set "GUEST="
 echo Player 2 needs the private invite in this console. Keep it open.
-"%HOST_EXE%" "%~2" -wnd -noeval -dbg -qhd %AA% %DETAIL% %GUEST%
+"%HOST_EXE%" "%~2" -wnd -noeval -dbg %DISPLAY_MODE% %AA% %DETAIL% %GUEST%
 if errorlevel 1 (
     echo Host failed. Check your private IPv4 address and TCP port 7582.
     pause

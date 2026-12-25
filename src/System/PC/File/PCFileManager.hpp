@@ -15,11 +15,9 @@ public:
     virtual void Error(const char* pszDescription) override;
     virtual bool SetupFileSystem(void) override;
     virtual void ShutdownFileSystem(void) override;
-    void SetAfsPath(void);
-    void SetCwd(void);
 
 private:
     CPCRwFileSystem m_rwFileSystemPC;
     void*           m_adxfic;
-    char            m_szAfsPath[256];
+    char            m_szAfsPath[2];
 };

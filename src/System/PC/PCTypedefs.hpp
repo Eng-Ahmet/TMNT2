@@ -45,23 +45,3 @@ namespace PC
         inline VIDEOMODE(void) : w(0), h(0), d(0) {};
     };
 };
-
-
-#define GetModulePathSplit(Drive, Dir, FName, FExt)                                 \
-do                                                                                  \
-{                                                                                   \
-    char ModulePath[MAX_PATH];                                                      \
-    GetModuleFileNameA(GetModuleHandleA(NULL), ModulePath, COUNT_OF(ModulePath));   \
-    _splitpath(ModulePath, Drive, Dir, FName, FExt);                                \
-} while (0)
-
-
-#define GetModulePath(Path)                                 \
-do                                                          \
-{                                                           \
-    char Drive[MAX_PATH];                                   \
-    char Directory[MAX_PATH];                               \
-                                                            \
-    GetModulePathSplit(Drive, Directory, nullptr, nullptr); \
-    std::sprintf(Path, "%s%s", Drive, Directory);           \
-} while (0)

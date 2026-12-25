@@ -2,6 +2,12 @@
 
 Use the PC game files and a Win32 (x86) build. Install CMake 3.26 or newer, Visual Studio with C++11 and x86 tools, and the DirectX 9 SDK. Check that DXSDK_DIR points to the SDK. Use a CMake version that recognizes the installed Visual Studio generator.
 
+## Multilingual installation paths
+
+Keep paths supplied by Windows in UTF-16. The installer uses IShellLinkW for the shortcut path, working directory, launcher and icon. The game selects its working directory before starting the logger and middleware. Use PCPaths.hpp for module and command-line paths, wide profile and save APIs for files, and relative ASCII resource names for legacy middleware. Preserve the game manifest and quote paths in the batch launchers. Use literal paths for PowerShell filesystem operations.
+
+Run the clean-install test from the GitHub setup guide with the matching package flavor. It uses a mixed Arabic, Japanese, Cyrillic and Latin installation name and a disposable desktop. Verify the shortcut target, working directory and repeated creation. The legacy test also includes a supplementary Unicode character during upgrade. From the isolated shortcut, check a fresh title log, resolution, minimize and restore. Keep existing folder length and reserved-character checks in the installer. Test a new save only in an isolated copy.
+
 ## Select the build directory
 
 Run these checks from the repository root in PowerShell.
@@ -31,9 +37,9 @@ cmake --build --preset vs2022-release
 
 After a successful build, confirm the new binary at `bin/win/d3d9/release/TMNT2.exe`. Follow the [runtime setup](project-overview.md). Run `.\run_tmnt2.bat` and inspect the new session in `game/tmnt2_debug.log`. Verify the affected behavior in the game. The launcher deploys to `game/TMNT2_HD.exe` and enables native-resolution [GPU sharpening](../../src/System/PC/SharpPass.inl) with `-sharp`. Check `[Video] Rendering adapter` and `[Video] GPU native sharpening`. Use `soft` to bypass sharpening, `native` for original texture rendering without sharpening or `noaa` to omit MSAA. The spatial shader uses Direct3D 9 and does not implement DLSS.
 
-The launcher also supports [direct LAN play](lan.md) through Multiplayer or the lan and online arguments. Use the stream argument for [streaming](online.md). All launch modes set `-qhd`. This selects 2560×1440 at 32 bits for the session and leaves the saved video mode untouched. Verify both the framebuffer and the D3D9 backbuffer in the new log. Texture detail and MSAA are separate from display resolution.
+The launcher also supports [direct LAN play](lan.md) through Multiplayer or the lan and online arguments. Use the stream argument for [streaming](online.md). Standard launches use `-desktop` for borderless fullscreen on the monitor under the pointer at startup. The primary monitor is the fallback. Monitor positions can be negative. Desktop mode uses one native resolution for that session and leaves INI settings untouched. Use `run_tmnt2.bat safe` or `TMNT2.exe --safe` without MSAA, sharpening or extra texture detail. The LAN helper inherits safe mode. Use `run_tmnt2.bat windowed` for the older INI mode selection or `run_tmnt2.bat qhd` for fixed 2560×1440 QA on a compatible display. Verify both the framebuffer and the D3D9 backbuffer in the new log. Texture detail and MSAA are separate from display resolution.
 
-If the opening movie from the local archive produces no frames for five seconds, the PC build logs `[Video] Opening movie produced no frames` and continues to the title. This timeout applies to the preloaded intro only. It does not repair missing footage or skip story cutscenes.
+[Movie data checks](../../src/Game/System/Movie/MovieDataManager.cpp) skip a confirmed zero-byte movie volume when a loose movie file is unavailable. If an opening movie from a nonempty local archive produces no frames for five seconds, the PC build logs `[Video] Opening movie produced no frames` and continues to the title. This timeout applies to the preloaded intro only. It does not repair missing footage or skip story cutscenes.
 
 For direct execution, run from the game directory or supply the asset location with `-afspath=PATH`. Use `-wnd` for windowed mode, `-noeval` to hide the evaluation logo, and `-lang=LOCALE` for an EU language (en, fr, de, es or it).
 

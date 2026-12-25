@@ -3,6 +3,7 @@
 
 #include "Game/Component/GameData/GameData.hpp"
 #include "Game/System/Movie/MovieManager.hpp"
+#include "Game/System/Movie/MovieDataManager.hpp"
 #include "System/Common/Movie.hpp"
 #include "System/Common/Controller.hpp"
 #include "System/Common/Screen.hpp"
@@ -66,6 +67,16 @@ void CMovieSequence::OnDetach(void)
 void CMovieSequence::OnMove(bool bRet, const void* pReturnValue)
 {
     if (Lan::Active()) { Ret(); return; }
+#ifdef TARGET_PC
+    // Empty movie volumes in the downloadable data have no frames to decode.
+    // Avoid waiting on them, including in Story. Loose files take precedence.
+    if (!m_pMovie || (!m_bLoadEndFlag && CMovieDataManager::IsPlaceholder(CMovieManager::GetMovieID())))
+    {
+        OUTPUT("[Video] Movie unavailable or empty volume, continuing.\n");
+        Ret();
+        return;
+    }
+#endif
     if (!m_bLoadEndFlag)
     {
         if (!CMovieManager::IsCreateSuccess())

@@ -1,4 +1,5 @@
 #include "PCSetting.hpp"
+#include "PCPaths.hpp"
 #include "System/Common/TrainingQA.hpp"
 #include "PCSpecific.hpp"
 #include "PCGraphicsDevice.hpp"
@@ -9,6 +10,7 @@
 /*static*/ const PC::VIDEOMODE CPCSetting::VIDEOMODE_DEFAULT = { 640, 480, 32 };
 /*static*/ PC::VIDEOMODE CPCSetting::m_videomode;
 /*static*/ bool CPCSetting::m_bWindowMode;
+/*static*/ bool CPCSetting::m_bDesktop;
 
 
 /*static*/ void CPCSetting::Initialize(void)
@@ -21,7 +23,11 @@
 #endif    
 
     Load();
-    if (CConfigure::CheckArg("qhd"))
+    m_bDesktop = CConfigure::CheckArg("desktop") ||
+        (!CConfigure::CheckArg("wnd") && !CConfigure::CheckArg("qhd") && !TrainingQA::MapSweep());
+    if (m_bDesktop)
+        m_bWindowMode = true;
+    else if (CConfigure::CheckArg("qhd"))
         m_videomode = {2560,1440,32};
     else if (TrainingQA::MapSweep()) m_videomode = {1280,720,32};
 };
@@ -29,70 +35,36 @@
 
 /*static*/ void CPCSetting::Terminate(void)
 {
-    if (!CConfigure::CheckArg("qhd") && !TrainingQA::MapSweep()) Save();
+    if (!m_bDesktop && !CConfigure::CheckArg("qhd") && !TrainingQA::MapSweep()) Save();
 };
 
 
 /*static*/ void CPCSetting::Load(void)
 {
-    std::string Path;
-    GetIniPath(Path);
+    std::wstring path=GetIniPath();
+    if (path.empty()) return;
+    if (GetFileAttributesW(path.c_str())==INVALID_FILE_ATTRIBUTES)
+        path=path.substr(0,path.find_last_of(L"\\/")+1)+L"TMNT2.ini";
 
-    // Renamed builds inherit the installation's settings on first launch.
-    if (GetFileAttributesA(Path.c_str())==INVALID_FILE_ATTRIBUTES)
-    {
-        const auto sep=Path.find_last_of("/\\");
-        Path=Path.substr(0,sep+1)+"TMNT2.ini";
-    }
-    char szBuff[256];
-    szBuff[0] = '\0';
-
-    if (GetPrivateProfileStringA("SCREEN", "WIDTH", "640", szBuff, COUNT_OF(szBuff), Path.c_str()))
-        m_videomode.w = std::atol(szBuff);
-
-    if (GetPrivateProfileStringA("SCREEN", "HEIGHT", "480", szBuff, COUNT_OF(szBuff), Path.c_str()))
-        m_videomode.h = std::atol(szBuff);
-
-    if (GetPrivateProfileStringA("SCREEN", "DEPTH", "32", szBuff, COUNT_OF(szBuff), Path.c_str()))
-        m_videomode.d = std::atol(szBuff);
+    m_videomode.w=GetPrivateProfileIntW(L"SCREEN",L"WIDTH",640,path.c_str());
+    m_videomode.h=GetPrivateProfileIntW(L"SCREEN",L"HEIGHT",480,path.c_str());
+    m_videomode.d=GetPrivateProfileIntW(L"SCREEN",L"DEPTH",32,path.c_str());
 };
 
 
 /*static*/ void CPCSetting::Save(void)
 {
-    std::string Path;
-    GetIniPath(Path);
-
-    char szBuff[256];
-    szBuff[0] = '\0';
-
-    std::sprintf(szBuff, "%d", m_videomode.w);
-    WritePrivateProfileStringA("SCREEN", "WIDTH", szBuff, Path.c_str());
-
-    std::sprintf(szBuff, "%d", m_videomode.h);
-    WritePrivateProfileStringA("SCREEN", "HEIGHT", szBuff, Path.c_str());
-
-    std::sprintf(szBuff, "%d", m_videomode.d);
-    WritePrivateProfileStringA("SCREEN", "DEPTH", szBuff, Path.c_str());
+    const std::wstring path=GetIniPath();
+    if (path.empty()) return;
+    WritePrivateProfileStringW(L"SCREEN",L"WIDTH",std::to_wstring(m_videomode.w).c_str(),path.c_str());
+    WritePrivateProfileStringW(L"SCREEN",L"HEIGHT",std::to_wstring(m_videomode.h).c_str(),path.c_str());
+    WritePrivateProfileStringW(L"SCREEN",L"DEPTH",std::to_wstring(m_videomode.d).c_str(),path.c_str());
 };
 
 
-/*static*/ void CPCSetting::GetIniPath(std::string& Path)
+/*static*/ std::wstring CPCSetting::GetIniPath()
 {
-    char szDrive[MAX_PATH];
-    szDrive[0] = '\0';
-    
-    char szDir[MAX_PATH];
-    szDir[0] = '\0';
-    
-    char szFname[MAX_PATH];
-    szFname[0] = '\0';
-    
-    GetModulePathSplit(szDrive, szDir, szFname, nullptr);
-
-    Path.clear();
-    Path += szDrive;
-    Path += szDir;
-    Path += szFname;
-    Path += ".ini";
+    const std::wstring module=PCPaths::ModuleFile();
+    if (module.empty()) return {};
+    return module.substr(0,module.find_last_of(L'.'))+L".ini";
 };

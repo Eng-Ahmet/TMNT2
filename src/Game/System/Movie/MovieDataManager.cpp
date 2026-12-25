@@ -1,6 +1,10 @@
 #include "MovieDataManager.hpp"
 
 #include "System/Common/File/File.hpp"
+#ifdef TARGET_PC
+#include "System/PC/PCTypedefs.hpp"
+#include "System/Common/File/FileData.hpp"
+#endif
 
 #include "cri_adxf.h"
 
@@ -89,6 +93,23 @@
     };    
 };
 
+
+#ifdef TARGET_PC
+bool CMovieDataManager::IsPlaceholder(MVNAME mvname)
+{
+#ifndef TMNT2_IDFSYST
+    if (!mvname || CFileAccessFname::IsExist(mvname)) return false;
+#endif
+    const auto* movie=GetMovieDataName(mvname);
+    if (!movie) return false;
+    const int32 volume=movie->ptid-MOVIE_BASE_PT;
+    if (volume<0 || volume>=COUNT_OF(s_aFileTable)) return false;
+    WIN32_FILE_ATTRIBUTE_DATA data={};
+    return GetFileAttributesExA(s_aFileTable[volume].pszFileName,GetFileExInfoStandard,&data) &&
+           !(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+           !data.nFileSizeHigh && !data.nFileSizeLow;
+}
+#endif
 
 /*static*/ bool CMovieDataManager::IsValidMovie(MVNAME mvname)
 {

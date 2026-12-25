@@ -20,6 +20,7 @@ target_sources(${EXEC_NAME} PRIVATE
 
 target_sources(${EXEC_NAME} PRIVATE 
     ${DIR_SRC}/System/PC/tmnt2.rc
+    ${DIR_SRC}/System/PC/Game.manifest
 )
 
 get_target_property(ALL_FILES ${EXEC_NAME} SOURCES)
