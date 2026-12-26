@@ -93,14 +93,26 @@ $launcher=Join-Path $work 'Launcher.exe'
 & "$PSScriptRoot\installer\build-launcher.ps1" -Output $launcher
 if ($signTool) { Set-EditionSignature $launcher $signTool $SigningThumbprint }
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+# Give the downloadable installer a Windows file version matching the tag.
+# The launcher continues to choose updates from the stable release feed.
+$versionSource=$null
+if (!$Preview -and !$Seed -and $env:GITHUB_REF -cmatch '^refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$') {
+    $fileVersion=$Matches[1]+'.0'
+    $versionSource=Join-Path $work 'SetupVersion.cs'
+    [IO.File]::WriteAllText($versionSource,('[assembly: System.Reflection.AssemblyFileVersion("'+$fileVersion+'")]'))
+}
 $installers=@("$pub\Setup.exe")
 if ($Seed) {$installers+="$dir\TMNT2-Setup.exe"}
 foreach ($file in $installers) {
     $extra=@()
+    if ($versionSource) { $extra+=$versionSource }
     if ($Preview) { $extra+="/resource:$package,Preview" }
     if ($file -eq "$dir\TMNT2-Setup.exe") {$extra+="/resource:$inputFile,Seed"}
     & $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$file" "/resource:$work\files.txt,Files" @extra "/resource:$launcher,Launcher" /win32manifest:scripts\installer\Setup.manifest /win32icon:scripts\installer\Setup.ico /resource:scripts\installer\Cover.jpg,Cover /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll /reference:System.Web.Extensions.dll scripts\installer\OnlineSetup.cs scripts\installer\Upgrade.cs scripts\installer\EditionBrand.cs scripts\installer\SetupImages.cs scripts\installer\SetupFiles.cs scripts\installer\SetupShortcut.cs
     if ($LASTEXITCODE) {throw 'Installer compilation failed.'}
+    if ($versionSource -and (Get-Item -LiteralPath $file).VersionInfo.FileVersion -ne $fileVersion) {
+        throw 'Installer version does not match the release tag.'
+    }
     if ($signTool) { Set-EditionSignature $file $signTool $SigningThumbprint }
 }
 $hashes=Get-FileHash -LiteralPath ($installers+@($package))

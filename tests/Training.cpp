@@ -6,6 +6,26 @@
 int main()
 {
     using namespace Training;
+    for (int mode=0;mode<7;++mode)
+        assert(Pursuit::Mobile(mode)==(mode==0 || mode==2 || mode==4 || mode==5));
+    assert(Pursuit::CanJump(nullptr));
+    for (const auto& rig:Catalog)
+        assert(Pursuit::CanJump(&rig)==(!rig.rooted && (rig.flying || rig.jump[0]!=0)));
+    Session chase;
+    auto& pursuit=chase.pursuit;
+    assert(!pursuit.TakeOff(1.f,1.f,.15f,false));
+    assert(!pursuit.TakeOff(1.f,25.f,1.2f,false));
+    assert(pursuit.TakeOff(1.f,9.f,.9f,false));
+    assert(!pursuit.TakeOff(1.05f,9.f,.9f,false));
+    assert(!pursuit.JumpAgain(.9f,4.f,true));
+    assert(!pursuit.JumpAgain(.9f,.3f,false));
+    assert(!pursuit.JumpAgain(.15f,.3f,true));
+    assert(pursuit.JumpAgain(.9f,.3f,true));
+    assert(!pursuit.JumpAgain(.9f,.3f,true));
+    assert(pursuit.TakeOff(2.2f,4.f,0.f,true));
+    assert(pursuit.TakeOff(3.5f,36.f,0.f,true));
+    chase.ResetRound();
+    assert(!pursuit.ascending && pursuit.nextJump==0.f);
     static_assert(Total==87,"Check roster slots");
     for (int a=0;a<Total;++a)
         for (int b=0;b<Total;++b)

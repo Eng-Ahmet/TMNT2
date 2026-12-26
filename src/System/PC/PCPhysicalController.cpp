@@ -321,6 +321,11 @@ void CPCKeyboardController::Update(void)
             }
             press(DIK_F,327);
         }
+        else if (scene==2 && TrainingQA::Jump() && !CConfigure::CheckArg("bossqa"))
+        {
+            if (CConfigure::CheckArg("ninjaqa")) { press(DIK_D,226); press(DIK_RIGHT,246); }
+            press(DIK_F,155); press(DIK_F,205); press(DIK_F,278); press(DIK_F,327);
+        }
         else if (scene==2)
         {
             if (!local) press(DIK_UP,105);
@@ -337,12 +342,22 @@ void CPCKeyboardController::Update(void)
         }
         if (!TrainingQA::Entities() && !TrainingQA::Catalog() && scene==4 && !run.returned && !TrainingQA::MapSweep() && !TrainingQA::Coop())
         {
-            if (local && !RemotePlay::Hosting()) { press(DIK_J,115,22); press(DIK_U,145); press(DIK_H,330); }
-            if (third) press(DIK_D,12,82);
-            press(DIK_F,181); press(DIK_F,195); press(DIK_F,209);
-            press(DIK_SPACE,266); press(DIK_F,278);
-            press(DIK_F5,385);
-            if (!CConfigure::CheckArg("raceqa")) press(DIK_ESCAPE,460);
+            if (TrainingQA::Jump())
+            {
+                if (!CConfigure::CheckArg("attackqa")) { press(DIK_F1,95); press(DIK_F1,114); }
+                press(DIK_SPACE,186); press(DIK_SPACE,204);
+                if (!CConfigure::CheckArg("crateqa")) press(DIK_SPACE,326);
+                press(DIK_ESCAPE,460);
+            }
+            else
+            {
+                if (local && !RemotePlay::Hosting()) { press(DIK_J,115,22); press(DIK_U,145); press(DIK_H,330); }
+                if (third) press(DIK_D,12,82);
+                press(DIK_F,181); press(DIK_F,195); press(DIK_F,209);
+                press(DIK_SPACE,266); press(DIK_F,278);
+                press(DIK_F5,385);
+                if (!CConfigure::CheckArg("raceqa")) press(DIK_ESCAPE,460);
+            }
         }
     }
     else if (SceneQA::Enabled() && !Lan::Lobby())

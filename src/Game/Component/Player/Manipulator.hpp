@@ -7,6 +7,7 @@
 
 
 class CPlayerCharacter;
+class CTrainingEntity;
 
 
 class CManipulator : public CGameObject
@@ -130,7 +131,7 @@ public:
     virtual void RunFlyawayBound(void);
     virtual void RunStatusDamage(void);
     virtual void RunPush(void);
-    void AnalyzeInputDevice(void);
+    void AnalyzeInputDevice(const CTrainingEntity* native=nullptr);
     void AnalyzeInputVector(RwV3d& rvInputVector, float& rfInputVectorLength);
     void SetSpecificAbilityFlag(void);
     void SetConfusionInput(void);

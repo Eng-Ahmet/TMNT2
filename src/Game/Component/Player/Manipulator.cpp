@@ -3,6 +3,7 @@
 #ifdef TARGET_PC
 #include "System/PC/PCPhysicalController.hpp"
 #include "System/PC/PCPhysicalControllerKey.hpp"
+#include "Game/System/Map/WorldMap.hpp"
 #endif
 #include "Manipulator.hpp"
 #include "ConcretePlayerCharacter/TrainingEntity.hpp"
@@ -633,7 +634,22 @@ void CManipulator::RunPush(void)
 };
 
 
-void CManipulator::AnalyzeInputDevice(void)
+#ifdef TARGET_PC
+// Look far enough ahead to jump a crate before the collision sphere stops
+// the run. A high wall blocks both rays. Do not repeatedly jump against it.
+static bool LowBarrier(const RwV3d& me,float dx,float dz,float distance2)
+{
+    if (distance2<.25f) return false;
+    const float fraction=Min(1.f,1.65f/Math::Sqrt(distance2));
+    RwV3d start={me.x,me.y+.42f,me.z};
+    RwV3d end={me.x+dx*fraction,start.y,me.z+dz*fraction};
+    if (!CWorldMap::CheckCollisionLine(&start,&end)) return false;
+    start.y=end.y=me.y+2.2f;
+    return !CWorldMap::CheckCollisionLine(&start,&end);
+}
+#endif
+
+void CManipulator::AnalyzeInputDevice(const CTrainingEntity* native)
 {
     ClearInput();
 
@@ -645,8 +661,12 @@ void CManipulator::AnalyzeInputDevice(void)
     {
         if (t.elapsed < 1.f || CGameProperty::GetPlayerNum() != 2) return;
         RwV3d me, target;
+        // Compare both characters at their feet. CGamePlayer::GetPosition
+        // returns a body center that varies with the rig and animation.
+        auto* player=CGameProperty::Player(0)->GetCurrentCharacter();
+        if (!player) return;
         m_pPlayerChr->GetPosition(&me);
-        CGameProperty::Player(0)->GetPosition(&target);
+        player->GetPosition(&target);
         const float dx = target.x-me.x, dz = target.z-me.z;
         const float dist2 = dx*dx + dz*dz;
         m_input.m_fDirection = Math::ATan2(dx,dz);
@@ -654,22 +674,58 @@ void CManipulator::AnalyzeInputDevice(void)
         // The two body spheres can stop a walk at about 1.35 units.
         // Begin a real attack before collision pushes the opponent away.
         const int mode=t.gauntlet?(t.wave>5?5:0):t.behavior;
-        if (mode==1 || mode==6) return;
         if (mode==3)
         {
             m_pPlayerChr->SetDirection(m_input.m_fDirection);
             m_input.m_guard=GUARD_ON;
             return;
         }
+        if (!Training::Pursuit::Mobile(mode)) return;
         const auto* enemy=Training::Entry(t.rival);
         const float reach=enemy && enemy->ranged?6.f:enemy && enemy->enemy==81?3.2f:1.55f;
+        const auto status=m_pPlayerChr->GetStatus();
+        const bool grounded=status==PLAYERTYPES::STATUS_IDLE || status==PLAYERTYPES::STATUS_WALK ||
+                            status==PLAYERTYPES::STATUS_RUN;
+        if (Training::Pursuit::CanJump(enemy))
+        {
+            const bool air=native ? native->Airborne() :
+                status==PLAYERTYPES::STATUS_JUMP || status==PLAYERTYPES::STATUS_JUMP_2ND ||
+                status==PLAYERTYPES::STATUS_AERIAL || status==PLAYERTYPES::STATUS_AERIAL_MOVE;
+            const float rise=target.y-me.y;
+            if (grounded && !air && (!native || native->ReadyForJump()))
+            {
+                t.pursuit.ascending=false;
+                const bool obstacle=!t.gauntlet && t.elapsed>=t.pursuit.nextJump &&
+                    (dist2>reach*reach || rise>=.62f) && LowBarrier(me,dx,dz,dist2);
+                if (t.pursuit.TakeOff(t.elapsed,dist2,rise,obstacle))
+                {
+                    if (dist2>.04f) m_pPlayerChr->SetDirection(m_input.m_fDirection);
+                    if (dist2>.81f) m_input.m_move=MOVE_RUN;
+                    m_input.m_jump=JUMP_ON;
+                    return;
+                }
+            }
+            if (air && !native && t.pursuit.JumpAgain(rise,m_pPlayerChr->GetVelocity().y,
+                                                       m_pPlayerChr->IsEnableJump2nd()))
+            {
+                if (dist2>.81f) m_input.m_move=MOVE_RUN;
+                m_input.m_jump=JUMP_ON;
+                return;
+            }
+            // Close on an elevated target even when already in weapon range.
+            // Holding attack on takeoff can cancel the jump or halt steering.
+            if (rise>=.62f || status==PLAYERTYPES::STATUS_JUMP_READY ||
+                (air && dist2>1.45f*1.45f))
+            {
+                if (dist2>.81f) m_input.m_move=MOVE_RUN;
+                return;
+            }
+        }
         if (dist2>reach*reach)
             m_input.m_move = dist2 > 5.f ? MOVE_RUN : MOVE_WALK;
         else
         {
-            const auto status = m_pPlayerChr->GetStatus();
-            if (status == PLAYERTYPES::STATUS_IDLE || status == PLAYERTYPES::STATUS_WALK ||
-                status == PLAYERTYPES::STATUS_RUN)
+            if (grounded)
                 m_pPlayerChr->SetDirection(m_input.m_fDirection);
             if (mode==2) return;
             if (t.attackDelay <= 0.f)

@@ -27,6 +27,12 @@ namespace TrainingQA
 #endif
     }
 
+    inline bool Jump()
+    {
+        static const bool test=Enabled() && CConfigure::CheckArg("jumpqa");
+        return test;
+    }
+
     inline bool RosterLan()
     {
         static const bool test=Enabled() && CConfigure::CheckArg("lanqa") && std::getenv("TMNT_QA_ROSTER");

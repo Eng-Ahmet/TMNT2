@@ -10,7 +10,7 @@ maps.png holds 68 arena previews in eight columns of 384 by 216 pixels. roster.p
 
 ## Where to start
 
-For a roster pick subtract 12 before computing the row and column. For a venue use its position in TrainingMaps.hpp. Tournament script IDs share the Battle Nexus geometry.
+For a roster pick subtract 12 before computing the row and column. TrainingArtwork clears opaque black connected to each tile edge during loading. Shadow costumes use values as low as 1, so preserve those pixels. For a venue use its position in TrainingMaps.hpp. Tournament script IDs share the Battle Nexus geometry.
 
 ## What to check
 

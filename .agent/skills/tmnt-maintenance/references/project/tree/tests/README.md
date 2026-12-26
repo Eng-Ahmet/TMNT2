@@ -31,8 +31,8 @@ The links open source files. Symbols are a selection of names found in the file.
 | [MaterialRouting.cpp](../../../../../../../tests/MaterialRouting.cpp) | 4,933 bytes |
 | [OfflineTextures.cpp](../../../../../../../tests/OfflineTextures.cpp) | 7,346 bytes |
 | [PCPad.cpp](../../../../../../../tests/PCPad.cpp) | 2,104 bytes |
-| [PortraitFrame.cpp](../../../../../../../tests/PortraitFrame.cpp) | 2,197 bytes |
+| [PortraitFrame.cpp](../../../../../../../tests/PortraitFrame.cpp) | 2,523 bytes |
 | [RingMatch.cpp](../../../../../../../tests/RingMatch.cpp) | 1,340 bytes |
 | [SetupNetwork.cs](../../../../../../../tests/SetupNetwork.cs) | `SetupNetwork` |
 | [SkinRouting.cpp](../../../../../../../tests/SkinRouting.cpp) | `std::getline` |
-| [Training.cpp](../../../../../../../tests/Training.cpp) | 5,299 bytes |
+| [Training.cpp](../../../../../../../tests/Training.cpp) | 6,240 bytes |

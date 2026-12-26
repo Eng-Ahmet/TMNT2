@@ -44,4 +44,4 @@ The links open source files. Symbols are a selection of names found in the file.
 | [lan.ps1](../../../../../../../scripts/lan.ps1) | `Get-ReleaseHash` · `Read-ReleaseInfo` · `Save-ReleaseAsset` |
 | [pack-full.ps1](../../../../../../../scripts/pack-full.ps1) | 4,934 bytes |
 | [pack-lan.ps1](../../../../../../../scripts/pack-lan.ps1) | 1,306 bytes |
-| [pack-online.ps1](../../../../../../../scripts/pack-online.ps1) | 6,860 bytes |
+| [pack-online.ps1](../../../../../../../scripts/pack-online.ps1) | 7,559 bytes |

@@ -21,7 +21,8 @@ if ($Mode -eq 'Pack') {
     Get-ChildItem -LiteralPath "${root}assets","${root}data\portraits" -Recurse -File | ForEach-Object {
         $name = $_.FullName.Substring($root.Length).Replace('\','/')
         # Versioned art is already in the executable. Keep recovery compatible.
-        if ($name -match $pattern -and $name -notmatch '^assets/(portraits|materials)/edition/') {
+        if ($name -match $pattern -and $name -notmatch '^assets/(portraits|materials)/edition/' -and
+            $name -ne 'assets/portraits/cards_turtles.png') {
             $files[$name] = $_.FullName
         }
     }

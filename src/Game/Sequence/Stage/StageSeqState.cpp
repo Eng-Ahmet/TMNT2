@@ -324,6 +324,37 @@ bool CPlayStageSeqState::OnMove(CStageBaseSequence* pSeq)
                 auto& t = Training::Current();
                 const float dt=CGameProperty::GetElapsedTime();
                 t.elapsed+=dt;
+                if (TrainingQA::Jump() && CGameProperty::GetPlayerNum()==2 && SceneQA::Frame()%4==0)
+                {
+                    auto* cpu=CGameProperty::Player(1)->GetCurrentCharacter();
+                    auto* human=CGameProperty::Player(0)->GetCurrentCharacter();
+                    if (human && cpu)
+                    {
+                        RwV3d player,other;
+                        if (SceneQA::Frame()==300 && CConfigure::CheckArg("crateqa") && !t.arena)
+                        {
+                            // Start the player on the Warehouse crate. Leave the entire
+                            // approach and ascent to the ordinary CPU and level collision.
+                            auto place=[](CPlayerCharacter* c,float z) {
+                                RwV3d p={3.5f,2.f,z};
+                                const float floor=CWorldMap::GetMapHeight(&p);
+                                if (floor==CWorldMap::INVALID_MAP_HEIGHT) return;
+                                p.y=floor+.01f;
+                                c->ResetVelocity();
+                                c->ResetAcceleration();
+                                c->ChangeStatus(PLAYERTYPES::STATUS_IDLE);
+                                c->SetPosition(&p);
+                            };
+                            place(human,-1.85f);
+                            place(cpu,2.25f);
+                        }
+                        human->GetPosition(&player);
+                        cpu->GetPosition(&other);
+                        OUTPUT("[JumpQA] frame=%d mode=%d p1=%.2f,%.2f,%.2f cpu=%.2f,%.2f,%.2f vy=%.2f motion=%s\n",
+                            SceneQA::Frame(),t.behavior,player.x,player.y,player.z,other.x,other.y,other.z,
+                            cpu->GetVelocity().y,cpu->GetMotionName());
+                    }
+                }
                 if (TrainingQA::Strikes()) { ExerciseTechniques();break; }
                 auto tap=CPCPhysicalController::MenuTrigger;
                 if (t.preview)

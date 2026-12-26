@@ -26,4 +26,4 @@ The links open source files. Symbols are a selection of names found in the file.
 
 | File | Symbols, dimensions or size |
 | --- | --- |
-| [windows-release.yml](../../../../../../../../.github/workflows/windows-release.yml) | 5,494 bytes |
+| [windows-release.yml](../../../../../../../../.github/workflows/windows-release.yml) | 5,655 bytes |

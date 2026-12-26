@@ -58,92 +58,51 @@ def resize(src, w, h):
     data[:,:,:3] /= np.maximum(data[:,:,3:],.0001)
     return data
 
-def rollmax(a, r):
-    # All subjects are padded before outlining.
-    return np.maximum.reduce([np.roll(np.roll(a,x,1),y,0)
-        for x in range(-r,r+1) for y in range(-r,r+1) if x*x+y*y<=r*r])
-
-def over(dst, rgb, a):
-    alpha = np.asarray(a)[:,:,None]
-    tail = dst[:,:,3:] * (1-alpha)
-    dst[:,:,3:] = alpha + tail
-    dst[:,:,:3] = (rgb*alpha+dst[:,:,:3]*tail)/np.maximum(dst[:,:,3:],.0001)
+# The menu supplies the bamboo frame, color and drop shadow. Pack only the
+# straight-alpha figures here. All five sheets have square texels.
+sources = root/'assets'/'portraits'
+sheets = [('turtles',('leonardo','raphael','michelangelo','donatello')),
+          ('slashuur_casey',('slashuur','casey')), ('karai_splinter',('karai','splinter')),
+          ('shredder_usagi',('shredder','usagi')), ('elite_guard_hun',('elite-guard','hun'))]
+paths = []
+for sheet,names in sheets:
+    atlas = pixels(sources/('cards_'+sheet+'.png'))
+    # Find transparent gutters near each cell boundary. Shredder's cape
+    # extends past the midpoint of the two-figure source.
+    stops = [0]
+    stride = atlas.shape[1]/len(names)
+    column = atlas[:,:,3].max(axis=0)
+    for k in range(1,len(names)):
+        clear = np.flatnonzero(column<.05)
+        edge = clear[np.argmin(abs(clear-k*stride))]
+        assert abs(edge-k*stride)<stride*.16, 'No clear gutter for '+sheet
+        stops.append(edge)
+    stops.append(atlas.shape[1])
+    for cell,slug in enumerate(names):
+        i = len(paths)
+        art = atlas[:,stops[cell]:stops[cell+1]]
+        ay,ax = np.where(art[:,:,3]>.3)
+        art = art[max(0,ay.min()-1):ay.max()+2,max(0,ax.min()-1):ax.max()+2]
+        scale = min(474/art.shape[1],830/art.shape[0])
+        w,h = round(art.shape[1]*scale),round(art.shape[0]*scale)
+        pose = np.zeros((896,512,4),np.float32)
+        px,py = (512-w)//2,896-33-h
+        pose[py:py+h,px:px+w] = resize(art,w,h)
+        assert pose[:8,:,3].max()==0 and pose[-8:,:,3].max()==0
+        assert np.mean(pose[:,:,3]) < .66, 'Unexpected backdrop'
+        name = f'{i:02d}-{slug}.png'
+        save(work/'Portraits'/name,pose)
+        paths.append(name)
+        print(name,w,h,round(float(np.mean(pose[:,:,3])),3),flush=True)
+assert len(paths)==12
+if '--portraits-only' in sys.argv:
+    sys.exit(0)
 
 actors = rows('Characters')
 images = rows('Textures')
 models = rows('Models')
 packs = rows('Packages')
-palette = ['4ba5ff','ff454a','ff912a','b580ff','ec5852','f5a647','e76e94','e3ac68','ed5267','78c5f6','ea4c3b','ffbf61']
-# The legacy database uses non-square texels. The workshop already stores the
-# exact cell for each selection. Full-body positions are independent of pose.
-paths = []
 y,x = np.mgrid[0:896,0:512].astype('f')
-for i, actor in enumerate(actors[:12]):
-    art = pixels(library / actor['preview'])
-    if i < 4:
-        rgb = art[:,:,:3]
-        low, high = rgb.min(axis=2), rgb.max(axis=2)
-        ey,ex = [(25,58),(41,40),(26,52),(25,53)][i]
-        yy,xx=np.indices(low.shape)
-        paper = np.clip((low-.17)/.68,0,1)
-        paper[(abs(xx-ex)<8)&(abs(yy-ey)<5)&(high-low<.27)] = 0
-        paper[(yy>art.shape[0]*.85)&(high-low<.035)&(low>.24)] = 1
-        art[:,:,3] *= (1-paper)
-        rgb[:] = np.clip((rgb-paper[:,:,None])/np.maximum(.01,1-paper[:,:,None]),0,1)
-        rgb[:] += .65*rgb*(1-rgb)
-    ay,ax = np.where(art[:,:,3]>.3)
-    art = art[ay.min():ay.max()+1,ax.min():ax.max()+1]
-    aspect = art.shape[1]/art.shape[0] * (640/524 if i < 4 else 1)
-    h = min(830,round(474/aspect))
-    w = round(h*aspect)
-    pose = np.zeros((896,512,4),np.float32)
-    px, py = (512-w)//2, (896-h)//2
-    figure=resize(art,w,h)
-    if i < 4:
-        # Match the face landmarks used in SelectionArt::DetailFace. The
-        # selection sheets have sharper expressions than the database cells.
-        spec=[(46.3,9.5,27,27.5,42.6,13.4,68.5,55),(26.3,24,26.8,33,40.1,6.2,58.4,60),
-              (37,10,26.6,32,54,6.6,64,59.7),(39.5,9.5,26.5,32,54,3.2,59.6,58.5)][i]
-        left,top,fw,fh,sx,sy,sw,sh=spec
-        key='chsel_chara_'+['leo','rap','mic','don'][i]
-        detail=pixels(library/next(r['uniqueImage'] for r in images if r['name']==key))
-        iy,ix=np.indices((h,w))
-        u=((ix+.5)*art.shape[1]/w+ax.min()-left)/fw
-        v=((iy+.5)*art.shape[0]/h+ay.min()-top)/fh
-        p=detail[np.clip((sy+v*sh).astype(int),0,255),np.clip((sx+u*sw).astype(int),0,127)]
-        edge=np.minimum.reduce([u,v,1-u,1-v])
-        rim=(p[:,:,:3].min(axis=2)>.34)&((v<.27)|((v<.58)&(u>.77))|(u<.095))
-        weight=(np.clip((edge-.04)*9,0,1)*p[:,:,3]*(~rim))[:,:,None]
-        figure[:,:,:3]+=weight*(np.clip(1.07*p[:,:,:3],0,1)-figure[:,:,:3])
-        # Restore the outlines after scaling the small source cells.
-        colour=figure[:,:,:3]
-        blur=sum(np.roll(colour,j,axis) for j in (-2,2) for axis in (0,1))*.25
-        colour[:]=np.clip(colour+.85*(colour-blur),0,1)
-    pose[py:py+h,px:px+w]=figure
-    alpha=pose[:,:,3]
-    accent = np.array(list(bytes.fromhex(palette[i])),np.float32)/255
-    board=np.zeros_like(pose)
-    frame=(x>31)&(x<481)&(y>75)&(y<830)&(x+y>191)&(x+y<1220)
-    ink=np.array([.032,.053,.085],dtype='f')
-    light=np.clip(1-((x-217)/345)**2-((y-292)/593)**2,0,1)
-    screen=((x%10-5)**2+(y%10-5)**2 < 5) & (x+y*.6>410)
-    over(board,ink+(.07+.23*light+.065*screen)[:,:,None]*accent, frame*.93)
-    slash=(y+x*.46)
-    over(board,accent,frame*((slash>337)&(slash<383))*.44)
-    over(board,accent,frame*((slash>391)&(slash<399))*.72)
-    over(board,accent,frame*((x<=36)|(x>=476))*.85)
-    over(board,accent,rollmax(alpha,7)*.9)
-    over(board,ink,rollmax(alpha,5))
-    # A single ink and highlight response for every card.
-    rgb = pose[:,:,:3]
-    value = rgb @ np.array([.24,.66,.10],dtype='f')
-    shade = (.94+.10*value)[:,:,None]
-    over(board,np.clip(rgb*shade+ink*.24,0,1),alpha)
-    assert board[:8,:,3].max()==0 and board[-8:,:,3].max()==0
-    name = f'{i:02d}-'+actor['name'].lower().replace(' ','-')+'.png'
-    save(work/'Portraits'/name,board)
-    paths.append(name)
-print('Studio cards', paths,flush=True)
 
 # RenderWare retains its original UVs. Enhance the existing five sheets inside
 # each 627x627 quadrant, with a quiet seam guard and controlled microcontrast.

@@ -6,15 +6,15 @@
 
 ## Responsibility
 
-Four database sheets supply the turtles. Four paired cards hold the other eight selection portraits. Standalone source images also exist for expansion characters.
+Windows uses the four full-body figures in `cards_turtles.png` and four paired sheets for the other eight portraits. The database cells and standalone expansion images remain available for the legacy paths.
 
 ## Where to start
 
-SelectionArt maps the slot to a file. PortraitFrame supplies the display rectangle and aspect treatment. Start with the original sheet even when a cropped workshop preview is convenient.
+The [studio workflow](../../../../../../../../.agent/rules/visual-style.md) packs the five sheets into twelve transparent figures. SelectionArt maps the slot to an embedded PNG. PortraitFrame supplies the display rectangle and handles screen aspect.
 
 ## What to check
 
-Visit all twelve selections. Check each half of a shared card and the top and bottom of the silhouette at more than one display aspect ratio.
+Visit all twelve selections. Check each figure from its mask or head down to its feet. The underlying menu color should be visible around the silhouette without a second panel.
 
 <!-- DIRECTORY INDEX -->
 
@@ -38,6 +38,7 @@ The links open source files. Symbols are a selection of names found in the file.
 | [cards_karai_splinter.png](../../../../../../../../assets/portraits/cards_karai_splinter.png) | 1254 × 1254 px |
 | [cards_shredder_usagi.png](../../../../../../../../assets/portraits/cards_shredder_usagi.png) | 1254 × 1254 px |
 | [cards_slashuur_casey.png](../../../../../../../../assets/portraits/cards_slashuur_casey.png) | 1254 × 1254 px |
+| [cards_turtles.png](../../../../../../../../assets/portraits/cards_turtles.png) | 2172 × 724 px |
 | [elite_guard.png](../../../../../../../../assets/portraits/elite_guard.png) | 864 × 1152 px |
 | [hun.png](../../../../../../../../assets/portraits/hun.png) | 756 × 1344 px |
 | [shredder.png](../../../../../../../../assets/portraits/shredder.png) | 756 × 1344 px |

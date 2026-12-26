@@ -9,6 +9,14 @@ int main()
     int total=0;
     const int screens[][2]={{640,480},{1024,768},{1280,1024},{1280,720},{1920,1080},
                              {2560,1440},{2560,1080},{3440,1440},{3840,2160}};
+    for (auto& s:screens)
+    {
+        const float sx=s[0]/640.f,sy=s[1]/480.f;
+        const auto b=TrainingFit(sx,sy);
+        assert(b.width<=81.001f && b.height<=211.001f && b.y==0.f);
+        assert(std::fabs(b.width*sx/(b.height*sy)-512.f/896.f)<.0001f);
+        assert(b.u0==0 && b.u1==1 && b.v0==0 && b.v1==1);
+    }
     for (unsigned mask=0;mask<16;++mask)
     {
       float edge=-275.f;

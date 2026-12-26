@@ -78,4 +78,12 @@ namespace PortraitFrame
                 float(art.right)/art.width,float(art.bottom)/art.height,
                 ratio*h,h,top+h*.5f};
     }
+    // Training puts the label below the bamboo frame. Center the unframed
+    // figures in that space and allow for their transparent guard pixels.
+    constexpr Layout TrainingFit(float sx,float sy)
+    {
+        const float ratio=512.f*sy/(896.f*sx);
+        const float h=81.f/ratio<211.f ? 81.f/ratio : 211.f;
+        return {0.f,0.f,1.f,1.f,ratio*h,h,0.f};
+    }
 }

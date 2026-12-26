@@ -92,7 +92,7 @@ The links open source files. Symbols are a selection of names found in the file.
 | [StageID.hpp](../../../../../../../../../../src/Game/Component/GameMain/StageID.hpp) | `STAGEID` · `VALUE` |
 | [StageInfo.cpp](../../../../../../../../../../src/Game/Component/GameMain/StageInfo.cpp) | `CStageInfo::GetFileID` · `CStageInfo::GetMapID` · `CStageInfo::GetBgmNo` |
 | [StageInfo.hpp](../../../../../../../../../../src/Game/Component/GameMain/StageInfo.hpp) | `CStageInfo` · `CAMERAUPDATE` · `IMPLEMENT` |
-| [Training.hpp](../../../../../../../../../../src/Game/Component/GameMain/Training.hpp) | `Training` · `Step` · `Session` |
+| [Training.hpp](../../../../../../../../../../src/Game/Component/GameMain/Training.hpp) | `Training` · `Step` · `Pursuit` |
 | [TrainingArtwork.hpp](../../../../../../../../../../src/Game/Component/GameMain/TrainingArtwork.hpp) | `Training` |
 | [TrainingCourt.inl](../../../../../../../../../../src/Game/Component/GameMain/TrainingCourt.inl) | `Training` · `Court` · `Mesh` |
 | [TrainingHUD.inl](../../../../../../../../../../src/Game/Component/GameMain/TrainingHUD.inl) | `Training` |

@@ -30,6 +30,8 @@ private:
     void NextPhase();
 public:
     bool Busy() const { return recovery>0; }
+    bool Airborne() const { return airborne; }
+    bool ReadyForJump() const { return initialized && !airborne && recovery<=0 && stagger<=0 && pending<0; }
 private:
     float splitCooldown=0;
     bool splitting=false;

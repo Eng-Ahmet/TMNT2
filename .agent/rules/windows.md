@@ -68,6 +68,18 @@ Check `tmnt2_debug.log` and `training-*.bmp` in the test directory before the ne
 
 The legacy automated replay exits through the title. In ordinary play, Esc returns to the training setup. Append `-catalogqa` to the isolated replay to inspect duplicate rejection, practice tools, a forced knockout and return to setup. Add `-viewerqa` for the motion viewer and `-heroqa` for the original fighter path. Use `-catalogqa -waveqa` for the isolated campaign gate and simulated 12-round challenge. The wave replay uses temporary progress and scripted KOs.
 
+### CPU jumps and portrait replay
+
+Append these switches to the isolated Training command above. Keep one log and capture directory per run. The switches require the existing `UltraAudit/game` path guard.
+
+| Additional switches | Expected evidence |
+| --- | --- |
+| `-jumpqa -crateqa` | Select Leonardo and Raphael. Check the four transparent figures in `training-2-0268.bmp`. In Follow mode the CPU should stay grounded until the player jumps, follow a double jump and then climb the Warehouse crate. |
+| `-jumpqa -crateqa -ninjaqa` | Inspect the sword ninja and the thumbnail row. Check for an unbroken silhouette and no black rectangle. The native rig should reach the crate using its own jump. |
+| `-jumpqa -crateqa -bossqa -attackqa` | Shredder faces Hun in Attack mode. Check airborne attacks and the actual player hit log. |
+
+Read the `[JumpQA]` lines to compare foot positions and vertical speed. At frame 300 the crate fixture places the player on the Warehouse crate and the CPU on the floor 4.1 units away. The fixture issues no CPU inputs. Inspect subsequent motion, height, contact and landing separately. Compare the save digest before and after each run. Run `-localqa` separately to check human control.
+
 For a [full actor sweep](../../scripts/qa/entity-sweep.mjs), stage a disposable copy per worker under `build/roster-worker1/UltraAudit/game` through `build/roster-worker3/UltraAudit/game`. Name each test executable `TMNT_Roster.exe`. Use the same binary for every worker. Run from the repository root in PowerShell.
 
 ```powershell

@@ -11,6 +11,32 @@ namespace Training
     constexpr int MaxHP = 1000;
     enum Step { Off, Fighter, Control, Rival, Arena, Playing, Racing };
 
+    // Use the ordinary jump button. The controller still owns windup,
+    // takeoff, air steering, second-jump eligibility and collision.
+    struct Pursuit
+    {
+        float nextJump=0.f;
+        bool ascending=false;
+        static bool Mobile(int mode) { return mode==0 || mode==2 || mode==4 || mode==5; }
+        static bool CanJump(const Entity* e)
+        {
+            return !e || (!e->rooted && (e->flying || *e->jump));
+        }
+        bool TakeOff(float now,float distance2,float rise,bool obstacle)
+        {
+            if (now<nextJump || (!obstacle && (distance2>3.7f*3.7f || rise<.62f))) return false;
+            nextJump=now+1.05f;
+            ascending=true;
+            return true;
+        }
+        bool JumpAgain(float rise,float speedY,bool enabled)
+        {
+            if (!ascending || !enabled || rise<.55f || speedY>1.3f || speedY< -1.6f) return false;
+            ascending=false;
+            return true;
+        }
+    };
+
     struct Session
     {
         Step step = Off;
@@ -174,6 +200,7 @@ namespace Training
         int hits[2] = {};
         float elapsed = 0.f;
         float attackDelay = 0.f;
+        Pursuit pursuit;
         bool Finished() const { return hp[0] == 0 || hp[1] == 0; }
         void ResetRound()
         {
@@ -185,6 +212,7 @@ namespace Training
             hp[0] = hp[1] = MaxHP;
             hits[0] = hits[1] = 0;
             elapsed = attackDelay = 0.f;
+            pursuit = Pursuit{};
         }
         bool Active() const { return step == Playing; }
         bool Selecting() const { return step >= Fighter && step <= Arena; }

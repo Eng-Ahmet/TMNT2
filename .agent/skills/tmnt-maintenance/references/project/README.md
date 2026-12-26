@@ -2,7 +2,7 @@
 
 [Project home](../../../../../README.md) · [Agent instructions](../../../../../AGENTS.md) · [Future plans](roadmap/README.md) · [Local asset guide](../../../../rules/asset-workshop.md)
 
-This handbook mirrors the source tree. Its 136 directory chapters explain ownership, entry points and checks. The file indexes cover 2,198 project files outside this handbook. Ignored builds, retail archives, local artwork and saves have separate location notes.
+This handbook mirrors the source tree. Its 136 directory chapters explain ownership, entry points and checks. The file indexes cover 2,199 project files outside this handbook. Ignored builds, retail archives, local artwork and saves have separate location notes.
 
 ## Start with a task
 

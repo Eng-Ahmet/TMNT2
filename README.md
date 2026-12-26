@@ -58,7 +58,13 @@ The downloadable data has empty movie volumes and lacks optional music and voice
 - **Multiplayer** discovers rooms on the same LAN or Wi-Fi. Each PC needs a full matching installation and renders locally. Up to four players can join story sessions. Press **Tab** to inspect the connection and checkpoint status.
 - **Coin races** use collected medals to decide the result. A shared top score is a tie. See the [room and control guide](.agent/rules/lan.md).
 
-## Windows v1.0.6
+## Windows v1.0.7
+
+The four turtles have new full-body artwork. The twelve main portraits now use the menu background directly. Training removes the black boxes around 75 additional characters. In mobile CPU modes, opponents can jump toward higher ground, follow airborne players and use a second jump when their move set allows it.
+
+Close the game on both PCs and reopen it while online to receive the same update. A new installation only needs [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe).
+
+تضم النسخة رسومات جديدة للسلاحف الأربع وخلفيات شفافة للشخصيات. يستطيع خصم التدريب القفز نحو اللاعب وملاحقته إلى الأماكن المرتفعة بحسب قدرات الشخصية. للحصول على التحديث، أغلق اللعبة على الجهازين ثم شغّلها مجددًا مع الاتصال بالإنترنت.
 
 The game opens borderless on the display under the pointer. Run `TMNT2.exe --safe` to keep fullscreen with extra texture detail, sharpening and multisampling disabled. Windows paths and shortcuts support mixed scripts. This build is unsigned. If Windows blocks the publisher, keep security protections enabled and wait for a trusted signed build.
 

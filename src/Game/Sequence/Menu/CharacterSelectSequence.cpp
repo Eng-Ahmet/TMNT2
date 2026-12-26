@@ -552,15 +552,17 @@ void CPlayerSelectWorkPool::Draw(void)
             CGameFont::SetRGBA(255, gold ? 219 : 255, gold ? 63 : 255, 255);
             CGameFont::Show(str, x-width/2, y);
         };
-        auto banner = [&](float y, float height)
+        auto banner = [&](float y, float height, bool reverse=false)
         {
             m_sprite.ResetUV();
+            if (reverse) m_sprite.SetUV(1.f,0.f,0.f,1.f);
             m_sprite.SetTexture(m_pTextureWindow);
             m_sprite.SetOffset(.5f,.5f);
             m_sprite.SetRGBA(255,255,255,255);
             m_sprite.Move(0,y);
             m_sprite.Resize(CSprite::m_fVirtualScreenW,height);
             m_sprite.Draw();
+            m_sprite.ResetUV();
         };
         auto card=[&](int id,float x,float y,float width,float height,bool selected)
         {
@@ -568,20 +570,26 @@ void CPlayerSelectWorkPool::Draw(void)
             if (tile<0 || tile>=Training::EntityCount) return;
             m_sprite.SetOffset(.5f,.5f);
             m_sprite.ResetUV();
-            m_sprite.SetTexture(m_pTextureWindow);
-            m_sprite.Move(x,y);
-            m_sprite.SetRGBA(255,selected?225:255,selected?93:255,255);
-            m_sprite.Resize(width+9,height+9);
-            m_sprite.Draw();
             if (m_entitySheet)
             {
+                // Share the menu backdrop and preserve the model's aspect.
+                const float sx=float(CScreen::Width())/CSprite::m_fVirtualScreenW;
+                const float sy=float(CScreen::Height())/CSprite::m_fVirtualScreenH;
+                const float ratio=(382.f/446.f)*sy/sx;
+                const float h=Min(height,width/ratio);
                 const float u=float((tile%10)*384),v=float((tile/10)*448);
                 m_sprite.SetTexture(m_entitySheet);
                 m_sprite.SetUV((u+1)/3840,(v+1)/3584,(u+383)/3840,(v+447)/3584);
+                m_sprite.Resize(h*ratio,h);
+                m_sprite.SetRGBA(3,12,25,142);
+                m_sprite.Move(x+.85f*sy/sx,y+1.4f);
+                m_sprite.Draw();
                 m_sprite.SetRGBA(255,255,255,255);
-                m_sprite.Resize(width,height);
+                m_sprite.Move(x,y);
                 m_sprite.Draw();
                 m_sprite.ResetUV();
+                if (selected && width<=52.f)
+                    text(">",x-width*.5f+2.f,y,13,9,true);
             }
             else text(Training::Name(id),x,y,15,width,false);
         };
@@ -628,7 +636,7 @@ void CPlayerSelectWorkPool::Draw(void)
             int rank=0,total=0;
             for (int id=Training::FighterCount;id<Training::Total;++id)
                 if (t.Filtered(id)) {++total;if (id==cursor) rank=total;}
-            banner(-15,216);
+            banner(12,346,true);
             card(cursor,-149,-17,168,196,true);
             char line[116];
             std::snprintf(line,sizeof(line),"%s    /    %02d OF %02d",Training::Group(t.group),rank,total);
@@ -649,7 +657,7 @@ void CPlayerSelectWorkPool::Draw(void)
             if (radius) copy.Browse(-radius);
             for (int i=-radius;i<=radius;++i)
             {
-                card(copy.Cursor(),i*57.f,126,i?44.f:52.f,i?51.f:61.f,!i);
+                card(copy.Cursor(),i*57.f,116,i?44.f:52.f,i?51.f:61.f,!i);
                 copy.Browse(1);
             }
         }
@@ -660,9 +668,15 @@ void CPlayerSelectWorkPool::Draw(void)
             const int id = picking ? cursor/4*4+i : (i==0 ? t.fighter : t.rival);
             if (Training::Entry(id))
             {
-                const float x=i?223.f:-223.f;
-                card(id,x,-4,148,174,false);
-                text(Training::Name(id),x,112,17,150,true);
+                auto& info=m_aPlayerInfo[i];
+                info.m_state=PLAYERINFO::STATE_ACTIVE;
+                info.m_iCursor=info.m_iCursorDisplay=i;
+                info.m_iPage=0;
+                m_panels[i]=PortraitFrame::Column(15,i);
+                DrawBg(i,false);
+                card(id,m_panels[i].Center(),0,82,191,false);
+                DrawWaku(i);
+                text(Training::Name(id),m_panels[i].x,148,17,118,true);
                 continue;
             }
             auto& info = m_aPlayerInfo[i];
@@ -950,7 +964,10 @@ void CPlayerSelectWorkPool::DrawChr(int32 iPlayerNo)
 #endif
         const auto& art=full ? selected :
                         custom>=0 && !external ? PortraitFrame::fallback[custom] : PortraitFrame::roster[id];
-        const auto box=PortraitFrame::Fit(art,sx,sy,panel.scale);
+        auto box=PortraitFrame::Fit(art,sx,sy,panel.scale);
+#ifdef TARGET_PC
+        if (full && Training::Current().Selecting()) box=PortraitFrame::TrainingFit(sx,sy);
+#endif
         m_sprite.SetUV(box.u0,box.v0,box.u1,box.v1);
         m_sprite.Resize(box.width,box.height);
         // Offset in output pixels so the shadow follows the same trimmed UVs.

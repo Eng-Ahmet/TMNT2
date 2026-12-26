@@ -8,16 +8,16 @@ Use this reference for new Windows selection cards and material adjustments. The
 | --- | --- |
 | Canvas | 512 × 896, RGBA PNG, straight alpha, sRGB artwork, transparent outer margin |
 | Subject | One full figure, original anatomy and equipment, readable face and feet, no baked label |
-| Framing | Center the visible silhouette. Fit within 474 × 830 without stretching. Correct the database texel aspect once. |
-| Linework | Strong dark ink with a single narrow edge accent. Hard-edged cel shadows and restrained highlights. |
-| Background | Cut corners, deep navy ink, two diagonal accents, restrained halftone and vertical edge marks |
-| Color | Use the assigned signature color for the trim. Keep local costume colors and skin markings. |
+| Framing | Center the visible silhouette horizontally. Fit within 474 × 830 without stretching. Align feet 33 pixels above the lower edge. |
+| Linework | Tapered dark contours, crisp cel shadows and restrained highlights |
+| Background | Fully transparent around the character. The menu draws the bamboo, colored backdrop and shadow once. Keep panels, stripes, halftone, keylines and glows out of the PNG. |
+| Color | Use the character's signature mask, costume colors and skin markings. |
 | Lighting | Consistent upper-side light and a restrained highlight response. Preserve the source expression. |
 | Naming | Two-digit player slot followed by a lowercase English slug. Keep stable source IDs separate from the display name. |
 
-The reusable brief for a new drawing is a full-body three-quarter view on transparent paper, a compact readable silhouette, the original outfit and equipment, tapered ink and clear two- or three-step shadows. Keep the head, feet, visible hands, tail and weapons inside the safe area. Supply the figure without text, decorative panels or shadows on a floor. The studio template applies the border, background and accent after the art is approved.
+For a new drawing, use a full-body three-quarter view with a compact silhouette, the original outfit and equipment, tapered ink and two or three distinct shadow tones. Keep the head, feet, hands, tail and weapons inside the safe area. Use a straight-alpha background without text, decorative panels or ground shadows. Leave a fully transparent gutter between adjacent figures.
 
-The current set is a coordinated presentation of source drawings. The first four use smaller database cells and face details from the original selection dictionary. Paired card sources supply the other eight. Do not equate equal canvas size with equal source detail. Original images and separate gallery captures remain available in the workshop.
+The [four-figure source](../../assets/portraits/cards_turtles.png) was redrawn from the supplied selection screenshot in Leonardo, Raphael, Michelangelo and Donatello order. The other eight use the existing two-figure sources. The Blender exporter finds the transparent gutters and resamples premultiplied colors before saving straight alpha. Run the command below with `--portraits-only` after the output directory to pack just the twelve portraits. Compare the rendered CPU fighter screen against the artwork. Keep the v1.0.6 workshop snapshot available for comparison.
 
 ## Materials and package changes
 
@@ -27,7 +27,7 @@ The package table contains source SHA-256 values, region offsets, counts and cur
 
 ## Reproduce and inspect
 
-1. Use the [local workshop](asset-workshop.md). Preserve its verified original files. The Blender exporter needs the original selection cells, DFF records, texture tables and matching source LPACs.
+1. For portraits, use the five transparent source sheets in [assets/portraits](../../assets/portraits/). A full export also needs the [local workshop](asset-workshop.md) with its DFF records, texture tables and matching source LPACs. Preserve its verified original files.
 2. Run the following in PowerShell from the project root using the installed Blender executable and a fresh output directory.
 
 ```powershell
@@ -37,5 +37,7 @@ The package table contains source SHA-256 values, region offsets, counts and cur
 3. Inspect Portraits, Materials, LPAC/Changes.csv and Blender/Character-Study.blend in that directory. The study contains the largest geometry of each main clump in bind space, source UVs and its first matched texture. It is an inspection scene. Keep original bone weights, attachments, extra submeshes and animation data in the DFF and LPAC sources.
 4. Review the selection and gameplay captures before promoting new files. The Windows resource script references the edition subfolders. Keep the resource IDs, filenames and slot order synchronized. Reconfigure CMake after adding sources and rebuild Windows Release. The hosted base image ZIP retains its existing digest.
 5. Run `node scripts/qa/edition.cjs` to check the compiled resources. On this audited PC, `node scripts/qa/edition.cjs --local` additionally checks the versioned LPAC output under `AssetWorkshop/07-Edition-v1.0.6/LPAC` byte for byte. Run the portrait layout test and an isolated selection replay. Verify a normal scene and a Training scene, including the LPAC load messages.
+
+The additional 75 Training entries use a separate roster sheet. The loader removes only pure black connected to each cell border, leaving enclosed ink and dark shadow costumes intact. Inspect the [Training replays](windows.md#cpu-jumps-and-portrait-replay) before replacing this sheet or changing the menu. Keep the map sheet independent.
 
 For the next material pass, record the affected region, source hash, unchanged alpha, before and after frames, and any unverified mesh or lighting conditions.

@@ -39,8 +39,9 @@ namespace
         NativeControl(CPlayerCharacter* c,int pad):CManipulator(c->GetName(),c,pad){}
         void Run() override
         {
-            AnalyzeInputDevice();
-            static_cast<CTrainingEntity*>(m_pPlayerChr)->Control(int(m_input.m_move),m_input.m_fDirection,
+            auto* actor=static_cast<CTrainingEntity*>(m_pPlayerChr);
+            AnalyzeInputDevice(actor);
+            actor->Control(int(m_input.m_move),m_input.m_fDirection,
                 m_input.m_knife==KNIFE_ON ? 3 : int(m_input.m_attack),m_input.m_guard==GUARD_ON,
                 m_input.m_jump==JUMP_ON,m_input.m_dash==DASH_ON);
         }

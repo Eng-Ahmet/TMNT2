@@ -34,7 +34,7 @@ The links open source files. Symbols are a selection of names found in the file.
 | --- | --- |
 | [CarryConfig.hpp](../../../../../../../../../../src/Game/Component/Player/CarryConfig.hpp) | `CarryConfig` · `ENTRY` |
 | [Manipulator.cpp](../../../../../../../../../../src/Game/Component/Player/Manipulator.cpp) | `CManipulator::New` · `CManipulator::Delete` · `CManipulator::~CManipulator` |
-| [Manipulator.hpp](../../../../../../../../../../src/Game/Component/Player/Manipulator.hpp) | `CPlayerCharacter` · `CManipulator` · `MOVE` |
+| [Manipulator.hpp](../../../../../../../../../../src/Game/Component/Player/Manipulator.hpp) | `CPlayerCharacter` · `CTrainingEntity` · `CManipulator` |
 | [Player.cpp](../../../../../../../../../../src/Game/Component/Player/Player.cpp) | `CPlayer::New` · `CPlayer::Delete` · `CPlayer::~CPlayer` |
 | [Player.hpp](../../../../../../../../../../src/Game/Component/Player/Player.hpp) | `CPlayerCharacter` · `CManipulator` · `CPlayer` |
 | [PlayerCharacter.cpp](../../../../../../../../../../src/Game/Component/Player/PlayerCharacter.cpp) | `CPlayerCharacter::New` · `CPlayerCharacter::Delete` · `CGameData::Option` |
