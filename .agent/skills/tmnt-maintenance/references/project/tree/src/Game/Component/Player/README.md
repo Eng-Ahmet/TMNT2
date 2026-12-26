@@ -16,6 +16,8 @@ Trace one command from Manipulator to the active status and motion request. For 
 
 Compare a basic attack, a missed attack, guard and landing. With a borrowed rig, ensure a looping fallback animation cannot trap the actor in an action.
 
+For Training pursuit, compare both characters at their feet. The body center depends on the actor and can cause jumps on flat ground. Check Follow and Attack on a Warehouse crate, then confirm that Idle, Defend and Dummy stay stationary. Native Training entities must respect their own jump and recovery rules.
+
 <!-- DIRECTORY INDEX -->
 
 [Parent chapter](../README.md) · [Source directory](../../../../../../../../../../src/Game/Component/Player)

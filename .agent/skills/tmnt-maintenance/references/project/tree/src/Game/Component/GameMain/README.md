@@ -12,6 +12,8 @@ GameLoader, stage tables and actor containers coordinate a running scene. Traini
 
 Trace Fighter, Control, Rival and Arena into Playing or Racing. Match EntityCatalog and TrainingMaps against the artwork, then inspect TrainingProgress for campaign-based awards.
 
+Training::Pursuit tracks the jump cooldown and second-jump window for each round. The roster loader clears edge-connected black pixels in each of the 75 actor cells while preserving dark costumes. Map previews use a separate path without this step.
+
 ## What to check
 
 Choose a player, opponent and arena in order. Check duplicate-family rejection, a race objective, a return to the menu and an unchanged campaign save.

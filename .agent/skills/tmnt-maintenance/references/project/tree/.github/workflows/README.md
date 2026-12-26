@@ -16,6 +16,8 @@ Follow windows-release.yml from checkout and dependency preparation through pack
 
 Check that a pull request cannot publish a release and that each expected file has a producer and consumer. Inspect signing requirements without printing secrets.
 
+The tag job publishes Setup.exe, TMNT2-Update.zip and SHA256SUMS.txt. Confirm that GitHub marks the version as the latest stable release, that the installer file version matches the tag and that the downloaded files match the recorded hashes. The startup updater consumes the ZIP directly. Installed clients do not need to download Setup.exe again.
+
 <!-- DIRECTORY INDEX -->
 
 [Parent chapter](../README.md) · [Source directory](../../../../../../../../.github/workflows)

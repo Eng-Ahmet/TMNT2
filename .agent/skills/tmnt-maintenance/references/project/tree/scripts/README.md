@@ -12,9 +12,13 @@ The root scripts prepare network programs, package portable or online builds and
 
 Choose pack-online.ps1 for the internet installer, pack-full.ps1 for the local portable payload and pack-lan.ps1 for the network package. Inspect the input list before execution.
 
+On a stable tag, pack-online.ps1 reads GITHUB_REF and compiles the tag into the Windows file version of Setup.exe. For example, v1.0.7 produces 1.0.7.0. This property identifies the installer. The launcher uses the latest stable GitHub release and the update ZIP digest to decide which game build to activate.
+
 ## What to check
 
 Use a fresh output directory. Compare staged executables with their build outputs and ensure that private saves and workshop copies cannot enter an update.
+
+After publication, test a new installation and an upgrade from the previous release in separate directories. Match all nine code files against the published ZIP. Check that the upgraded save is unchanged and that a second launch reuses the active release.
 
 <!-- DIRECTORY INDEX -->
 
