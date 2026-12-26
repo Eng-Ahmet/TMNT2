@@ -22,7 +22,7 @@ This is an independent fan project. The original game, characters, artwork, name
 
 1. Run **Setup.exe** and choose **English** or **العربية**. The game stays in English.
 2. On a new PC, click **Install**. Setup downloads and verifies the [game data](https://github.com/Eng-Ahmet/TMNT2/releases/tag/data-v1), program and images, then extracts them.
-3. Click **Play** or open the **TMNT 2 QHD** desktop shortcut. The installed **TMNT2.exe** checks for updates before starting at 2560 × 1440. If an update check fails, the installed game remains available offline.
+3. Click **Play** or open the **TMNT 2 QHD** desktop shortcut. **TMNT2.exe** checks for updates, then opens the game in borderless fullscreen at the desktop resolution of the monitor under the pointer. If an update check fails, the installed game remains available offline.
 
 **Already installed?** Close the game and run the latest Setup.exe. You can put it next to `run_tmnt2.bat` for automatic detection. If needed, use **Browse** to select the existing Expanded Edition folder. Click **Update** to keep your saves, co-op progress, settings and movies in place. Setup reuses verified data, backs up replaced files under `build/updates/backup-*` and reuses the desktop shortcut. A separate new folder starts with fresh progress.
 
@@ -39,7 +39,7 @@ The downloadable data has empty movie volumes and lacks optional music and voice
 
 1. حمّل [Setup.exe](https://github.com/Eng-Ahmet/TMNT2/releases/latest/download/Setup.exe) وحده على جهاز ويندوز 64 بت. يلزم اتصال بالإنترنت ومساحة فارغة لا تقل عن 1.2 جيجابايت.
 2. على جهاز جديد، اضغط **تثبيت**. سينزّل المثبّت بيانات اللعبة والبرنامج والصور ويتحقق منها ويفك ضغطها تلقائيًا.
-3. اضغط **تشغيل اللعبة** أو استخدم اختصار **TMNT 2 QHD** على سطح المكتب. يفحص المشغّل التحديثات قبل بدء اللعبة بدقة 2560 × 1440.
+3. اضغط **تشغيل اللعبة** أو استخدم اختصار **TMNT 2 QHD** على سطح المكتب. يفحص المشغّل التحديثات ثم يفتح اللعبة بملء الشاشة من دون إطار، بدقة سطح المكتب على الشاشة التي يوجد عليها مؤشر الفأرة. إذا تعذّر فحص التحديثات، يمكنك تشغيل النسخة المثبّتة دون اتصال.
 
 **اللعبة مثبّتة بالفعل؟** أغلقها وشغّل أحدث ملف Setup.exe. يمكنك وضعه بجوار `run_tmnt2.bat` ليتعرّف على النسخة تلقائيًا. إذا لزم الأمر، اضغط **تصفح** واختر مجلد النسخة المعدّلة الحالية. اضغط **تحديث** للاحتفاظ بالحفظ الفردي والجماعي والإعدادات والفيديوهات. يستخدم المثبّت ملفات البيانات السليمة والاختصار الموجود ويحفظ نسخة من الملفات المستبدلة داخل `build/updates/backup-*`. اختيار مجلد جديد يبدأ بحفظ جديد.
 
